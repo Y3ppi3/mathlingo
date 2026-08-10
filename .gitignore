@@ -1,4 +1,5 @@
-# Environment / secrets
+# Секреты и локальное окружение.
+# .env.example НЕ игнорируются — они и есть инструкция, что заполнять.
 .env
 .env.local
 .env.*.local
@@ -13,9 +14,24 @@ __pycache__/
 .venv/
 venv/
 
-# Backend logs
-mathlingo-backend/debug.log
+# Node и сборка. Во фронтенде есть свой .gitignore, но правила нужны и в
+# корне: иначе node_modules/dist, созданные где-нибудь ещё, попадут в индекс.
+node_modules/
+dist/
+dist-ssr/
+build/
+coverage/
+.cache/
+
+# Логи
 *.log
+logs/
+
+# Локальные базы (проект на PostgreSQL, файловые БД — всегда чей-то временный
+# эксперимент)
+*.sqlite
+*.sqlite3
+*.db
 
 # IDE
 .idea/
