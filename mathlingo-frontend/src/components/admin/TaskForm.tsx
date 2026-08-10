@@ -8,7 +8,7 @@ interface TaskFormProps {
     onCancel: () => void;
 }
 
-const inputCls = "w-full px-3 py-2.5 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-colors";
+const inputCls = "w-full px-3 py-2.5 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-colors";
 const labelCls = "block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 transition-colors";
 
 const LEVEL_LABELS: Record<TaskLevel, string> = {
@@ -145,11 +145,11 @@ const TaskForm = ({ task, onSubmit, onCancel }: TaskFormProps) => {
 
             {/* Ошибка */}
             {error && (
-                <div className="mb-5 flex items-center gap-2.5 px-4 py-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl transition-colors">
-                    <svg className="w-4 h-4 text-red-500 dark:text-red-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <div className="mb-5 flex items-center gap-2.5 px-4 py-3 bg-cardinal/10 dark:bg-cardinal/10 border border-cardinal/30 dark:border-cardinal/30 rounded-xl transition-colors">
+                    <svg className="w-4 h-4 text-cardinal dark:text-cardinal flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <span className="text-sm text-red-600 dark:text-red-400">{error}</span>
+                    <span className="text-sm text-cardinal dark:text-cardinal">{error}</span>
                 </div>
             )}
 
@@ -275,7 +275,7 @@ const TaskForm = ({ task, onSubmit, onCancel }: TaskFormProps) => {
                                         <button
                                             type="button"
                                             onClick={() => removeOption(i)}
-                                            className="text-red-500 dark:text-red-400 text-xs font-medium flex-shrink-0"
+                                            className="text-cardinal dark:text-cardinal text-xs font-medium flex-shrink-0"
                                         >
                                             Убрать
                                         </button>
@@ -286,7 +286,7 @@ const TaskForm = ({ task, onSubmit, onCancel }: TaskFormProps) => {
                         <button
                             type="button"
                             onClick={addOption}
-                            className="mt-2 text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
+                            className="mt-2 text-xs text-brand dark:text-brand-light hover:underline"
                         >
                             + Добавить вариант
                         </button>
@@ -342,7 +342,7 @@ const TaskForm = ({ task, onSubmit, onCancel }: TaskFormProps) => {
                         type="submit"
                         disabled={loading}
                         style={{ padding: '0.625rem 1.25rem' }}
-                        className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl text-sm font-medium transition-all flex items-center gap-2"
+                        className="bg-brand hover:bg-brand-dark disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl text-sm font-medium transition-all flex items-center gap-2"
                     >
                         {loading && <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />}
                         {loading ? 'Сохранение...' : task ? 'Сохранить изменения' : 'Создать задание'}

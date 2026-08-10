@@ -139,6 +139,8 @@ def test_learning_delta_pairs_pre_and_post(client, user, admin):
     by_game = {g["primary_game"]: g for g in data["by_game"]}
     assert "gauss_jordan" in by_game
     assert by_game["gauss_jordan"]["avg_delta"] == float(assessment.MAX_SCORE - 2)
+    # Название приходит из каталога, чтобы админка не держала свой словарь.
+    assert by_game["gauss_jordan"]["title"] == "Побег Гаусса-Жордана"
 
 
 def test_learning_delta_uses_latest_attempt_per_type(client, user, admin):

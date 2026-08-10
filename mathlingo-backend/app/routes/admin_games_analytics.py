@@ -15,11 +15,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Admin, GameSession
+from app.models import Admin
 from app.routes._admin_rbac import CAN_VIEW_QUALITY
 from app.schemas import GamesAnalyticsResponse, LearningAnalyticsResponse
 from app.services.assessment import compute_learning_delta
 from app.services.game_analytics import compute_game_engagement
+from app.services.game_catalog import internal_ids
 
 router = APIRouter(prefix="/admin", tags=["admin_games_analytics"])
 
@@ -36,10 +37,10 @@ def get_games_analytics(
     всё время. game_id сужает до одной игры (404 на неизвестную), days — до
     окна в N последних дней (по началу сессии).
     """
-    if game_id is not None and game_id not in GameSession.GAME_IDS:
+    if game_id is not None and game_id not in internal_ids():
         raise HTTPException(status_code=404, detail="Unknown game_id")
 
-    game_ids = [game_id] if game_id else list(GameSession.GAME_IDS)
+    game_ids = [game_id] if game_id else list(internal_ids())
     since = datetime.utcnow() - timedelta(days=days) if days else None
 
     return GamesAnalyticsResponse(

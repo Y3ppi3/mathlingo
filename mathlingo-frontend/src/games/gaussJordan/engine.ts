@@ -1,17 +1,25 @@
 // src/games/gaussJordan/engine.ts
 //
-// Ядро игры «Побег Гаусса-Жордана» (Фаза 1): расширенная матрица [A|I] и три
-// элементарные операции над строками. Цель игрока — превратить левый блок в
-// единичную матрицу; тогда в правом блоке сама собой оказывается A⁻¹.
+// Ядро игры «Побег Гаусса-Жордана»: расширенная матрица [A|I] и цель —
+// превратить левый блок в единичную матрицу, после чего в правом блоке сама
+// собой оказывается A⁻¹.
+//
+// Сами элементарные преобразования и распознавание форм живут в общем модуле
+// src/games/matrix (их делит «Взлом: Эшелон» и следующие матричные игры) —
+// здесь остаётся только специфика этой игры: сборка [A|I], разделение на
+// блоки и «защёлкивание» столбцов для видимого прогресса. Обёртки сохраняют
+// прежнюю сигнатуру Board, поэтому UI и тесты игры не менялись.
 //
 // Операции ЧИСТЫЕ и ИММУТАБЕЛЬНЫЕ — каждая возвращает новую доску, не трогая
-// исходную. Это нужно для Undo/Reset в UI (Фаза 2): историю ходов можно
-// хранить как список досок, ничего не клонируя вручную. Дроби mathjs сами по
-// себе иммутабельны (операции возвращают новый объект), поэтому строки можно
-// переиспользовать по ссылке — мы копируем только массивы-контейнеры.
+// исходную. Это нужно для Undo/Reset в UI: историю ходов можно хранить как
+// список досок, ничего не клонируя вручную.
 //
 // Никаких импортов React/DOM.
-import { Frac, fr, frAdd, frEquals, frIsZero, frMul } from './fraction';
+import { Frac, fr, frEquals, frIsZero } from './fraction';
+import {
+    combineRows as combineCells, scaleRow as scaleCells, swapRows as swapCells,
+} from '../matrix/rowOps';
+import { block, isIdentityBlock } from '../matrix/forms';
 
 export type Row = Frac[]; // длина 2n: [A-часть | I-часть]
 
@@ -19,12 +27,6 @@ export interface Board {
     size: number; // n — порядок матрицы
     rows: Row[];  // n строк по 2n дробей
 }
-
-const assertRowIndex = (board: Board, i: number, label: string): void => {
-    if (!Number.isInteger(i) || i < 0 || i >= board.size) {
-        throw new RangeError(`${label}: строка ${i} вне диапазона 0..${board.size - 1}`);
-    }
-};
 
 /**
  * Строит расширенную матрицу [A | I] из квадратной числовой матрицы.
@@ -48,12 +50,10 @@ export const buildAugmented = (matrix: number[][]): Board => {
 };
 
 /** Левый n×n блок (текущее состояние A). */
-export const leftBlock = (board: Board): Frac[][] =>
-    board.rows.map((row) => row.slice(0, board.size));
+export const leftBlock = (board: Board): Frac[][] => block(board.rows, 0, board.size);
 
 /** Правый n×n блок — это A⁻¹, когда доска решена. */
-export const rightBlock = (board: Board): Frac[][] =>
-    board.rows.map((row) => row.slice(board.size));
+export const rightBlock = (board: Board): Frac[][] => block(board.rows, board.size, board.size);
 
 /**
  * Какие столбцы левого блока уже «закрыты» — совпадают с соответствующим
@@ -79,58 +79,28 @@ export const solvedColumns = (board: Board): boolean[] => {
 };
 
 /** Доска решена, если левый блок — единичная матрица. */
-export const isSolved = (board: Board): boolean => {
-    const n = board.size;
-    for (let i = 0; i < n; i++) {
-        for (let j = 0; j < n; j++) {
-            const cell = board.rows[i][j];
-            const expected = i === j ? frEquals(cell, fr(1)) : frIsZero(cell);
-            if (!expected) return false;
-        }
-    }
-    return true;
-};
+export const isSolved = (board: Board): boolean => isIdentityBlock(board.rows, 0, board.size);
 
 /**
  * Операция «Умножить»: строка i умножается на ненулевой множитель.
  * Нулевой множитель запрещён — он необратим (уничтожает информацию строки) и
  * не является элементарным преобразованием.
  */
-export const scaleRow = (board: Board, i: number, factor: Frac): Board => {
-    assertRowIndex(board, i, 'scaleRow');
-    if (frIsZero(factor)) {
-        throw new Error('scaleRow: множитель не может быть нулём');
-    }
-    const rows = board.rows.map((row, idx) =>
-        idx === i ? row.map((cell) => frMul(cell, factor)) : row,
-    );
-    return { size: board.size, rows };
-};
+export const scaleRow = (board: Board, i: number, factor: Frac): Board =>
+    ({ size: board.size, rows: scaleCells(board.rows, i, factor) });
 
 /**
  * Операция «Сложить»: к строке target прибавляется строка source, умноженная
  * на factor (target += factor · source). target и source обязаны различаться —
  * иначе это скрытое масштабирование, а не сложение строк.
  */
-export const combineRows = (board: Board, target: number, source: number, factor: Frac): Board => {
-    assertRowIndex(board, target, 'combineRows.target');
-    assertRowIndex(board, source, 'combineRows.source');
-    if (target === source) {
-        throw new Error('combineRows: target и source должны различаться');
-    }
-    const srcRow = board.rows[source];
-    const rows = board.rows.map((row, idx) =>
-        idx === target ? row.map((cell, j) => frAdd(cell, frMul(srcRow[j], factor))) : row,
-    );
-    return { size: board.size, rows };
-};
+export const combineRows = (board: Board, target: number, source: number, factor: Frac): Board =>
+    ({ size: board.size, rows: combineCells(board.rows, target, source, factor) });
 
 /** Операция «Поменять»: меняет местами строки i и j (i === j — no-op). */
 export const swapRows = (board: Board, i: number, j: number): Board => {
-    assertRowIndex(board, i, 'swapRows.i');
-    assertRowIndex(board, j, 'swapRows.j');
-    if (i === j) return board;
-    const rows = board.rows.slice();
-    [rows[i], rows[j]] = [rows[j], rows[i]];
-    return { size: board.size, rows };
+    const rows = swapCells(board.rows, i, j);
+    // swapCells при i === j возвращает тот же массив — сохраняем и ссылку на
+    // доску, чтобы no-op не выглядел для React как новое состояние.
+    return rows === board.rows ? board : { size: board.size, rows };
 };

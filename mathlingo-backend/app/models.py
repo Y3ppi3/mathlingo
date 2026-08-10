@@ -569,15 +569,18 @@ class Skill(Base):
 
 class GameSession(Base):
     """
-    Один заход пользователя в конкретную матричную игру. Группирует события
-    (game_events) в сессию, чтобы Фаза 5 могла считать длину сессии и число
-    уровней за сессию. ended_at проставляется, когда клиент присылает батч с
-    end_session=true (или остаётся NULL, если игрок ушёл, не закрыв сессию —
-    это тоже сигнал для аналитики, а не ошибка).
+    Один заход пользователя в игру. Группирует события (game_events) в сессию,
+    чтобы Фаза 5 могла считать длину сессии и число уровней за сессию.
+    ended_at проставляется, когда клиент присылает батч с end_session=true (или
+    остаётся NULL, если игрок ушёл, не закрыв сессию — это тоже сигнал для
+    аналитики, а не ошибка).
+
+    Своего списка допустимых game_id здесь нет намеренно: он жил тут раньше и
+    отставал от каталога — школьные игры слали телеметрию, она принималась и
+    сохранялась, а в аналитике не показывалась вовсе. Допустимые id проверяет
+    схема (catalog_ids), перечень для аналитики берётся из internal_ids().
     """
     __tablename__ = "game_sessions"
-
-    GAME_IDS = ("gauss_jordan", "eigen_arrow")
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
@@ -632,6 +635,42 @@ class UserGameProgress(Base):
     best_stars = Column(Integer, nullable=False, default=0)
     best_metric = Column(Integer, nullable=True)  # ходы (A) / итерации (B), меньше = лучше
     completed_at = Column(DateTime, default=datetime.utcnow)
+
+    user = relationship("User")
+
+
+class UserGameState(Base):
+    """
+    Произвольное сохранение игры — одна строка на пару (пользователь, игра).
+
+    Таблица намеренно ОБЩАЯ, а не заведена под конкретную игру: у проекта
+    правило «уровни живут в коде, а не в БД», и плодить idle_workshops /
+    user_idle_chain / user_idle_state под каждую новую игру означало бы
+    миграцию на каждую игру. Здесь бэкенд не знает и не должен знать, что
+    лежит в state, — это внутренний формат клиента конкретной игры (для
+    «Империи базисов»: цепочка цехов, разблокированное, валюта, отметка
+    последнего начисления).
+
+    Отличие от user_game_progress: там результат ЗАВЕРШЁННОГО уровня (звёзды,
+    метрика, «меньше = лучше»), здесь — незавершённое состояние, к которому
+    игрок возвращается. Первая нужна аналитике и рейтингу, вторая — самой
+    игре, и смешивать их в одной строке значило бы, что каждое автосохранение
+    трогает запись, по которой считается лидерборд.
+
+    updated_at — серверное время последней записи. Idle-начисление считается
+    от него, а не от часов клиента: иначе перевод системного времени вперёд
+    начислял бы ресурсы за «оффлайн», которого не было.
+    """
+    __tablename__ = "user_game_state"
+    __table_args__ = (
+        UniqueConstraint("user_id", "game_id", name="uq_user_game_state_user_game"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    game_id = Column(String, nullable=False)
+    state = Column(JSON, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     user = relationship("User")
 

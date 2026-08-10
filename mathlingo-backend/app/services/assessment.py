@@ -19,6 +19,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models import AssessmentResult, GameEvent, GameSession
+from app.services.game_catalog import title_of
 
 # Вопросы. concept: "inverse" (Гаусс-Жордан) | "eigen" (Стрелка Судьбы).
 # correct — индекс правильного варианта, наружу НЕ отдаётся.
@@ -182,6 +183,7 @@ def compute_learning_delta(db: Session) -> dict:
         "by_game": [
             {
                 "primary_game": game,
+                "title": title_of(game),
                 "paired_users": len(b["delta"]),
                 "avg_pre": _avg(b["pre"]),
                 "avg_post": _avg(b["post"]),

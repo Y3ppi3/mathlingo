@@ -213,15 +213,15 @@ const GaussJordanGame = ({
         const base = 'flex items-center justify-center h-11 min-w-[3rem] px-2 text-sm font-mono rounded-lg border transition-all';
         let tint: string;
         if (colSolved) {
-            tint = 'bg-green-50 dark:bg-green-500/10 border-green-300 dark:border-green-500/40 text-green-700 dark:text-green-300';
+            tint = 'bg-feather/10 border-feather/50 text-feather-shade dark:text-feather';
         } else if (isRight) {
-            tint = 'bg-indigo-50/60 dark:bg-indigo-500/5 border-indigo-100 dark:border-indigo-500/20 text-indigo-700 dark:text-indigo-300';
+            tint = 'bg-brand/5 border-brand/20 text-brand dark:text-brand-light';
         } else {
             tint = 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100';
         }
         const highlight =
-            rowIdx === target ? ' ring-2 ring-indigo-400'
-                : rowIdx === source ? ' ring-2 ring-amber-400'
+            rowIdx === target ? ' ring-2 ring-brand'
+                : rowIdx === source ? ' ring-2 ring-bee'
                     : '';
         return `${base} ${tint}${highlight}`;
     };
@@ -236,8 +236,8 @@ const GaussJordanGame = ({
             {/* Вводный экран «как играть» */}
             {showIntro && (
                 <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
-                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Как играть</h3>
+                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
+                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как играть</h3>
                         <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
                             <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> сделать левый блок единичной матрицей (1 по диагонали, 0 вокруг). Тогда справа сама появится обратная матрица.</p>
                             <p><span className="font-medium text-gray-900 dark:text-white">🕹 Операции над строками:</span></p>
@@ -252,7 +252,7 @@ const GaussJordanGame = ({
                         <button
                             type="button"
                             onClick={dismissIntro}
-                            className="mt-5 w-full h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors"
+                            className="btn-3d mt-5 w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm py-2.5 focus-visible:ring-brand-light"
                         >
                             Понятно, поехали
                         </button>
@@ -280,7 +280,7 @@ const GaussJordanGame = ({
                         type="button"
                         onClick={() => setShowIntro(true)}
                         aria-label="Как играть"
-                        className="w-6 h-6 rounded-full border border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-indigo-400 transition-colors"
+                        className="w-6 h-6 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
                     >
                         ?
                     </button>
@@ -298,7 +298,7 @@ const GaussJordanGame = ({
                     {solved.map((s, j) => (
                         <span
                             key={j}
-                            className={`w-3 h-3 rounded-sm ${s ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'} transition-colors`}
+                            className={`w-3 h-3 rounded-sm ${s ? 'bg-feather' : 'bg-gray-300 dark:bg-gray-600'} transition-colors`}
                         />
                     ))}
                 </span>
@@ -317,7 +317,7 @@ const GaussJordanGame = ({
                                     rowSelectable
                                         ? 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600 cursor-pointer'
                                         : 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-600'
-                                } ${i === target ? 'ring-2 ring-indigo-400' : i === source ? 'ring-2 ring-amber-400' : ''}`}
+                                } ${i === target ? 'ring-2 ring-brand' : i === source ? 'ring-2 ring-bee' : ''}`}
                             >
                                 {rowLabel(i)}
                             </button>
@@ -343,21 +343,21 @@ const GaussJordanGame = ({
             {!solvedResult && (
                 <div className="mt-4 text-sm text-center min-h-[1.25rem]">
                     {flash
-                        ? <span className="text-green-600 dark:text-green-400 font-medium">{flash}</span>
+                        ? <span className="text-feather-shade dark:text-feather font-bold">{flash}</span>
                         : <span className="text-gray-600 dark:text-gray-300">{hint}</span>}
                 </div>
             )}
 
             {/* Пикер множителя */}
             {needsFactor && (
-                <div className="mt-3 p-3 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/50 dark:bg-indigo-500/5">
+                <div className="mt-3 p-3 rounded-2xl border-2 border-brand/30 bg-brand/5">
                     <div className="flex flex-wrap gap-2 justify-center">
                         {QUICK_FACTORS.map(([qn, qd]) => (
                             <button
                                 key={`${qn}/${qd}`}
                                 type="button"
                                 onClick={() => applyWithFactor([qn, qd])}
-                                className="px-3 h-10 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-sm font-mono text-gray-800 dark:text-gray-100 hover:border-indigo-400 transition-colors"
+                                className="px-3 h-10 rounded-xl bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 text-sm font-mono text-gray-800 dark:text-gray-100 hover:border-brand transition-colors"
                             >
                                 {qd === 1 ? `${qn}` : `${qn}/${qd}`}
                             </button>
@@ -369,7 +369,7 @@ const GaussJordanGame = ({
                             value={num}
                             onChange={(e) => setNum(e.target.value)}
                             placeholder="a"
-                            className="w-14 h-10 text-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                            className="w-14 h-10 text-center rounded-xl border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:border-brand"
                         />
                         <span className="text-gray-400">/</span>
                         <input
@@ -377,12 +377,12 @@ const GaussJordanGame = ({
                             value={den}
                             onChange={(e) => setDen(e.target.value)}
                             placeholder="b"
-                            className="w-14 h-10 text-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                            className="w-14 h-10 text-center rounded-xl border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:border-brand"
                         />
                         <button
                             type="button"
                             onClick={() => applyWithFactor()}
-                            className="h-10 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors"
+                            className="btn-3d h-10 px-4 bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm focus-visible:ring-brand-light"
                         >
                             Применить
                         </button>
@@ -398,10 +398,10 @@ const GaussJordanGame = ({
                             key={m}
                             type="button"
                             onClick={() => pickMode(m)}
-                            className={`h-11 rounded-xl text-sm font-medium border-2 transition-colors ${
+                            className={`h-11 rounded-2xl text-sm font-bold border-2 transition-colors ${
                                 mode === m
-                                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
-                                    : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600'
+                                    ? 'border-brand bg-brand/10 text-brand dark:text-brand-light'
+                                    : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:border-brand dark:hover:border-brand'
                             }`}
                         >
                             {MODE_LABEL[m]}
@@ -433,16 +433,16 @@ const GaussJordanGame = ({
 
             {/* Экран победы */}
             {solvedResult && (
-                <div className="mt-6 p-6 rounded-2xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 text-center">
-                    <div className="text-3xl mb-2">{'★'.repeat(solvedResult.stars)}{'☆'.repeat(3 - solvedResult.stars)}</div>
-                    <div className="font-semibold text-gray-900 dark:text-white">
+                <div className="mt-6 p-6 rounded-3xl border-2 border-feather/40 bg-feather/5 text-center animate-pop-in">
+                    <div className="text-3xl mb-2 text-bee">{'★'.repeat(solvedResult.stars)}{'☆'.repeat(3 - solvedResult.stars)}</div>
+                    <div className="font-extrabold text-gray-900 dark:text-white">
                         Решено за {solvedResult.moves} {solvedResult.moves === 1 ? 'ход' : 'ходов'}
                     </div>
                     <div className="text-sm mt-1">
                         {beatPar
-                            ? <span className="text-green-600 dark:text-green-400 font-medium">🎉 Короче некуда — идеально!</span>
+                            ? <span className="text-feather-shade dark:text-feather font-bold">🎉 Короче некуда — идеально!</span>
                             : newRecord
-                                ? <span className="text-green-600 dark:text-green-400 font-medium">🏆 Новый личный рекорд!</span>
+                                ? <span className="text-feather-shade dark:text-feather font-bold">🏆 Новый личный рекорд!</span>
                                 : <span className="text-gray-500 dark:text-gray-400">Пар уровня: {level.par}{typeof bestMetric === 'number' ? ` · твой рекорд: ${bestMetric}` : ''}</span>}
                     </div>
 
@@ -466,7 +466,7 @@ const GaussJordanGame = ({
                             <button
                                 type="button"
                                 onClick={restart}
-                                className="h-11 px-5 rounded-xl bg-white dark:bg-gray-800 border border-indigo-300 dark:border-indigo-500/40 text-indigo-700 dark:text-indigo-300 text-sm font-medium hover:border-indigo-400 transition-colors"
+                                className="btn-3d h-11 px-5 bg-white dark:bg-gray-800 border-brand/40 text-brand dark:text-brand-light text-sm hover:border-brand focus-visible:ring-brand-light"
                             >
                                 А можно короче? ↺
                             </button>
@@ -475,7 +475,7 @@ const GaussJordanGame = ({
                             <button
                                 type="button"
                                 onClick={() => onNextLevel?.()}
-                                className="h-11 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors"
+                                className="btn-3d h-11 px-5 bg-feather hover:brightness-105 border-feather-shade text-white text-sm focus-visible:ring-feather-light"
                             >
                                 Следующий уровень →
                             </button>
@@ -483,7 +483,7 @@ const GaussJordanGame = ({
                         <button
                             type="button"
                             onClick={() => onExit?.(true)}
-                            className="h-11 px-5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 text-sm font-medium hover:border-gray-300 dark:hover:border-gray-600 transition-colors"
+                            className="btn-3d h-11 px-5 bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-100 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 focus-visible:ring-gray-300"
                         >
                             К уровням
                         </button>

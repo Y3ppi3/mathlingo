@@ -13,6 +13,7 @@ import RewardPopup from '../components/adventure/RewardPopup';
 import { mockGameData } from '../utils/gameMockData';
 import {
     fetchActiveGameScenario,
+    getGameCatalog,
     submitGameAttempt,
     DerivFallGameConfig,
     IntegralBuilderGameConfig,
@@ -66,8 +67,25 @@ const GamePage = () => {
                 }
 
                 const base = mockGameData[gameId as keyof typeof mockGameData];
+                // Название и описание — из каталога, он единый источник. В
+                // mockGameData они остаются только запасом на случай, когда
+                // бэкенд недоступен (ради этого файл и заводился). Пока
+                // заголовок брался оттуда напрямую, игрок видел «DerivFall»
+                // даже после переименования игры в каталоге.
+                let { title, description } = base;
+                try {
+                    const entry = (await getGameCatalog()).find((g) => g.id === gameId);
+                    if (entry) {
+                        title = entry.title;
+                        description = entry.description;
+                    }
+                } catch {
+                    /* каталог не ответил — покажем запасное название */
+                }
                 setGameInfo({
                     ...base,
+                    title,
+                    description,
                     difficulty:   customDifficulty !== undefined ? customDifficulty : base.difficulty,
                     rewardPoints: customReward     !== undefined ? customReward     : base.rewardPoints,
                 });
@@ -178,7 +196,7 @@ const GamePage = () => {
                 );
             default:
                 return (
-                    <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-8 rounded-xl text-center transition-colors">
+                    <div className="card-soft p-8 text-center">
                         <p className="text-gray-500 dark:text-gray-400 mb-4">Игра не найдена.</p>
                         <Button onClick={handleReturnToMap}>Вернуться к карте</Button>
                     </div>
@@ -197,7 +215,7 @@ const GamePage = () => {
             <div className="fixed inset-0 bg-white dark:bg-gray-900 overflow-hidden select-none transition-colors flex flex-col" style={pageStyle}>
                 <div className="flex-1 flex items-center justify-center">
                     <div className="flex items-center gap-3 text-gray-400 dark:text-gray-500">
-                        <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                        <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin" />
                         Загрузка игры...
                     </div>
                 </div>
@@ -210,8 +228,8 @@ const GamePage = () => {
         return (
             <div className="fixed inset-0 bg-white dark:bg-gray-900 overflow-hidden select-none transition-colors" style={pageStyle}>
                 <div className="flex items-center justify-center h-full px-4">
-                    <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-8 text-center transition-colors max-w-sm w-full">
-                        <p className="text-red-500 dark:text-red-400 text-lg mb-4">{error}</p>
+                    <div className="card-soft p-8 text-center max-w-sm w-full animate-pop-in">
+                        <p className="text-cardinal text-lg font-bold mb-4">{error}</p>
                         <Button onClick={handleReturnToMap}>Вернуться к карте</Button>
                     </div>
                 </div>
@@ -229,14 +247,14 @@ const GamePage = () => {
                 {!gameCompleted ? (
                     <>
                         {/* Компактная шапка */}
-                        <div className="flex-shrink-0 flex items-center justify-between px-3 py-1.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl transition-colors">
-                            <span className="text-sm font-semibold text-gray-700 dark:text-gray-200 transition-colors">
+                        <div className="flex-shrink-0 flex items-center justify-between px-4 py-2 bg-white dark:bg-gray-800 border-2 border-gray-100 dark:border-gray-700 rounded-2xl transition-colors">
+                            <span className="text-sm font-extrabold text-gray-700 dark:text-gray-200 transition-colors">
                                 {gameInfo?.title}
                             </span>
                             <button
                                 style={{ padding: '0.375rem' }}
                                 onClick={handleExitClick}
-                                className="flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 border border-transparent hover:border-red-200 dark:hover:border-red-500/30 transition-all"
+                                className="flex items-center justify-center w-8 h-8 rounded-xl text-gray-400 dark:text-gray-500 hover:text-cardinal dark:hover:text-cardinal hover:bg-cardinal/10 border-2 border-transparent hover:border-cardinal/30 transition-all"
                                 aria-label="Выйти из игры"
                                 title="Выйти из игры"
                             >
@@ -245,7 +263,7 @@ const GamePage = () => {
                         </div>
 
                         {/* Контейнер игры */}
-                        <div className="flex-1 min-h-0 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden transition-colors">
+                        <div className="flex-1 min-h-0 rounded-2xl border-2 border-gray-100 dark:border-gray-700 overflow-hidden transition-colors">
                             {renderGame()}
                         </div>
                     </>
@@ -264,12 +282,12 @@ const GamePage = () => {
             {/* Диалог подтверждения выхода */}
             {showExitConfirm && (
                 <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[200] px-4">
-                    <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-6 max-w-sm w-full shadow-2xl transition-colors">
+                    <div className="card-soft p-6 max-w-sm w-full shadow-2xl animate-pop-in">
                         <div className="flex items-center gap-3 mb-3">
-                            <div className="flex-shrink-0 w-10 h-10 rounded-full bg-red-50 dark:bg-red-500/10 flex items-center justify-center">
-                                <AlertTriangle className="w-5 h-5 text-red-500 dark:text-red-400" />
+                            <div className="flex-shrink-0 w-10 h-10 rounded-2xl bg-cardinal/10 flex items-center justify-center">
+                                <AlertTriangle className="w-5 h-5 text-cardinal" />
                             </div>
-                            <h2 className="text-lg font-bold text-gray-900 dark:text-white transition-colors">
+                            <h2 className="text-lg font-extrabold text-gray-900 dark:text-white transition-colors">
                                 Выйти из игры?
                             </h2>
                         </div>
@@ -278,16 +296,14 @@ const GamePage = () => {
                         </p>
                         <div className="flex gap-3">
                             <button
-                                style={{ padding: '0.625rem 1rem' }}
                                 onClick={handleCancelExit}
-                                className="flex-1 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 border border-gray-200 dark:border-gray-600 rounded-xl text-sm font-medium text-gray-700 dark:text-white transition-all"
+                                className="btn-3d flex-1 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-200 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-100 py-2.5 focus-visible:ring-gray-300"
                             >
                                 Продолжить игру
                             </button>
                             <button
-                                style={{ padding: '0.625rem 1rem' }}
                                 onClick={handleReturnToMap}
-                                className="flex-1 bg-red-500 hover:bg-red-600 rounded-xl text-sm font-medium text-white transition-all"
+                                className="btn-3d flex-1 bg-cardinal hover:brightness-105 border-cardinal-shade text-white text-sm py-2.5 focus-visible:ring-cardinal"
                             >
                                 Выйти
                             </button>

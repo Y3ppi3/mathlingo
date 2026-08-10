@@ -7,7 +7,7 @@ import {
 } from '../../api/adminApi';
 import { adminHasRole } from '../../utils/auth';
 
-const inputCls = "px-3 py-2.5 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-colors";
+const inputCls = "px-3 py-2.5 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-colors";
 
 // Диагностика = куратор собирает набор УЖЕ опубликованных заданий темы в
 // один тест (R2 task 3). Ревью на самих заданиях уже пройдено — поэтому
@@ -97,8 +97,8 @@ const DiagnosticsPanel = () => {
             </div>
 
             {error && (
-                <div className="flex items-center gap-2.5 px-4 py-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl">
-                    <span className="text-sm text-red-600 dark:text-red-400">{error}</span>
+                <div className="flex items-center gap-2.5 px-4 py-3 bg-cardinal/10 dark:bg-cardinal/10 border border-cardinal/30 dark:border-cardinal/30 rounded-xl">
+                    <span className="text-sm text-cardinal dark:text-cardinal">{error}</span>
                 </div>
             )}
 
@@ -115,11 +115,11 @@ const DiagnosticsPanel = () => {
                                     #{d.id} — {d.task_ids.length} заданий
                                 </span>
                                 <div className="flex items-center gap-3">
-                                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${d.is_active ? 'bg-green-100 dark:bg-green-500/20 text-green-700 dark:text-green-400' : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'}`}>
+                                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${d.is_active ? 'bg-feather/10 dark:bg-feather/20 text-feather-shade dark:text-feather' : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'}`}>
                                         {d.is_active ? 'Активна' : 'Выключена'}
                                     </span>
                                     {canManageContent && (
-                                        <button onClick={() => toggleDiagnosticActive(d)} className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">
+                                        <button onClick={() => toggleDiagnosticActive(d)} className="text-xs text-brand dark:text-brand-light hover:underline">
                                             {d.is_active ? 'Выключить' : 'Включить'}
                                         </button>
                                     )}
@@ -143,7 +143,7 @@ const DiagnosticsPanel = () => {
                     ) : (
                         <div className="space-y-2 mb-3">
                             {publishedTasks.map(t => (
-                                <label key={t.id} className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer">
+                                <label key={t.id} className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer">
                                     <input
                                         type="checkbox"
                                         checked={selectedTaskIds.includes(t.id!)}
@@ -158,7 +158,7 @@ const DiagnosticsPanel = () => {
                         onClick={handleCreate}
                         disabled={submitting || selectedTaskIds.length === 0}
                         style={{ padding: '0.5rem 1.25rem' }}
-                        className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-sm font-medium transition-colors"
+                        className="bg-brand hover:bg-brand-dark disabled:opacity-50 text-white rounded-xl text-sm font-medium transition-colors"
                     >
                         {submitting ? 'Создание...' : `Создать (${selectedTaskIds.length})`}
                     </button>

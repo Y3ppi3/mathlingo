@@ -13,15 +13,15 @@ const LEVEL_LABEL: Record<string, string> = {
 };
 
 const StatCard = ({ value, label }: { value: string | number; label: string }) => (
-    <div className="p-4 rounded-2xl border border-gray-200 dark:border-gray-700">
-        <div className="text-2xl font-bold text-gray-900 dark:text-white">{value}</div>
+    <div className="p-4 rounded-2xl border-2 border-gray-100 dark:border-gray-700">
+        <div className="text-2xl font-extrabold text-gray-900 dark:text-white">{value}</div>
         <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">{label}</div>
     </div>
 );
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
     <section className="space-y-3">
-        <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">{title}</h3>
+        <h3 className="text-sm font-extrabold text-gray-700 dark:text-gray-300">{title}</h3>
         {children}
     </section>
 );
@@ -44,7 +44,7 @@ const AdminOverviewPanel = () => {
     if (loading) return (
         <div className="flex items-center justify-center py-16">
             <div className="flex items-center gap-3 text-gray-400 dark:text-gray-500">
-                <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin" />
                 Загрузка сводки...
             </div>
         </div>
@@ -52,15 +52,15 @@ const AdminOverviewPanel = () => {
 
     if (error || !data) return (
         <div className="p-6">
-            <div className="flex items-center gap-2.5 px-4 py-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl">
-                <span className="text-sm text-red-600 dark:text-red-400">{error || 'Нет данных'}</span>
+            <div className="flex items-center gap-2.5 px-4 py-3 bg-cardinal/10 border-2 border-cardinal/30 rounded-2xl">
+                <span className="text-sm font-bold text-cardinal">{error || 'Нет данных'}</span>
             </div>
         </div>
     );
 
     return (
         <div className="p-6 space-y-8">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Обзор</h2>
+            <h2 className="text-lg font-extrabold text-gray-900 dark:text-white">Обзор</h2>
 
             <Section title={`Активность за последние ${data.activity.window_days} дней`}>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -130,7 +130,7 @@ const AdminOverviewPanel = () => {
                 ) : (
                     <div className="flex flex-wrap gap-3">
                         {Object.entries(data.publish_errors).map(([status, count]) => (
-                            <span key={status} className="text-xs px-3 py-1.5 rounded-full font-medium bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400">
+                            <span key={status} className="text-xs px-3 py-1.5 rounded-full font-bold bg-cardinal/10 text-cardinal">
                                 {status}: {count}
                             </span>
                         ))}

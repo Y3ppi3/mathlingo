@@ -65,7 +65,7 @@ const SubjectsPanel = () => {
     if (loading && subjects.length === 0) return (
         <div className="flex items-center justify-center py-16">
             <div className="flex items-center gap-3 text-gray-400 dark:text-gray-500">
-                <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin" />
                 Загрузка разделов...
             </div>
         </div>
@@ -85,7 +85,7 @@ const SubjectsPanel = () => {
                 <button
                     style={{ padding: '0.5rem 1rem' }}
                     onClick={handleAdd}
-                    className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-medium transition-colors"
+                    className="flex items-center gap-1.5 bg-brand hover:bg-brand-dark text-white rounded-xl text-sm font-medium transition-colors"
                 >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
@@ -96,11 +96,11 @@ const SubjectsPanel = () => {
 
             {/* Ошибка */}
             {error && (
-                <div className="flex items-center gap-2.5 px-4 py-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl transition-colors">
-                    <svg className="w-4 h-4 text-red-500 dark:text-red-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <div className="flex items-center gap-2.5 px-4 py-3 bg-cardinal/10 dark:bg-cardinal/10 border border-cardinal/30 dark:border-cardinal/30 rounded-xl transition-colors">
+                    <svg className="w-4 h-4 text-cardinal dark:text-cardinal flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <span className="text-sm text-red-600 dark:text-red-400">{error}</span>
+                    <span className="text-sm text-cardinal dark:text-cardinal">{error}</span>
                 </div>
             )}
 
@@ -132,7 +132,7 @@ const SubjectsPanel = () => {
                         <tr>
                             <td colSpan={7} className="px-5 py-12 text-center text-sm text-gray-400 dark:text-gray-500 transition-colors">
                                 Разделов пока нет.{' '}
-                                <button onClick={handleAdd} className="text-indigo-600 dark:text-indigo-400 hover:underline">
+                                <button onClick={handleAdd} className="text-brand dark:text-brand-light hover:underline">
                                     Создайте первый раздел
                                 </button>
                             </td>
@@ -147,7 +147,7 @@ const SubjectsPanel = () => {
                                     {subject.name}
                                 </td>
                                 <td className="px-5 py-3.5">
-                                        <span className="text-xs font-mono px-2 py-0.5 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-lg transition-colors">
+                                        <span className="text-xs font-mono px-2 py-0.5 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-xl transition-colors">
                                             {subject.code}
                                         </span>
                                 </td>
@@ -160,10 +160,10 @@ const SubjectsPanel = () => {
                                 <td className="px-5 py-3.5">
                                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium transition-colors ${
                                             subject.is_active
-                                                ? 'bg-green-100 dark:bg-green-500/20 text-green-700 dark:text-green-400'
+                                                ? 'bg-feather/10 dark:bg-feather/20 text-feather-shade dark:text-feather'
                                                 : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'
                                         }`}>
-                                            <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${subject.is_active ? 'bg-green-500' : 'bg-gray-400'}`} />
+                                            <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${subject.is_active ? 'bg-feather' : 'bg-gray-400'}`} />
                                             {subject.is_active ? 'Активен' : 'Неактивен'}
                                         </span>
                                 </td>
@@ -171,13 +171,13 @@ const SubjectsPanel = () => {
                                     <div className="flex items-center gap-3">
                                         <button
                                             onClick={() => handleEdit(subject)}
-                                            className="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300 font-medium transition-colors"
+                                            className="text-xs text-brand dark:text-brand-light hover:text-brand dark:hover:text-brand-light font-medium transition-colors"
                                         >
                                             Изменить
                                         </button>
                                         <button
                                             onClick={() => subject.id && handleDelete(subject.id)}
-                                            className="text-xs text-red-500 dark:text-red-400 hover:text-red-400 dark:hover:text-red-300 font-medium transition-colors"
+                                            className="text-xs text-cardinal dark:text-cardinal hover:text-cardinal dark:hover:text-cardinal font-medium transition-colors"
                                         >
                                             Удалить
                                         </button>

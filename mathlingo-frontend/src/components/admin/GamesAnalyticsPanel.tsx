@@ -11,11 +11,10 @@ import {
     type GameEngagementStats, type GamesAnalytics, type LearningAnalytics,
 } from '../../api/adminApi';
 
-const GAME_LABEL: Record<string, string> = {
-    gauss_jordan: 'Побег Гаусса-Жордана',
-    eigen_arrow: 'Стрелка Судьбы',
-    '—': 'Без явной игры',
-};
+// Названия приходят с бэкенда из каталога игр: свой словарь id -> название
+// отставал бы на каждую новую игру и показывал бы её сырым id.
+const gameName = (id: string, title: string | null) =>
+    (id === '—' ? 'Без явной игры' : title ?? id);
 
 const WINDOWS: Array<{ label: string; days?: number }> = [
     { label: 'За всё время' },
@@ -40,7 +39,7 @@ const GameCard = ({ g }: { g: GameEngagementStats }) => {
         <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5 space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
                 <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                    {GAME_LABEL[g.game_id] ?? g.game_id}
+                    {gameName(g.game_id, g.title)}
                 </h3>
                 <span className="text-xs text-gray-400 dark:text-gray-500">
                     {g.players} игроков · {g.sessions_total} сессий
@@ -89,7 +88,7 @@ const GameCard = ({ g }: { g: GameEngagementStats }) => {
                                                 <td className="py-2 pr-3 font-mono text-gray-700 dark:text-gray-300">{lv.level_id}</td>
                                                 <td className="py-2 px-3 text-gray-600 dark:text-gray-400">{lv.starts}</td>
                                                 <td className="py-2 px-3 text-gray-600 dark:text-gray-400">{lv.completes}</td>
-                                                <td className={`py-2 px-3 ${weak ? 'text-red-600 dark:text-red-400 font-medium' : 'text-gray-600 dark:text-gray-400'}`}>
+                                                <td className={`py-2 px-3 ${weak ? 'text-cardinal dark:text-cardinal font-medium' : 'text-gray-600 dark:text-gray-400'}`}>
                                                     {pct(lv.completion_rate)}
                                                 </td>
                                                 <td className="py-2 px-3 text-gray-600 dark:text-gray-400">{num(lv.avg_stars, 2)}</td>
@@ -117,8 +116,8 @@ const LearningSection = ({ data }: { data: LearningAnalytics }) => {
     };
     const deltaClass = (v: number | null) =>
         v == null ? 'text-gray-500 dark:text-gray-400'
-            : v > 0 ? 'text-green-600 dark:text-green-400'
-                : v < 0 ? 'text-red-600 dark:text-red-400'
+            : v > 0 ? 'text-feather-shade dark:text-feather'
+                : v < 0 ? 'text-cardinal dark:text-cardinal'
                     : 'text-gray-500 dark:text-gray-400';
 
     return (
@@ -160,7 +159,7 @@ const LearningSection = ({ data }: { data: LearningAnalytics }) => {
                                 <tbody>
                                     {data.by_game.map((g) => (
                                         <tr key={g.primary_game} className="border-b border-gray-100 dark:border-gray-800 last:border-0">
-                                            <td className="py-2 pr-3 text-gray-700 dark:text-gray-300">{GAME_LABEL[g.primary_game] ?? g.primary_game}</td>
+                                            <td className="py-2 pr-3 text-gray-700 dark:text-gray-300">{gameName(g.primary_game, g.title)}</td>
                                             <td className="py-2 px-3 text-gray-600 dark:text-gray-400">{g.paired_users}</td>
                                             <td className="py-2 px-3 text-gray-600 dark:text-gray-400">{num(g.avg_pre, 2)}</td>
                                             <td className="py-2 px-3 text-gray-600 dark:text-gray-400">{num(g.avg_post, 2)}</td>
@@ -206,7 +205,7 @@ const GamesAnalyticsPanel = () => {
                         <button
                             key={w.label}
                             onClick={() => setWindowIdx(i)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                            className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors ${
                                 windowIdx === i
                                     ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
                                     : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
@@ -219,7 +218,7 @@ const GamesAnalyticsPanel = () => {
             </div>
 
             {error && (
-                <div className="px-4 py-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl text-sm text-red-600 dark:text-red-400">
+                <div className="px-4 py-3 bg-cardinal/10 dark:bg-cardinal/10 border border-cardinal/30 dark:border-cardinal/30 rounded-xl text-sm text-cardinal dark:text-cardinal">
                     {error}
                 </div>
             )}

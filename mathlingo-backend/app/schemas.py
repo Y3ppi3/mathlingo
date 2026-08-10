@@ -1,4 +1,6 @@
-from pydantic import BaseModel, EmailStr, Field
+import json
+
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional
 
@@ -844,6 +846,36 @@ class GameProgressResponse(BaseModel):
         from_attributes = True
 
 
+# Потолок на размер сохранения. Формат state задаёт клиент игры, и бэкенд его
+# не разбирает — значит единственная доступная защита от «сохранения» на
+# мегабайты — это размер сериализованного JSON.
+MAX_GAME_STATE_BYTES = 32 * 1024
+
+
+class GameStateSaveRequest(BaseModel):
+    state: Dict[str, Any]
+
+    @field_validator("state")
+    @classmethod
+    def not_too_large(cls, value: Dict[str, Any]) -> Dict[str, Any]:
+        size = len(json.dumps(value, ensure_ascii=False).encode("utf-8"))
+        if size > MAX_GAME_STATE_BYTES:
+            raise ValueError(f"Сохранение слишком большое: {size} байт (максимум {MAX_GAME_STATE_BYTES})")
+        return value
+
+
+class GameStateResponse(BaseModel):
+    game_id: str
+    # None = сохранения ещё нет (первый заход). Клиент в этом случае начинает
+    # новую игру, а не показывает ошибку.
+    state: Optional[Dict[str, Any]] = None
+    updated_at: Optional[datetime] = None
+    # Текущее время СЕРВЕРА. Idle-начисление клиент считает как
+    # server_time - updated_at, а не по своим часам: иначе перевод
+    # системного времени вперёд начислял бы ресурс за несуществующий оффлайн.
+    server_time: datetime
+
+
 class GameLevelConfig(BaseModel):
     """Один уровень в конфиге игры (Фаза 0 — мок; позже из GameScenario)."""
     level_id: str
@@ -874,6 +906,9 @@ class GameLevelEngagement(BaseModel):
 class GameEngagementStats(BaseModel):
     """Сводка вовлечённости по одной игре за окно наблюдения."""
     game_id: str
+    # Название из каталога — чтобы админка не держала свой словарь названий,
+    # который отстаёт от каталога на каждую новую игру.
+    title: Optional[str] = None
     players: int
     sessions_total: int
     sessions_completed: int   # сессий с ≥1 level_complete
@@ -936,6 +971,8 @@ class AssessmentResultResponse(BaseModel):
 
 class LearningDeltaByGame(BaseModel):
     primary_game: str
+    # None для бакета «—» (играл во всё поровну или не играл вовсе).
+    title: Optional[str] = None
     paired_users: int
     avg_pre: Optional[float] = None
     avg_post: Optional[float] = None

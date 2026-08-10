@@ -28,12 +28,12 @@ import SlopeField from '../games/SlopeField';
 // компонент игры, что видит студент — не имитация). Backend (CRUD, схема,
 // preview/publish-гейт) — R3 task 2, здесь только UI поверх него.
 
-const inputCls = "w-full px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-colors";
+const inputCls = "w-full px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-colors";
 const labelCls = "block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1 transition-colors";
-const btnPrimary = "px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
+const btnPrimary = "px-4 py-2 bg-brand hover:bg-brand-dark text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
 const btnSecondary = "px-4 py-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-white rounded-xl text-sm font-medium transition-colors";
-const btnDanger = "px-4 py-2 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/20 border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 rounded-xl text-sm font-medium transition-colors";
-const btnTiny = "px-2.5 py-1 text-xs rounded-lg font-medium transition-colors";
+const btnDanger = "px-4 py-2 bg-cardinal/10 dark:bg-cardinal/10 hover:bg-cardinal/10 dark:hover:bg-cardinal/20 border border-cardinal/30 dark:border-cardinal/30 text-cardinal dark:text-cardinal rounded-xl text-sm font-medium transition-colors";
+const btnTiny = "px-2.5 py-1 text-xs rounded-xl font-medium transition-colors";
 
 const TEMPLATE_LABEL: Record<GameScenarioTemplateKey, string> = {
     derivfall: 'DerivFall (падение)',
@@ -55,7 +55,7 @@ const STATUS_LABEL: Record<GameScenarioStatus, string> = {
 
 const STATUS_COLOR: Record<GameScenarioStatus, string> = {
     draft: 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300',
-    published: 'bg-green-100 dark:bg-green-500/20 text-green-700 dark:text-green-400',
+    published: 'bg-feather/10 dark:bg-feather/20 text-feather-shade dark:text-feather',
     archived: 'bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500',
 };
 
@@ -80,7 +80,7 @@ const Modal = ({ title, onClose, children, wide }: { title: string; onClose: () 
                 <button
                     style={{ padding: '0.25rem' }}
                     onClick={onClose}
-                    className="w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all text-lg leading-none"
+                    className="w-7 h-7 flex items-center justify-center rounded-xl text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all text-lg leading-none"
                 >✕</button>
             </div>
             <div className="overflow-y-auto flex-1 px-6 py-5">{children}</div>
@@ -103,10 +103,10 @@ const StringListEditor = ({ label, values, onChange, placeholder }: {
                         placeholder={placeholder}
                         onChange={e => onChange(values.map((x, j) => j === i ? e.target.value : x))}
                     />
-                    <button type="button" onClick={() => onChange(values.filter((_, j) => j !== i))} className="w-9 flex-shrink-0 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors">✕</button>
+                    <button type="button" onClick={() => onChange(values.filter((_, j) => j !== i))} className="w-9 flex-shrink-0 rounded-xl text-gray-400 hover:text-cardinal hover:bg-cardinal/10 dark:hover:bg-cardinal/10 transition-colors">✕</button>
                 </div>
             ))}
-            <button type="button" onClick={() => onChange([...values, ''])} className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">+ Добавить</button>
+            <button type="button" onClick={() => onChange([...values, ''])} className="text-xs text-brand dark:text-brand-light hover:underline">+ Добавить</button>
         </div>
     </div>
 );
@@ -145,7 +145,7 @@ const DerivFallForm = ({ config, onChange }: { config: Extract<FormConfig, { tem
         <div className="space-y-3">
             <div className="flex items-center justify-between">
                 <label className={labelCls}>Задачи ({config.problems.length})</label>
-                <button type="button" className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
+                <button type="button" className="text-xs text-brand dark:text-brand-light hover:underline"
                     onClick={() => onChange({ ...config, problems: [...config.problems, { id: genRowId('d'), problem: '', options: ['', ''], answer: '', difficulty: 'easy' }] })}
                 >+ Добавить задачу</button>
             </div>
@@ -153,7 +153,7 @@ const DerivFallForm = ({ config, onChange }: { config: Extract<FormConfig, { tem
                 <div key={p.id} className="p-3 border border-gray-200 dark:border-gray-600 rounded-xl space-y-2.5">
                     <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-gray-400 dark:text-gray-500">#{i + 1}</span>
-                        <button type="button" onClick={() => onChange({ ...config, problems: config.problems.filter((_, j) => j !== i) })} className="text-xs text-red-500 hover:underline">Удалить</button>
+                        <button type="button" onClick={() => onChange({ ...config, problems: config.problems.filter((_, j) => j !== i) })} className="text-xs text-cardinal hover:underline">Удалить</button>
                     </div>
                     <div><label className={labelCls}>Условие (LaTeX)</label><input className={inputCls} value={p.problem} placeholder="(x^2)'" onChange={e => onChange({ ...config, problems: config.problems.map((x, j) => j === i ? { ...x, problem: e.target.value } : x) })} /></div>
                     <StringListEditor label="Варианты ответа (LaTeX)" values={p.options} placeholder="2x" onChange={v => onChange({ ...config, problems: config.problems.map((x, j) => j === i ? { ...x, options: v } : x) })} />
@@ -187,7 +187,7 @@ const IntegralBuilderForm = ({ config, onChange }: { config: Extract<FormConfig,
         <div className="space-y-3">
             <div className="flex items-center justify-between">
                 <label className={labelCls}>Задачи ({config.problems.length})</label>
-                <button type="button" className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
+                <button type="button" className="text-xs text-brand dark:text-brand-light hover:underline"
                     onClick={() => onChange({ ...config, problems: [...config.problems, { id: genRowId('i'), question: '', solution_pieces: [''], distractors: [], difficulty: 'easy' }] })}
                 >+ Добавить задачу</button>
             </div>
@@ -195,7 +195,7 @@ const IntegralBuilderForm = ({ config, onChange }: { config: Extract<FormConfig,
                 <div key={p.id} className="p-3 border border-gray-200 dark:border-gray-600 rounded-xl space-y-2.5">
                     <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-gray-400 dark:text-gray-500">#{i + 1}</span>
-                        <button type="button" onClick={() => onChange({ ...config, problems: config.problems.filter((_, j) => j !== i) })} className="text-xs text-red-500 hover:underline">Удалить</button>
+                        <button type="button" onClick={() => onChange({ ...config, problems: config.problems.filter((_, j) => j !== i) })} className="text-xs text-cardinal hover:underline">Удалить</button>
                     </div>
                     <div><label className={labelCls}>Условие</label><input className={inputCls} value={p.question} placeholder="∫ x² dx" onChange={e => onChange({ ...config, problems: config.problems.map((x, j) => j === i ? { ...x, question: e.target.value } : x) })} /></div>
                     <StringListEditor label="Фрагменты правильного решения (по порядку)" values={p.solution_pieces} placeholder="x³/3" onChange={v => onChange({ ...config, problems: config.problems.map((x, j) => j === i ? { ...x, solution_pieces: v } : x) })} />
@@ -243,7 +243,7 @@ const MathLabForm = ({ config, onChange }: { config: Extract<FormConfig, { templ
             <div className="space-y-3">
                 <div className="flex items-center justify-between">
                     <label className={labelCls}>Задачи ({config.tasks.length})</label>
-                    <button type="button" className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
+                    <button type="button" className="text-xs text-brand dark:text-brand-light hover:underline"
                         onClick={() => onChange({ ...config, tasks: [...config.tasks, emptyMathLabTask(config.mode)] })}
                     >+ Добавить задачу</button>
                 </div>
@@ -251,7 +251,7 @@ const MathLabForm = ({ config, onChange }: { config: Extract<FormConfig, { templ
                     <div key={t.id} className="p-3 border border-gray-200 dark:border-gray-600 rounded-xl space-y-2.5">
                         <div className="flex items-center justify-between">
                             <span className="text-xs font-medium text-gray-400 dark:text-gray-500">#{i + 1}</span>
-                            <button type="button" onClick={() => onChange({ ...config, tasks: config.tasks.filter((_, j) => j !== i) })} className="text-xs text-red-500 hover:underline">Удалить</button>
+                            <button type="button" onClick={() => onChange({ ...config, tasks: config.tasks.filter((_, j) => j !== i) })} className="text-xs text-cardinal hover:underline">Удалить</button>
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             {!isChoiceMode && (
@@ -373,7 +373,7 @@ const ScenarioForm = ({ initial, skills, onClose, onSaved }: { initial: GameScen
         <Modal title={initial ? 'Редактировать сценарий' : 'Новый сценарий'} onClose={onClose} wide>
             <form onSubmit={handleSubmit} className="space-y-4">
                 {error && (
-                    <div className="px-3 py-2 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl text-sm text-red-600 dark:text-red-400">
+                    <div className="px-3 py-2 bg-cardinal/10 dark:bg-cardinal/10 border border-cardinal/30 dark:border-cardinal/30 rounded-xl text-sm text-cardinal dark:text-cardinal">
                         {error}
                     </div>
                 )}
@@ -545,7 +545,7 @@ const ScenarioDetail = ({ scenario, onChanged }: { scenario: GameScenario; onCha
     return (
         <div className="p-4 space-y-4 bg-gray-50 dark:bg-gray-900/40 rounded-xl border border-gray-200 dark:border-gray-700">
             {error && (
-                <div className="px-3 py-2 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl text-sm text-red-600 dark:text-red-400">
+                <div className="px-3 py-2 bg-cardinal/10 dark:bg-cardinal/10 border border-cardinal/30 dark:border-cardinal/30 rounded-xl text-sm text-cardinal dark:text-cardinal">
                     {error}
                 </div>
             )}
@@ -560,9 +560,9 @@ const ScenarioDetail = ({ scenario, onChanged }: { scenario: GameScenario; onCha
                             <div key={item.item_key} className="flex items-center justify-between text-sm">
                                 <span className="text-gray-700 dark:text-gray-300">{CHECKLIST_LABEL[item.item_key] ?? item.item_key}</span>
                                 {item.checked_at ? (
-                                    <span className="text-xs text-green-600 dark:text-green-400">отмечено</span>
+                                    <span className="text-xs text-feather-shade dark:text-feather">отмечено</span>
                                 ) : canCheckItems ? (
-                                    <button onClick={() => handleCheckItem(item.item_key as typeof CHECKLIST_ITEM_KEYS[number])} className={`${btnTiny} bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-500/20`}>
+                                    <button onClick={() => handleCheckItem(item.item_key as typeof CHECKLIST_ITEM_KEYS[number])} className={`${btnTiny} bg-brand/5 dark:bg-brand/10 text-brand dark:text-brand-light hover:bg-brand/10 dark:hover:bg-brand/20`}>
                                         Отметить
                                     </button>
                                 ) : (
@@ -643,7 +643,7 @@ const GameScenariosPanel = () => {
             </div>
 
             {error && (
-                <div className="px-4 py-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl text-sm text-red-600 dark:text-red-400">
+                <div className="px-4 py-3 bg-cardinal/10 dark:bg-cardinal/10 border border-cardinal/30 dark:border-cardinal/30 rounded-xl text-sm text-cardinal dark:text-cardinal">
                     {error}
                 </div>
             )}

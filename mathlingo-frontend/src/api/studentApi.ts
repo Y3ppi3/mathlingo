@@ -695,7 +695,16 @@ export const fetchStudentDashboard = async (): Promise<StudentDashboard> => {
 // телеметрии и прогресса обвязка игр глотает намеренно (они не должны ронять
 // геймплей), поэтому расхождение здесь не падает, а тихо теряет рекорды.
 export type GameId =
-    | 'gauss_jordan' | 'eigen_arrow'
+    | 'gauss_jordan' | 'eigen_arrow' | 'breach_echelon' | 'rank_recipe' | 'basis_empire'
+    | 'velocity_run' | 'growth_garden' | 'rain_bracket' | 'integrator_shield'
+    | 'convergence_solitaire'
+    | 'exposure_frame'
+    | 'infinite_descent'
+    | 'infinite_deck'
+    | 'limit_reach'
+    | 'brake_line'
+    | 'wind_throw'
+    | 'tangent_beat'
     | 'balance-scales' | 'number-line' | 'speed-math'
     | 'deriv-fall' | 'integral-builder' | 'limits-approach' | 'series-filling' | 'slope-field';
 
@@ -763,6 +772,31 @@ export interface GameLevels {
 
 export const getGameLevels = async (gameId: GameId): Promise<GameLevels> => {
     const response = await api.get(`/api/games/levels/${gameId}`);
+    return response.data;
+};
+
+// --- Сохранение состояния (для игр, у которых есть жизнь между заходами) ---
+
+export interface GameState<T = Record<string, unknown>> {
+    game_id: string;
+    // null — сохранения ещё нет: первый заход, а не ошибка.
+    state: T | null;
+    updated_at: string | null;
+    // Время СЕРВЕРА. Idle-начисление считается от него, а не от часов
+    // устройства, иначе перевод времени вперёд начислял бы ресурс за
+    // оффлайн, которого не было.
+    server_time: string;
+}
+
+export const getGameState = async <T = Record<string, unknown>>(gameId: GameId): Promise<GameState<T>> => {
+    const response = await api.get(`/api/games/state/${gameId}`);
+    return response.data;
+};
+
+export const putGameState = async <T = Record<string, unknown>>(
+    gameId: GameId, state: T,
+): Promise<GameState<T>> => {
+    const response = await api.put(`/api/games/state/${gameId}`, { state });
     return response.data;
 };
 

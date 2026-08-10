@@ -1,5 +1,5 @@
 // src/components/games/DerivFall.tsx
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, type CSSProperties } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import Button from '../ui/Button';
@@ -376,18 +376,25 @@ const DerivFall = ({
               !problem.answered ? (
                   <div
                       key={problem.instanceId}
-                      className="absolute rounded-2xl shadow-xl text-center transition-opacity duration-200"
+                      className="derivfall-card absolute rounded-2xl shadow-xl text-center transition-opacity duration-200"
                       style={{
                         left:   `${problem.left}%`,
                         top:    '-120px',
                         width:  `${CARD_WIDTH}px`,
                         transform: 'translateX(-50%)',
-                        animation: `derivFall ${speed / 1000}s linear forwards`,
+                        // Длительность падения кладём в CSS-переменную, чтобы её можно было
+                        // ВОССТАНОВИТЬ под prefers-reduced-motion (см. <style> ниже). Падение —
+                        // это игровая механика, а не декор: глобальная «глушилка» анимаций из
+                        // index.css (`* { animation-duration: 0.01ms !important }`) иначе
+                        // схлопывает его в 0мс — карточка мгновенно улетает за нижний край и
+                        // становится невидимой, хотя штраф за «пропуск» всё равно начисляется.
+                        ['--fall-dur']: `${speed / 1000}s`,
+                        animation: 'derivFall var(--fall-dur) linear forwards',
                         animationPlayState: isAnywayPaused ? 'paused' : 'running',
                         opacity:       isAnywayPaused ? 0 : 1,
                         pointerEvents: isAnywayPaused ? 'none' : 'auto',
                         background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
-                      }}
+                      } as CSSProperties}
                   >
                     {/* Условие */}
                     <div className="px-4 pt-4 pb-3 border-b border-white/20">
@@ -448,14 +455,14 @@ const DerivFall = ({
           {/* Конец игры */}
           {gameOver && (
               <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-20">
-                <div className="text-center bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-6 rounded-2xl shadow-xl max-w-sm w-full mx-4 transition-colors">
-                  <h2 className="text-2xl mb-4 font-bold text-gray-900 dark:text-white">Игра окончена!</h2>
+                <div className="text-center card-soft p-6 max-w-sm w-full mx-4 animate-pop-in">
+                  <h2 className="text-2xl mb-4 font-extrabold text-gray-900 dark:text-white">Игра окончена!</h2>
                   <p className="mb-3 text-xl text-gray-900 dark:text-white">
                     Итоговый счёт: <strong>{score}</strong>
                   </p>
                   <div className="mb-6 grid grid-cols-2 gap-2 text-sm text-gray-500 dark:text-gray-400">
-                    <div>Заработано:</div>  <div className="font-bold text-green-600 dark:text-green-400">+{pointsEarned}</div>
-                    <div>Потеряно:</div>    <div className="font-bold text-red-500 dark:text-red-400">−{pointsLost}</div>
+                    <div>Заработано:</div>  <div className="font-bold text-feather-shade dark:text-feather">+{pointsEarned}</div>
+                    <div>Потеряно:</div>    <div className="font-bold text-fox dark:text-fox">−{pointsLost}</div>
                     <div>Правильных:</div>  <div className="font-bold text-gray-900 dark:text-white">{problemsCompleted}</div>
                     <div>Неверных:</div>    <div className="font-bold text-gray-900 dark:text-white">{problemsIncorrect}</div>
                     <div>Пропущено:</div>   <div className="font-bold text-gray-900 dark:text-white">{3 - lives}</div>
@@ -468,8 +475,8 @@ const DerivFall = ({
           {/* Старт */}
           {!gameStarted && !gameOver && !countdownActive && (
               <div className="absolute inset-0 flex items-center justify-center z-20">
-                <div className="text-center bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-6 rounded-2xl shadow-xl max-w-sm w-full mx-4 transition-colors">
-                  <h2 className="text-xl mb-3 font-bold text-gray-900 dark:text-white">
+                <div className="text-center card-soft p-6 max-w-sm w-full mx-4 animate-pop-in">
+                  <h2 className="text-xl mb-3 font-extrabold text-gray-900 dark:text-white">
                     Падающие производные
                   </h2>
                   <p className="mb-4 text-gray-600 dark:text-gray-400 text-sm">
@@ -478,12 +485,12 @@ const DerivFall = ({
                   <p className="mb-5 text-gray-600 dark:text-gray-400 text-sm">
                     Сложность: <strong className="text-gray-900 dark:text-white">{diffText()} ({difficulty}/5)</strong>
                   </p>
-                  <div className="mb-5 p-4 bg-gray-50 dark:bg-gray-700 rounded-xl text-left transition-colors">
+                  <div className="mb-5 p-4 bg-gray-50 dark:bg-gray-700 rounded-2xl text-left transition-colors">
                     <p className="font-bold text-gray-900 dark:text-white text-sm mb-2">Правила:</p>
                     <ul className="text-xs text-gray-600 dark:text-gray-400 list-disc pl-4 space-y-1">
-                      <li>Правильный ответ: <span className="text-green-600 dark:text-green-400 font-medium">+10 очков</span></li>
-                      <li>Неправильный: <span className="text-red-500 font-medium">−5 очков</span></li>
-                      <li>Пропуск: <span className="text-red-500 font-medium">−5 очков и −1 жизнь</span></li>
+                      <li>Правильный ответ: <span className="text-feather-shade dark:text-feather font-bold">+10 очков</span></li>
+                      <li>Неправильный: <span className="text-fox font-bold">−5 очков</span></li>
+                      <li>Пропуск: <span className="text-fox font-bold">−5 очков и −1 жизнь</span></li>
                       <li>3 пропуска = конец игры</li>
                       <li>Время: {formatTime(timeLimit)}</li>
                     </ul>
@@ -521,6 +528,16 @@ const DerivFall = ({
                 @keyframes derivFadeOut { from { opacity: 1; } to { opacity: 0; transform: translateX(-50%) scale(0.9); } }
                 @keyframes derivPulse   { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
                 @keyframes derivBounce  { 0%,100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-8px); } }
+
+                /* Падение карточки — игровая механика, а не декор. Восстанавливаем
+                   реальную длительность даже при prefers-reduced-motion, иначе
+                   глобальная глушилка анимаций (index.css) схлопывает падение в
+                   0.01мс: карточка мгновенно улетает за нижний край и исчезает,
+                   хотя штраф за «пропуск» продолжает капать. Специфичность класса
+                   .derivfall-card перебивает глобальное правило по '*'. */
+                @media (prefers-reduced-motion: reduce) {
+                    .derivfall-card { animation-duration: var(--fall-dur) !important; }
+                }
 
                 /* KaTeX внутри кнопок — сбрасываем цвет */
                 .katex { color: inherit !important; }

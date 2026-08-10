@@ -10,8 +10,8 @@ interface StubZonePanelProps {
 // объяснение "почему тут пусто" вместо молчаливого 404-подобного вида.
 const StubZonePanel = ({ title, availableFrom, description }: StubZonePanelProps) => (
     <div className="p-10 flex flex-col items-center text-center gap-3">
-        <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-500/10 flex items-center justify-center">
-            <svg className="w-6 h-6 text-indigo-500 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <div className="w-12 h-12 rounded-2xl bg-brand/5 dark:bg-brand/10 flex items-center justify-center">
+            <svg className="w-6 h-6 text-brand dark:text-brand-light" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
         </div>

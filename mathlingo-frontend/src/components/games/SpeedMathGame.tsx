@@ -123,8 +123,8 @@ const SpeedMathGame = ({
             {/* Вводный экран «как играть» */}
             {showIntro && (
                 <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
-                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Как играть</h3>
+                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
+                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как играть</h3>
                         <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
                             <p><span className="font-medium text-gray-900 dark:text-white">⚡ Идея:</span> минута на устный счёт. Чем длиннее серия верных ответов, тем дороже каждый следующий.</p>
                             <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> набрать {level.target} очков — это три звезды.</p>
@@ -138,7 +138,7 @@ const SpeedMathGame = ({
                         <button
                             type="button"
                             onClick={() => { introSeenThisSession = true; setShowIntro(false); }}
-                            className="mt-5 w-full h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors"
+                            className="btn-3d mt-5 w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm py-2.5 focus-visible:ring-brand-light"
                         >
                             Понятно
                         </button>
@@ -163,7 +163,7 @@ const SpeedMathGame = ({
                         type="button"
                         onClick={() => setShowIntro(true)}
                         aria-label="Как играть"
-                        className="w-6 h-6 rounded-full border border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-indigo-400 transition-colors"
+                        className="w-6 h-6 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
                     >
                         ?
                     </button>
@@ -172,7 +172,7 @@ const SpeedMathGame = ({
 
             {phase === 'ready' && (
                 <div className="text-center py-10">
-                    <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{level.title}</h2>
+                    <h2 className="text-lg font-extrabold text-gray-900 dark:text-white">{level.title}</h2>
                     <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{level.hint}</p>
                     <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">
                         {level.durationSec} секунд. Цель — {level.target} очков.
@@ -181,7 +181,7 @@ const SpeedMathGame = ({
                         type="button"
                         onClick={start}
                         data-testid="sm-start"
-                        className="mt-6 h-12 px-8 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-base font-medium transition-colors"
+                        className="btn-3d mt-6 bg-brand hover:bg-brand-dark border-brand-deep text-white px-8 py-3 focus-visible:ring-brand-light"
                     >
                         Поехали
                     </button>
@@ -196,7 +196,7 @@ const SpeedMathGame = ({
                             ⏱ <span data-testid="sm-time" className="font-semibold text-gray-900 dark:text-white">{seconds}</span> с
                         </span>
                         {multiplier > 1 && (
-                            <span data-testid="sm-combo" className="font-semibold text-amber-500">
+                            <span data-testid="sm-combo" className="font-extrabold text-bee animate-pop-in">
                                 комбо ×{multiplier}
                             </span>
                         )}
@@ -205,7 +205,7 @@ const SpeedMathGame = ({
                         </span>
                     </div>
                     <div className="mt-2 h-1.5 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
-                        <div className="h-full bg-indigo-500 transition-[width] duration-100 ease-linear" style={{ width: `${progressPct}%` }} />
+                        <div className="h-full bg-brand transition-[width] duration-100 ease-linear" style={{ width: `${progressPct}%` }} />
                     </div>
 
                     {/* Задание */}
@@ -223,7 +223,7 @@ const SpeedMathGame = ({
                                 type="button"
                                 onClick={() => answer(option)}
                                 data-testid={`sm-option-${option}`}
-                                className="h-14 rounded-xl border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xl font-semibold text-gray-900 dark:text-white hover:border-indigo-400 dark:hover:border-indigo-500 transition-colors"
+                                className="btn-3d h-14 border-2 border-b-4 border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xl font-bold text-gray-900 dark:text-white hover:border-brand dark:hover:border-brand focus-visible:ring-brand-light"
                             >
                                 {option}
                             </button>
@@ -233,7 +233,7 @@ const SpeedMathGame = ({
                     {/* Мгновенная реакция: гаснет сама, забег не останавливается */}
                     <div className="mt-4 h-6 text-center text-sm">
                         {flash && (
-                            <span data-testid="sm-flash" className={flash.correct ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}>
+                            <span data-testid="sm-flash" className={`font-bold ${flash.correct ? 'text-feather-shade dark:text-feather' : 'text-fox dark:text-fox'}`}>
                                 {flash.correct ? 'Верно' : `Было ${flash.answer}`}
                             </span>
                         )}
@@ -242,11 +242,11 @@ const SpeedMathGame = ({
             )}
 
             {phase === 'done' && (
-                <div data-testid="sm-summary" className="mt-4 p-5 rounded-2xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-500/5">
-                    <div className="text-amber-500 text-xl">
+                <div data-testid="sm-summary" className="mt-4 p-5 rounded-3xl border-2 border-feather/40 bg-feather/5 animate-pop-in">
+                    <div className="text-bee text-xl">
                         {'★'.repeat(stars)}{'☆'.repeat(3 - stars)}
                     </div>
-                    <div className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">{run.score} очков</div>
+                    <div className="mt-2 text-2xl font-extrabold text-gray-900 dark:text-white">{run.score} очков</div>
                     <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
                         Верных: {run.correct} · ошибок: {run.wrong} · лучшая серия: {run.bestStreak}
                     </p>
@@ -256,7 +256,7 @@ const SpeedMathGame = ({
                             : `До трёх звёзд — ещё ${level.target - run.score} очков.`}
                     </p>
                     {isRecord && run.wrong === 0 && (
-                        <p className="mt-1 text-sm text-emerald-700 dark:text-emerald-400">Забег без единой ошибки.</p>
+                        <p className="mt-1 text-sm font-bold text-feather-shade dark:text-feather">Забег без единой ошибки.</p>
                     )}
 
                     <div className="mt-4 flex flex-wrap gap-2">
@@ -264,7 +264,7 @@ const SpeedMathGame = ({
                             type="button"
                             onClick={start}
                             data-testid="sm-again"
-                            className="h-11 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors"
+                            className="btn-3d bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm px-5 py-2.5 focus-visible:ring-brand-light"
                         >
                             Ещё забег
                         </button>
@@ -272,7 +272,7 @@ const SpeedMathGame = ({
                             <button
                                 type="button"
                                 onClick={() => onNextLevel?.()}
-                                className="h-11 px-5 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-medium text-gray-700 dark:text-gray-200 hover:border-indigo-400 transition-colors"
+                                className="btn-3d bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-200 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-100 px-5 py-2.5 focus-visible:ring-gray-300"
                             >
                                 Следующий блок
                             </button>
@@ -280,7 +280,7 @@ const SpeedMathGame = ({
                         <button
                             type="button"
                             onClick={() => onExit?.(true)}
-                            className="h-11 px-5 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-medium text-gray-700 dark:text-gray-200 hover:border-indigo-400 transition-colors"
+                            className="btn-3d bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-200 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-100 px-5 py-2.5 focus-visible:ring-gray-300"
                         >
                             К блокам
                         </button>

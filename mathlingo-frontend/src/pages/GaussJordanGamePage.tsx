@@ -70,7 +70,10 @@ const GaussJordanGamePage = () => {
     const handleComplete = async (result: { moves: number; stars: 1 | 2 | 3; timeMs: number }) => {
         if (activeIndex === null) return;
         const level = GAUSS_JORDAN_LEVELS[activeIndex];
-        await emit(
+        // Телеметрию НЕ ждём: она best-effort, а рекорд — то, что игрок увидит.
+        // Пока здесь стоял await, запрос прогресса вставал в очередь за ответом
+        // телеметрии, и перезагрузка сразу после хода теряла рекорд целиком.
+        emit(
             [{
                 event_type: 'level_complete',
                 payload: { level_id: level.level_id, moves: result.moves, stars: result.stars, time_ms: result.timeMs },

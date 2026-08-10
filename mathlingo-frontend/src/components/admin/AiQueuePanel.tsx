@@ -9,15 +9,15 @@ import {
 } from '../../api/adminApi';
 import { adminHasRole } from '../../utils/auth';
 
-const inputCls = "px-3 py-2.5 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-colors";
+const inputCls = "px-3 py-2.5 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-colors";
 const labelCls = "block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5";
 
 const ITEM_STATUS_COLOR: Record<string, string> = {
-    ready: 'bg-green-100 dark:bg-green-500/20 text-green-700 dark:text-green-400',
+    ready: 'bg-feather/10 dark:bg-feather/20 text-feather-shade dark:text-feather',
     pending: 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400',
-    failed_generation: 'bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-400',
-    failed_validation: 'bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-400',
-    failed_answer_check: 'bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-400',
+    failed_generation: 'bg-cardinal/10 dark:bg-cardinal/20 text-cardinal dark:text-cardinal',
+    failed_validation: 'bg-cardinal/10 dark:bg-cardinal/20 text-cardinal dark:text-cardinal',
+    failed_answer_check: 'bg-cardinal/10 dark:bg-cardinal/20 text-cardinal dark:text-cardinal',
 };
 
 // R2 task 5: провайдер всегда мок (MockAIProvider) — выбор реального
@@ -148,8 +148,8 @@ const AiQueuePanel = () => {
             </div>
 
             {error && (
-                <div className="flex items-center gap-2.5 px-4 py-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl">
-                    <span className="text-sm text-red-600 dark:text-red-400">{error}</span>
+                <div className="flex items-center gap-2.5 px-4 py-3 bg-cardinal/10 dark:bg-cardinal/10 border border-cardinal/30 dark:border-cardinal/30 rounded-xl">
+                    <span className="text-sm text-cardinal dark:text-cardinal">{error}</span>
                 </div>
             )}
 
@@ -161,7 +161,7 @@ const AiQueuePanel = () => {
                     </span>
                     <div className="flex-1 h-1.5 bg-gray-200 dark:bg-gray-600 rounded-full overflow-hidden">
                         <div
-                            className={`h-full ${myQuota.used >= myQuota.monthly_limit ? 'bg-red-500' : 'bg-indigo-500'}`}
+                            className={`h-full ${myQuota.used >= myQuota.monthly_limit ? 'bg-cardinal' : 'bg-brand'}`}
                             style={{ width: `${Math.min(100, (myQuota.used / Math.max(1, myQuota.monthly_limit)) * 100)}%` }}
                         />
                     </div>
@@ -198,7 +198,7 @@ const AiQueuePanel = () => {
                                 {templatesForType.map(t => <option key={t.id} value={t.id}>{t.name} v{t.version}</option>)}
                             </select>
                         ) : (
-                            <button type="button" onClick={() => setShowTemplateForm(true)} className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">
+                            <button type="button" onClick={() => setShowTemplateForm(true)} className="text-xs text-brand dark:text-brand-light hover:underline">
                                 Нет шаблонов — создать
                             </button>
                         )}
@@ -215,7 +215,7 @@ const AiQueuePanel = () => {
                             <label className={labelCls}>Текст промпта</label>
                             <input className={inputCls + " w-full"} value={templateText} onChange={e => setTemplateText(e.target.value)} required />
                         </div>
-                        <button type="submit" style={{ padding: '0.625rem 1rem' }} className="bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-medium">
+                        <button type="submit" style={{ padding: '0.625rem 1rem' }} className="bg-brand hover:bg-brand-dark text-white rounded-xl text-sm font-medium">
                             Сохранить
                         </button>
                     </form>
@@ -225,7 +225,7 @@ const AiQueuePanel = () => {
                     onClick={handleCreateOrder}
                     disabled={submitting || templateId == null || skillId == null}
                     style={{ padding: '0.5rem 1.25rem' }}
-                    className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-sm font-medium transition-colors"
+                    className="bg-brand hover:bg-brand-dark disabled:opacity-50 text-white rounded-xl text-sm font-medium transition-colors"
                 >
                     {submitting ? 'Генерация...' : 'Создать заказ'}
                 </button>
@@ -277,7 +277,7 @@ const AiQueuePanel = () => {
                                 <td className="px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300">
                                     {(item.draft_json?.title as string) ?? '—'}
                                 </td>
-                                <td className="px-4 py-2.5 text-xs text-red-500 dark:text-red-400">{item.failure_reason ?? ''}</td>
+                                <td className="px-4 py-2.5 text-xs text-cardinal dark:text-cardinal">{item.failure_reason ?? ''}</td>
                                 <td className="px-4 py-2.5 text-xs text-gray-500 dark:text-gray-400">
                                     {(item.ai_critic_result?.verdict as string) ?? '—'}
                                 </td>

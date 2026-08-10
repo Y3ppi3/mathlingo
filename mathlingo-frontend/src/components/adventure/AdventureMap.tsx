@@ -29,6 +29,37 @@ interface AdventureMapProps {
     subjectId: number;
 }
 
+// Сырые ответы gamification-API (до обогащения прогрессом пользователя).
+interface RawMapSummary {
+    id: number;
+    name?: string;
+    subject_type?: string;
+}
+
+interface RawTaskGroup {
+    id: number;
+    name: string;
+    description: string;
+    difficulty: number;
+    reward_points: number;
+    tasks: number[];
+}
+
+interface RawLocation {
+    id: number;
+    name: string;
+    description: string;
+    position_x: number;
+    position_y: number;
+    icon_url: string;
+    taskGroups?: RawTaskGroup[];
+}
+
+interface MapData {
+    map: { name?: string; locations: RawLocation[] };
+    userProgress: { unlockedLocations: number[]; completedLocations: number[] };
+}
+
 const fetchWithErrorHandling = async (url: string) => {
     const response = await fetch(url, {
         credentials: 'include',
@@ -54,7 +85,7 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
                 setLoading(true);
                 setError(null);
 
-                const mapsData: any[] = await fetchWithErrorHandling(`${API_URL}/gamification/maps/${subjectId}`);
+                const mapsData: RawMapSummary[] = await fetchWithErrorHandling(`${API_URL}/gamification/maps/${subjectId}`);
 
                 if (!mapsData?.length) {
                     setError('Карты для этого предмета не найдены');
@@ -72,14 +103,14 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
                     );
                 }
 
-                const data = await fetchWithErrorHandling(`${API_URL}/gamification/maps/${mapsData[0].id}/data`);
+                const data: MapData = await fetchWithErrorHandling(`${API_URL}/gamification/maps/${mapsData[0].id}/data`);
                 setMapName(data.map.name || 'Карта приключений');
 
-                const processedLocations = data.map.locations.map((loc: any) => ({
+                const processedLocations: Location[] = data.map.locations.map((loc: RawLocation) => ({
                     ...loc,
                     unlocked:   data.userProgress.unlockedLocations.includes(loc.id),
                     completed:  data.userProgress.completedLocations.includes(loc.id),
-                    taskGroups: (loc.taskGroups || []).map((g: any) => ({
+                    taskGroups: (loc.taskGroups || []).map((g: RawTaskGroup) => ({
                         ...g,
                         completed: data.userProgress.completedLocations.includes(g.id),
                     })),
@@ -117,7 +148,7 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
     if (loading) return (
         <div className="flex justify-center items-center h-64">
             <div className="flex items-center gap-3 text-gray-400 dark:text-gray-500 transition-colors">
-                <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin" />
                 Загрузка карты...
             </div>
         </div>
@@ -125,14 +156,14 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
 
     if (error) return (
         <div className="flex justify-center items-center h-32">
-            <p className="text-red-500 dark:text-red-400 text-sm transition-colors">{error}</p>
+            <p className="text-cardinal text-sm font-bold transition-colors">{error}</p>
         </div>
     );
 
     return (
         <div className="flex flex-col gap-4">
             {mapName && (
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-white transition-colors">
+                <h2 className="text-lg font-extrabold text-gray-900 dark:text-white transition-colors">
                     {mapName}
                 </h2>
             )}
@@ -140,7 +171,7 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
             {/* Карта. Высота адаптивна: ниже на телефоне. Фон и иконки —
                 самодостаточные (CSS-градиент + инлайн-SVG), без внешних
                 картинок: прежние /images/*.jpg|svg отдавали 404. */}
-            <div className="relative w-full h-[380px] sm:h-[520px] rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 shadow-sm transition-colors">
+            <div className="relative w-full h-[380px] sm:h-[520px] rounded-3xl overflow-hidden border-2 border-gray-100 dark:border-gray-700 shadow-card transition-colors">
 
                 {/* Фон-градиент */}
                 <div className="absolute inset-0 bg-gradient-to-br from-indigo-50 via-white to-emerald-50 dark:from-slate-900 dark:via-gray-900 dark:to-indigo-950" />
@@ -161,7 +192,7 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
                             type="button"
                             key={location.id}
                             disabled={!location.unlocked}
-                            className={`absolute p-0 border-0 bg-transparent transition-transform duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 rounded-full ${
+                            className={`absolute p-0 border-0 bg-transparent transition-transform duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full ${
                                 location.unlocked
                                     ? 'cursor-pointer hover:scale-110'
                                     : 'opacity-45 grayscale cursor-not-allowed'
@@ -177,9 +208,9 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
                             {/* Иконка-маркер по состоянию */}
                             <span className={`flex items-center justify-center w-12 h-12 rounded-full shadow-lg ring-2 ${
                                 location.completed
-                                    ? 'bg-green-500 ring-green-300'
+                                    ? 'bg-feather ring-feather-light'
                                     : location.unlocked
-                                        ? 'bg-indigo-500 ring-indigo-300'
+                                        ? 'bg-brand ring-brand-light'
                                         : 'bg-gray-500 ring-gray-400'
                             }`}>
                                 {location.completed ? (
@@ -221,7 +252,7 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
                             </div>
                             <button
                                 style={{ padding: '0.25rem' }}
-                                className="flex-shrink-0 w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all text-lg leading-none"
+                                className="flex-shrink-0 w-7 h-7 flex items-center justify-center rounded-xl text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all text-lg leading-none"
                                 onClick={() => setSelectedLocation(null)}
                             >
                                 ✕
@@ -231,8 +262,7 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
                         {/* Кнопка открыть все игры */}
                         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700 flex-shrink-0 transition-colors">
                             <button
-                                style={{ padding: '0.5rem 1rem' }}
-                                className="w-full bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-medium transition-colors"
+                                className="btn-3d w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm py-2 focus-visible:ring-brand-light"
                                 onClick={() => navigate(`/subject/${subjectId}/games`)}
                             >
                                 Все игры локации
@@ -249,14 +279,14 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
                                 selectedLocation.taskGroups.map(group => (
                                     <div
                                         key={group.id}
-                                        className="bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl p-3 transition-colors"
+                                        className="bg-gray-50 dark:bg-gray-900/40 border-2 border-gray-100 dark:border-gray-700 rounded-2xl p-3 transition-colors"
                                     >
                                         {/* Заголовок группы */}
                                         <div className="flex items-start justify-between gap-2 mb-1.5">
-                                            <span className="text-sm font-medium text-gray-900 dark:text-white leading-snug transition-colors">
+                                            <span className="text-sm font-bold text-gray-900 dark:text-white leading-snug transition-colors">
                                                 {group.name}
                                             </span>
-                                            <span className="flex-shrink-0 text-xs px-2 py-0.5 rounded-lg bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-medium transition-colors">
+                                            <span className="flex-shrink-0 text-xs px-2.5 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-light font-bold transition-colors">
                                                 +{group.reward_points} оч.
                                             </span>
                                         </div>
@@ -273,7 +303,7 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
                                                 {Array.from({ length: 5 }).map((_, i) => (
                                                     <span
                                                         key={i}
-                                                        className={`text-sm ${i < group.difficulty ? 'text-yellow-400' : 'text-gray-300 dark:text-gray-600'}`}
+                                                        className={`text-sm ${i < group.difficulty ? 'text-bee' : 'text-gray-300 dark:text-gray-600'}`}
                                                     >
                                                         ★
                                                     </span>
@@ -283,7 +313,7 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
                                                 {group.tasks.length} задани{group.tasks.length === 1 ? 'е' : 'й'}
                                             </span>
                                             {group.completed && (
-                                                <span className="ml-auto text-xs text-green-600 dark:text-green-400 font-medium transition-colors">
+                                                <span className="ml-auto text-xs text-feather-shade dark:text-feather font-bold transition-colors">
                                                     ✓ Пройдено
                                                 </span>
                                             )}
@@ -292,15 +322,13 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
                                         {/* Кнопки */}
                                         <div className="flex gap-2">
                                             <button
-                                                style={{ padding: '0.375rem 0.5rem' }}
-                                                className="flex-1 bg-gray-200 dark:bg-gray-600 hover:bg-gray-300 dark:hover:bg-gray-500 text-gray-700 dark:text-white rounded-lg text-xs font-medium transition-all"
+                                                className="btn-3d flex-1 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-100 text-xs py-1.5 focus-visible:ring-gray-300"
                                                 onClick={() => openGamesPage(group)}
                                             >
                                                 Выбор игры
                                             </button>
                                             <button
-                                                style={{ padding: '0.375rem 0.5rem' }}
-                                                className="flex-1 bg-green-600 hover:bg-green-500 text-white rounded-lg text-xs font-medium transition-all"
+                                                className="btn-3d flex-1 bg-feather hover:brightness-105 border-feather-shade text-white text-xs py-1.5 focus-visible:ring-feather-light"
                                                 onClick={() => launchGameDirectly(group)}
                                             >
                                                 ▶ Старт
@@ -319,11 +347,11 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
             </div>
 
             {/* Легенда */}
-            <div className="flex flex-wrap justify-center gap-6 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 px-4 py-2.5 rounded-xl transition-colors">
+            <div className="flex flex-wrap justify-center gap-6 bg-gray-50 dark:bg-gray-800 border-2 border-gray-100 dark:border-gray-700 px-4 py-2.5 rounded-2xl transition-colors">
                 {[
                     { color: 'bg-gray-400/60',              label: 'Заблокировано' },
-                    { color: 'bg-indigo-500/70 ring-2 ring-indigo-400', label: 'Доступно' },
-                    { color: 'bg-green-500/70 ring-2 ring-green-400',   label: 'Пройдено'  },
+                    { color: 'bg-brand/70 ring-2 ring-brand-light', label: 'Доступно' },
+                    { color: 'bg-feather/70 ring-2 ring-feather-light',   label: 'Пройдено'  },
                 ].map(({ color, label }) => (
                     <div key={label} className="flex items-center gap-2">
                         <div className={`w-3.5 h-3.5 rounded-full flex-shrink-0 ${color}`} />

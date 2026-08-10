@@ -10,17 +10,17 @@ interface TaskGroup    { id: number; name: string; description: string; location
 interface Task         { id: number; title: string; description: string; subject: string; subject_id: number; }
 
 // ── Переиспользуемые стили ────────────────────────────────────────────────────
-const inputCls = "w-full px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-colors";
+const inputCls = "w-full px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-colors";
 const labelCls = "block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 transition-colors";
 
 const cardCls = (active: boolean) =>
     `relative p-4 border rounded-xl cursor-pointer transition-all ${
         active
-            ? 'bg-indigo-50 dark:bg-indigo-500/20 border-indigo-300 dark:border-indigo-500/50 ring-1 ring-indigo-400 dark:ring-indigo-500/50'
-            : 'bg-white dark:bg-gray-700 border-gray-200 dark:border-gray-600 hover:border-indigo-300 dark:hover:border-indigo-500/40 hover:bg-gray-50 dark:hover:bg-gray-600'
+            ? 'bg-brand/5 dark:bg-brand/20 border-brand/50 dark:border-brand/50 ring-1 ring-brand-light dark:ring-brand/50'
+            : 'bg-white dark:bg-gray-700 border-gray-200 dark:border-gray-600 hover:border-brand/50 dark:hover:border-brand/40 hover:bg-gray-50 dark:hover:bg-gray-600'
     }`;
 
-const btnPrimary = "px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-medium transition-colors";
+const btnPrimary = "px-4 py-2 bg-brand hover:bg-brand-dark text-white rounded-xl text-sm font-medium transition-colors";
 const btnSecondary = "px-4 py-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-white rounded-xl text-sm font-medium transition-colors";
 const emptyBoxCls = "text-center py-10 bg-gray-50 dark:bg-gray-700/50 border border-dashed border-gray-200 dark:border-gray-600 rounded-xl transition-colors";
 
@@ -33,7 +33,7 @@ const Modal = ({ title, onClose, children }: { title: string; onClose: () => voi
                 <button
                     style={{ padding: '0.25rem' }}
                     onClick={onClose}
-                    className="w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all text-lg leading-none"
+                    className="w-7 h-7 flex items-center justify-center rounded-xl text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all text-lg leading-none"
                 >✕</button>
             </div>
             <div className="overflow-y-auto flex-1 px-6 py-5">{children}</div>
@@ -240,7 +240,7 @@ const GamificationPanel = () => {
         <button
             style={{ padding: '0.25rem' }}
             onClick={onClick}
-            className="absolute top-2 right-2 w-6 h-6 flex items-center justify-center rounded-lg text-gray-300 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all text-sm"
+            className="absolute top-2 right-2 w-6 h-6 flex items-center justify-center rounded-xl text-gray-300 dark:text-gray-500 hover:text-cardinal dark:hover:text-cardinal hover:bg-cardinal/10 dark:hover:bg-cardinal/10 transition-all text-sm"
         >✕</button>
     );
 
@@ -250,19 +250,19 @@ const GamificationPanel = () => {
 
             {/* Уведомления */}
             {error && (
-                <div className="flex items-center gap-2.5 px-4 py-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl transition-colors">
-                    <svg className="w-4 h-4 text-red-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <div className="flex items-center gap-2.5 px-4 py-3 bg-cardinal/10 dark:bg-cardinal/10 border border-cardinal/30 dark:border-cardinal/30 rounded-xl transition-colors">
+                    <svg className="w-4 h-4 text-cardinal flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <span className="text-sm text-red-600 dark:text-red-400">{error}</span>
+                    <span className="text-sm text-cardinal dark:text-cardinal">{error}</span>
                 </div>
             )}
             {success && (
-                <div className="flex items-center gap-2.5 px-4 py-3 bg-green-50 dark:bg-green-500/10 border border-green-200 dark:border-green-500/30 rounded-xl transition-colors">
-                    <svg className="w-4 h-4 text-green-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <div className="flex items-center gap-2.5 px-4 py-3 bg-feather/10 dark:bg-feather/10 border border-feather/40 dark:border-feather/30 rounded-xl transition-colors">
+                    <svg className="w-4 h-4 text-feather-shade flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                     </svg>
-                    <span className="text-sm text-green-700 dark:text-green-400">{success}</span>
+                    <span className="text-sm text-feather-shade dark:text-feather">{success}</span>
                 </div>
             )}
 
@@ -274,7 +274,7 @@ const GamificationPanel = () => {
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                     {subjects.map(s => (
                         <div key={s.id} className={cardCls(selectedSubject === s.id)} onClick={() => setSelectedSubject(s.id)}>
-                            <div className={`font-medium text-sm transition-colors ${selectedSubject === s.id ? 'text-indigo-700 dark:text-indigo-300' : 'text-gray-900 dark:text-white'}`}>
+                            <div className={`font-medium text-sm transition-colors ${selectedSubject === s.id ? 'text-brand dark:text-brand-light' : 'text-gray-900 dark:text-white'}`}>
                                 {s.name}
                             </div>
                             <div className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 transition-colors">{s.code}</div>
@@ -296,7 +296,7 @@ const GamificationPanel = () => {
                                 <div key={m.id} className={cardCls(selectedMap === m.id)}>
                                     <DeleteBtn onClick={e => { e.stopPropagation(); handleDeleteMap(m.id); }} />
                                     <div className="pr-6" onClick={() => setSelectedMap(m.id)}>
-                                        <div className={`font-medium text-sm transition-colors ${selectedMap === m.id ? 'text-indigo-700 dark:text-indigo-300' : 'text-gray-900 dark:text-white'}`}>{m.name}</div>
+                                        <div className={`font-medium text-sm transition-colors ${selectedMap === m.id ? 'text-brand dark:text-brand-light' : 'text-gray-900 dark:text-white'}`}>{m.name}</div>
                                         <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-2 transition-colors">{m.description}</div>
                                     </div>
                                 </div>
@@ -324,7 +324,7 @@ const GamificationPanel = () => {
                                 <div key={loc.id} className={cardCls(selectedLocation === loc.id)}>
                                     <DeleteBtn onClick={e => { e.stopPropagation(); handleDeleteLocation(loc.id); }} />
                                     <div className="pr-6" onClick={() => setSelectedLocation(loc.id)}>
-                                        <div className={`font-medium text-sm transition-colors ${selectedLocation === loc.id ? 'text-indigo-700 dark:text-indigo-300' : 'text-gray-900 dark:text-white'}`}>{loc.name}</div>
+                                        <div className={`font-medium text-sm transition-colors ${selectedLocation === loc.id ? 'text-brand dark:text-brand-light' : 'text-gray-900 dark:text-white'}`}>{loc.name}</div>
                                         <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-2 transition-colors">{loc.description}</div>
                                         <div className="text-xs text-gray-400 dark:text-gray-500 mt-1 transition-colors">X: {loc.position_x}% Y: {loc.position_y}%</div>
                                     </div>
@@ -353,7 +353,7 @@ const GamificationPanel = () => {
                                 <div key={g.id} className={cardCls(selectedTaskGroup === g.id)}>
                                     <DeleteBtn onClick={e => { e.stopPropagation(); handleDeleteTaskGroup(g.id); }} />
                                     <div className="pr-6" onClick={() => setSelectedTaskGroup(g.id)}>
-                                        <div className={`font-medium text-sm transition-colors ${selectedTaskGroup === g.id ? 'text-indigo-700 dark:text-indigo-300' : 'text-gray-900 dark:text-white'}`}>{g.name}</div>
+                                        <div className={`font-medium text-sm transition-colors ${selectedTaskGroup === g.id ? 'text-brand dark:text-brand-light' : 'text-gray-900 dark:text-white'}`}>{g.name}</div>
                                         <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-2 transition-colors">{g.description}</div>
                                         <div className="flex items-center justify-between mt-2">
                                             <div className="flex">
@@ -361,7 +361,7 @@ const GamificationPanel = () => {
                                                     <span key={i} className={`text-xs ${i < g.difficulty ? 'text-yellow-400' : 'text-gray-300 dark:text-gray-600'}`}>★</span>
                                                 ))}
                                             </div>
-                                            <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium transition-colors">+{g.reward_points} оч.</span>
+                                            <span className="text-xs text-brand dark:text-brand-light font-medium transition-colors">+{g.reward_points} оч.</span>
                                         </div>
                                     </div>
                                 </div>
@@ -470,7 +470,7 @@ const GamificationPanel = () => {
                         <div className="border border-gray-200 dark:border-gray-600 rounded-xl overflow-hidden transition-colors">
                             {tasks.length > 0 ? tasks.map((t, i) => (
                                 <label key={t.id} className={`flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${i < tasks.length - 1 ? 'border-b border-gray-100 dark:border-gray-700' : ''}`}>
-                                    <input type="checkbox" className="mt-0.5 rounded accent-indigo-600" checked={selectedTasks.includes(t.id)} onChange={() => toggleTask(t.id)} />
+                                    <input type="checkbox" className="mt-0.5 rounded accent-brand" checked={selectedTasks.includes(t.id)} onChange={() => toggleTask(t.id)} />
                                     <div>
                                         <div className="text-sm font-medium text-gray-900 dark:text-white transition-colors">{t.title}</div>
                                         {t.description && <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-2 transition-colors">{t.description}</div>}

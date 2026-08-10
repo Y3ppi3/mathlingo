@@ -31,6 +31,9 @@ const GamesHubPage = lazy(() => import("./pages/GamesHubPage"));
 const MatrixGameStubPage = lazy(() => import("./pages/MatrixGameStubPage"));
 const GaussJordanGamePage = lazy(() => import("./pages/GaussJordanGamePage"));
 const EigenArrowGamePage = lazy(() => import("./pages/EigenArrowGamePage"));
+const BreachEchelonGamePage = lazy(() => import("./pages/BreachEchelonGamePage"));
+const RankRecipeGamePage = lazy(() => import("./pages/RankRecipeGamePage"));
+const BasisEmpireGamePage = lazy(() => import("./pages/BasisEmpireGamePage"));
 const QuizPage = lazy(() => import("./pages/QuizPage"));
 const LeaderboardPage = lazy(() => import("./pages/LeaderboardPage"));
 
@@ -38,6 +41,24 @@ const LeaderboardPage = lazy(() => import("./pages/LeaderboardPage"));
 const BalanceScalesGamePage = lazy(() => import("./pages/BalanceScalesGamePage"));
 const NumberLineGamePage = lazy(() => import("./pages/NumberLineGamePage"));
 const SpeedMathGamePage = lazy(() => import("./pages/SpeedMathGamePage"));
+
+// Математический анализ, производные — тоже /games/{id}.
+const VelocityRunGamePage = lazy(() => import("./pages/VelocityRunGamePage"));
+const GrowthGardenGamePage = lazy(() => import("./pages/GrowthGardenGamePage"));
+
+// Математический анализ, интегралы — тоже /games/{id}.
+const RainBracketGamePage = lazy(() => import("./pages/RainBracketGamePage"));
+const IntegratorShieldGamePage = lazy(() => import("./pages/IntegratorShieldGamePage"));
+
+// Математический анализ, ряды — тоже /games/{id}.
+const ConvergenceSolitaireGamePage = lazy(() => import("./pages/ConvergenceSolitaireGamePage"));
+const ExposureFrameGamePage = lazy(() => import("./pages/ExposureFrameGamePage"));
+const InfiniteDescentGamePage = lazy(() => import("./pages/InfiniteDescentGamePage"));
+const InfiniteDeckGamePage = lazy(() => import("./pages/InfiniteDeckGamePage"));
+const LimitReachGamePage = lazy(() => import("./pages/LimitReachGamePage"));
+const BrakeLineGamePage = lazy(() => import("./pages/BrakeLineGamePage"));
+const WindThrowGamePage = lazy(() => import("./pages/WindThrowGamePage"));
+const TangentBeatGamePage = lazy(() => import("./pages/TangentBeatGamePage"));
 
 // Курс подготовки к ЕГЭ/ОГЭ (Ф3): карта курса по номерам заданий + тренажёр.
 const ExamCoursePage = lazy(() => import("./pages/ExamCoursePage"));
@@ -88,9 +109,24 @@ function InternalGameRoute() {
     const { gameId } = useParams<{ gameId: string }>();
     if (gameId === 'gauss_jordan') return <GaussJordanGamePage />;
     if (gameId === 'eigen_arrow') return <EigenArrowGamePage />;
+    if (gameId === 'breach_echelon') return <BreachEchelonGamePage />;
+    if (gameId === 'rank_recipe') return <RankRecipeGamePage />;
+    if (gameId === 'basis_empire') return <BasisEmpireGamePage />;
     if (gameId === 'balance-scales') return <BalanceScalesGamePage />;
     if (gameId === 'number-line') return <NumberLineGamePage />;
     if (gameId === 'speed-math') return <SpeedMathGamePage />;
+    if (gameId === 'velocity_run') return <VelocityRunGamePage />;
+    if (gameId === 'growth_garden') return <GrowthGardenGamePage />;
+    if (gameId === 'rain_bracket') return <RainBracketGamePage />;
+    if (gameId === 'integrator_shield') return <IntegratorShieldGamePage />;
+    if (gameId === 'convergence_solitaire') return <ConvergenceSolitaireGamePage />;
+    if (gameId === 'exposure_frame') return <ExposureFrameGamePage />;
+    if (gameId === 'infinite_descent') return <InfiniteDescentGamePage />;
+    if (gameId === 'infinite_deck') return <InfiniteDeckGamePage />;
+    if (gameId === 'limit_reach') return <LimitReachGamePage />;
+    if (gameId === 'brake_line') return <BrakeLineGamePage />;
+    if (gameId === 'wind_throw') return <WindThrowGamePage />;
+    if (gameId === 'tangent_beat') return <TangentBeatGamePage />;
     return <MatrixGameStubPage />;
 }
 

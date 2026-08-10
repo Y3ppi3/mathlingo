@@ -25,9 +25,9 @@ const ContentZonePanel = () => {
                         key={id}
                         style={{ padding: '0.375rem 0.875rem' }}
                         onClick={() => setTab(id)}
-                        className={`rounded-lg text-sm font-medium transition-all ${
+                        className={`rounded-xl text-sm font-medium transition-all ${
                             tab === id
-                                ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
+                                ? 'bg-brand/5 dark:bg-brand/10 text-brand dark:text-brand-light'
                                 : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
                         }`}
                     >

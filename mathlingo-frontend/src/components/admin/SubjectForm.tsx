@@ -8,7 +8,7 @@ interface SubjectFormProps {
     onCancel: () => void;
 }
 
-const inputCls = "w-full px-3 py-2.5 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-colors";
+const inputCls = "w-full px-3 py-2.5 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-colors";
 const labelCls = "block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 transition-colors";
 
 const SubjectForm = ({ subject, onSubmit, onCancel }: SubjectFormProps) => {
@@ -65,11 +65,11 @@ const SubjectForm = ({ subject, onSubmit, onCancel }: SubjectFormProps) => {
 
             {/* Ошибка */}
             {error && (
-                <div className="mb-5 flex items-center gap-2.5 px-4 py-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl transition-colors">
-                    <svg className="w-4 h-4 text-red-500 dark:text-red-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <div className="mb-5 flex items-center gap-2.5 px-4 py-3 bg-cardinal/10 dark:bg-cardinal/10 border border-cardinal/30 dark:border-cardinal/30 rounded-xl transition-colors">
+                    <svg className="w-4 h-4 text-cardinal dark:text-cardinal flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <span className="text-sm text-red-600 dark:text-red-400">{error}</span>
+                    <span className="text-sm text-cardinal dark:text-cardinal">{error}</span>
                 </div>
             )}
 
@@ -153,7 +153,7 @@ const SubjectForm = ({ subject, onSubmit, onCancel }: SubjectFormProps) => {
                             onChange={e => setIsActive(e.target.checked)}
                             className="sr-only"
                         />
-                        <div className={`w-10 h-5 rounded-full transition-colors ${isActive ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-gray-600'}`} />
+                        <div className={`w-10 h-5 rounded-full transition-colors ${isActive ? 'bg-brand' : 'bg-gray-300 dark:bg-gray-600'}`} />
                         <div className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${isActive ? 'translate-x-5' : 'translate-x-0'}`} />
                     </div>
                     <span className="text-sm text-gray-700 dark:text-gray-300 transition-colors">
@@ -176,7 +176,7 @@ const SubjectForm = ({ subject, onSubmit, onCancel }: SubjectFormProps) => {
                         type="submit"
                         disabled={loading}
                         style={{ padding: '0.625rem 1.25rem' }}
-                        className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl text-sm font-medium transition-all flex items-center gap-2"
+                        className="bg-brand hover:bg-brand-dark disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl text-sm font-medium transition-all flex items-center gap-2"
                     >
                         {loading && <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />}
                         {loading ? 'Сохранение...' : subject ? 'Сохранить изменения' : 'Создать раздел'}

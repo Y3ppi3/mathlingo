@@ -220,7 +220,7 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
                 <span>Раунд {roundIndex + 1} из {totalRounds}</span>
                 <span className="flex items-center gap-1">
                     {streak > 0 && <span title="Серия верных ответов">🔥 {streak}</span>}
-                    <span className="text-indigo-500 dark:text-indigo-400 font-medium">{DIFFICULTY_LABEL[currentTier]}</span>
+                    <span className="text-brand dark:text-brand-light font-bold">{DIFFICULTY_LABEL[currentTier]}</span>
                 </span>
             </div>
             <div className="flex-shrink-0 h-1.5 bg-gray-100 dark:bg-slate-800 mx-4 rounded-full overflow-hidden">
@@ -272,9 +272,9 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
                     const isCorrectOption = option === currentTask.correctAnswer;
                     let variantClass = 'bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-white';
                     if (showFeedback && isCorrectOption) {
-                        variantClass = 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-400 text-emerald-700 dark:text-emerald-300';
+                        variantClass = 'bg-feather/10 border-feather text-feather-shade dark:text-feather';
                     } else if (showFeedback && isSelected && !isCorrectOption) {
-                        variantClass = 'bg-red-50 dark:bg-red-500/10 border-red-400 text-red-700 dark:text-red-300';
+                        variantClass = 'bg-cardinal/10 border-cardinal text-cardinal dark:text-cardinal';
                     }
                     return (
                         <button
@@ -283,7 +283,7 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
                             disabled={showFeedback}
                             onClick={() => handleAnswer(option)}
                             style={{ padding: '0.75rem' }}
-                            className={`border rounded-xl text-sm font-medium transition-colors ${variantClass} ${!showFeedback ? 'hover:border-indigo-400' : ''}`}
+                            className={`border-2 rounded-2xl text-sm font-bold transition-colors ${variantClass} ${!showFeedback ? 'hover:border-brand' : ''}`}
                         >
                             {option}
                         </button>

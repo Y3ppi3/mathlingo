@@ -21,6 +21,9 @@ mathlingo-backend/debug.log
 .idea/
 .vscode/
 
+# Локальные настройки Claude Code (сами скиллы в .claude/skills — общие)
+.claude/settings.local.json
+
 # Локальная резервная копия репозитория
 .git.old/
 

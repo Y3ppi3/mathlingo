@@ -17,6 +17,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.models import GameEvent, GameSession, UserGameProgress
+from app.services.game_catalog import title_of
 
 # Порог «уровень освоен»: 3 звезды — это укладывание в пар (см. starsFor* во
 # фронтовом движке). Держим здесь, чтобы менять определение мастерства в одном
@@ -116,6 +117,7 @@ def compute_game_engagement(db: Session, game_id: str, since: Optional[datetime]
 
     return {
         "game_id": game_id,
+        "title": title_of(game_id),
         "players": players,
         "sessions_total": sessions_total,
         "sessions_completed": len(sessions_with_complete),

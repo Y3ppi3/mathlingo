@@ -13,11 +13,12 @@
 // Вся математика — в чистом движке src/games/eigenArrow. Компонент не ходит в
 // API сам: телеметрию/прогресс дёргает страница через onTick/onComplete.
 import { useMemo, useRef, useState } from 'react';
-import { type Mat2, type Vec2, angleDeg, vecFromAngle } from '../../games/eigenArrow/vector';
+import { type Mat2, type Vec2, lineAngleDeg as lineAngle, vecFromAngle } from '../../games/eigenArrow/vector';
 import { iterate, stepChangeDeg } from '../../games/eigenArrow/engine';
 import {
     analyzeMatrix, predictionErrorDeg, starsForPrediction,
 } from '../../games/eigenArrow/solver';
+import { CX, CY, R, angleFromClick, arrowHead, point } from './eigenDial';
 
 export interface EigenArrowLevelProp {
     level_id: string;
@@ -44,35 +45,6 @@ let introSeenThisSession = false;
 const MAX_TICKS = 40;
 const TOL_DEG = 3;      // «защёлкнулось», если поворот за тик не больше
 const ACCURATE_DEG = 5; // точный прицел (3★)
-
-const CX = 150;
-const CY = 150;
-const R = 118;
-const RAD = Math.PI / 180;
-
-// Направление как ЛИНИЯ: угол в [0,180). v и −v рисуем одинаково, поэтому при
-// λ₂<0 («Качели») стрелка не прыгает на 180°, а плавно колеблется к судьбе.
-const lineAngle = (v: Vec2): number => ((angleDeg(v) % 180) + 180) % 180;
-
-// Точка на циферблате по линейному углу (экранный Y вниз, поэтому −sin).
-const point = (aDeg: number, r: number): [number, number] => {
-    const a = aDeg * RAD;
-    return [CX + r * Math.cos(a), CY - r * Math.sin(a)];
-};
-
-// Треугольная «голова» стрелки у обода.
-const arrowHead = (aDeg: number): string => {
-    const a = aDeg * RAD;
-    const c = Math.cos(a);
-    const s = Math.sin(a);
-    const [tx, ty] = [CX + R * c, CY - R * s];
-    const baseR = R - 15;
-    const [bx, by] = [CX + baseR * c, CY - baseR * s];
-    // Перпендикуляр в экранных координатах.
-    const px = s;
-    const py = c;
-    return `${tx},${ty} ${bx + 7 * px},${by + 7 * py} ${bx - 7 * px},${by - 7 * py}`;
-};
 
 const EigenArrowGame = ({
     level, bestMetric, hasNextLevel, onTick, onComplete, onExit, onNextLevel,
@@ -136,12 +108,8 @@ const EigenArrowGame = ({
     // Клик по циферблату — тоже способ прицелиться (в фазе aim).
     const aimByClick = (e: React.MouseEvent<SVGSVGElement>) => {
         if (phase !== 'aim') return;
-        const svg = e.currentTarget;
-        const rect = svg.getBoundingClientRect();
-        const x = ((e.clientX - rect.left) / rect.width) * 300 - CX;
-        const y = -(((e.clientY - rect.top) / rect.height) * 300 - CY);
-        const deg = ((Math.atan2(y, x) / RAD) % 180 + 180) % 180;
-        setGuessDeg(Math.round(deg));
+        const rect = e.currentTarget.getBoundingClientRect();
+        setGuessDeg(Math.round(angleFromClick(e.clientX, e.clientY, rect)));
     };
 
     const accurate = result && result.errorDeg <= ACCURATE_DEG;
@@ -150,7 +118,7 @@ const EigenArrowGame = ({
 
     const [gx1, gy1] = point(guessDeg, R);
     const [gx2, gy2] = point(guessDeg, -R);
-    const guessColor = result ? (accurate ? '#22c55e' : '#f59e0b') : '#94a3b8';
+    const guessColor = result ? (accurate ? '#58CC02' : '#FF9600') : '#94a3b8';
 
     const hint = (() => {
         if (phase === 'aim') return 'Покрути пунктир туда, куда, по-твоему, укажет судьба. Готов — «Запустить».';
@@ -167,8 +135,8 @@ const EigenArrowGame = ({
             {/* Вводный экран «как играть» */}
             {showIntro && (
                 <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
-                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Как играть</h3>
+                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
+                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как играть</h3>
                         <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
                             <p><span className="font-medium text-gray-900 dark:text-white">🧭 Идея:</span> если вектор снова и снова умножать на матрицу A, его направление сходится к одной линии — «стрелке судьбы» (главному собственному вектору).</p>
                             <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> предскажи эту линию заранее — покрути пунктирный прицел.</p>
@@ -184,7 +152,7 @@ const EigenArrowGame = ({
                         <button
                             type="button"
                             onClick={dismissIntro}
-                            className="mt-5 w-full h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors"
+                            className="btn-3d mt-5 w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm py-2.5 focus-visible:ring-brand-light"
                         >
                             Понятно, поехали
                         </button>
@@ -212,7 +180,7 @@ const EigenArrowGame = ({
                         type="button"
                         onClick={() => setShowIntro(true)}
                         aria-label="Как играть"
-                        className="w-6 h-6 rounded-full border border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-indigo-400 transition-colors"
+                        className="w-6 h-6 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
                     >
                         ?
                     </button>
@@ -249,7 +217,7 @@ const EigenArrowGame = ({
                         <line
                             x1={point(trueAngle, R)[0]} y1={point(trueAngle, R)[1]}
                             x2={point(trueAngle, -R)[0]} y2={point(trueAngle, -R)[1]}
-                            stroke="#eab308" strokeWidth={3} strokeLinecap="round" opacity={0.8}
+                            stroke="#FFC800" strokeWidth={3} strokeLinecap="round" opacity={0.9}
                         />
                     )}
 
@@ -264,12 +232,12 @@ const EigenArrowGame = ({
                         <>
                             <line
                                 x1={CX} y1={CY} x2={point(curAngle, R - 6)[0]} y2={point(curAngle, R - 6)[1]}
-                                stroke={converged || result ? '#22c55e' : '#4f46e5'} strokeWidth={4} strokeLinecap="round"
+                                stroke={converged || result ? '#58CC02' : '#6366F1'} strokeWidth={4} strokeLinecap="round"
                                 style={{ transition: 'all 220ms ease' }}
                             />
                             <polygon
                                 points={arrowHead(curAngle)}
-                                fill={converged || result ? '#22c55e' : '#4f46e5'}
+                                fill={converged || result ? '#58CC02' : '#6366F1'}
                                 style={{ transition: 'all 220ms ease' }}
                             />
                         </>
@@ -282,14 +250,14 @@ const EigenArrowGame = ({
             {phase !== 'done' && (
                 <div className="mt-3 text-sm text-center min-h-[1.25rem]">
                     {converged
-                        ? <span className="text-green-600 dark:text-green-400 font-medium">✓ Стрелка защёлкнулась — {hint}</span>
+                        ? <span className="text-feather-shade dark:text-feather font-bold">✓ Стрелка защёлкнулась — {hint}</span>
                         : <span className="text-gray-600 dark:text-gray-300">{hint}</span>}
                 </div>
             )}
 
             {/* Фаза прицела: слайдер */}
             {phase === 'aim' && (
-                <div className="mt-3 p-3 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/50 dark:bg-indigo-500/5">
+                <div className="mt-3 p-3 rounded-2xl border-2 border-brand/30 bg-brand/5">
                     <div className="flex items-center justify-between text-sm text-gray-600 dark:text-gray-300 mb-1">
                         <span>Прицел</span>
                         <span className="font-mono text-gray-900 dark:text-white">{guessDeg}°</span>
@@ -298,12 +266,12 @@ const EigenArrowGame = ({
                         type="range" min={0} max={179} value={guessDeg}
                         onChange={(e) => setGuessDeg(Number(e.target.value))}
                         aria-label="Угол прицела"
-                        className="w-full accent-indigo-600"
+                        className="w-full accent-brand"
                     />
                     <button
                         type="button"
                         onClick={launch}
-                        className="mt-3 w-full h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors"
+                        className="btn-3d mt-3 w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm py-2.5 focus-visible:ring-brand-light"
                     >
                         Запустить судьбу →
                     </button>
@@ -317,15 +285,15 @@ const EigenArrowGame = ({
                         type="button"
                         onClick={tick}
                         disabled={tickIndex >= MAX_TICKS}
-                        className="h-11 rounded-xl text-sm font-medium bg-white dark:bg-gray-800 border-2 border-indigo-300 dark:border-indigo-500/40 text-indigo-700 dark:text-indigo-300 hover:border-indigo-400 disabled:opacity-40 transition-colors"
+                        className="btn-3d h-11 text-sm bg-white dark:bg-gray-800 border-brand/40 text-brand dark:text-brand-light hover:border-brand disabled:opacity-40 focus-visible:ring-brand-light"
                     >
                         ⏭ Тик (подсмотреть)
                     </button>
                     <button
                         type="button"
                         onClick={lock}
-                        className={`h-11 rounded-xl text-sm font-medium text-white transition-colors ${
-                            converged ? 'bg-green-600 hover:bg-green-700' : 'bg-indigo-600 hover:bg-indigo-700'
+                        className={`btn-3d h-11 text-sm text-white ${
+                            converged ? 'bg-feather hover:brightness-105 border-feather-shade focus-visible:ring-feather-light' : 'bg-brand hover:bg-brand-dark border-brand-deep focus-visible:ring-brand-light'
                         }`}
                     >
                         ✓ Готово — защёлкнуть
@@ -335,16 +303,16 @@ const EigenArrowGame = ({
 
             {/* Экран результата */}
             {result && (
-                <div className="mt-6 p-6 rounded-2xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 text-center">
-                    <div className="text-3xl mb-2">{'★'.repeat(result.stars)}{'☆'.repeat(3 - result.stars)}</div>
-                    <div className="font-semibold text-gray-900 dark:text-white">
+                <div className="mt-6 p-6 rounded-3xl border-2 border-feather/40 bg-feather/5 text-center animate-pop-in">
+                    <div className="text-3xl mb-2 text-bee">{'★'.repeat(result.stars)}{'☆'.repeat(3 - result.stars)}</div>
+                    <div className="font-extrabold text-gray-900 dark:text-white">
                         Ошибка прицела: {result.errorDeg.toFixed(1)}°
                     </div>
                     <div className="text-sm mt-1">
                         {beatPar
-                            ? <span className="text-green-600 dark:text-green-400 font-medium">🎯 В точку — и уложился в пар!</span>
+                            ? <span className="text-feather-shade dark:text-feather font-bold">🎯 В точку — и уложился в пар!</span>
                             : newRecord
-                                ? <span className="text-green-600 dark:text-green-400 font-medium">🏆 Новый личный рекорд!</span>
+                                ? <span className="text-feather-shade dark:text-feather font-bold">🏆 Новый личный рекорд!</span>
                                 : <span className="text-gray-500 dark:text-gray-400">Пар уровня: {level.par} тиков{typeof bestMetric === 'number' ? ` · рекорд: ${bestMetric}` : ''}</span>}
                     </div>
 
@@ -364,7 +332,7 @@ const EigenArrowGame = ({
                             <button
                                 type="button"
                                 onClick={restart}
-                                className="h-11 px-5 rounded-xl bg-white dark:bg-gray-800 border border-indigo-300 dark:border-indigo-500/40 text-indigo-700 dark:text-indigo-300 text-sm font-medium hover:border-indigo-400 transition-colors"
+                                className="btn-3d h-11 px-5 bg-white dark:bg-gray-800 border-brand/40 text-brand dark:text-brand-light text-sm hover:border-brand focus-visible:ring-brand-light"
                             >
                                 Ещё точнее? ↺
                             </button>
@@ -373,7 +341,7 @@ const EigenArrowGame = ({
                             <button
                                 type="button"
                                 onClick={() => onNextLevel?.()}
-                                className="h-11 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors"
+                                className="btn-3d h-11 px-5 bg-feather hover:brightness-105 border-feather-shade text-white text-sm focus-visible:ring-feather-light"
                             >
                                 Следующий уровень →
                             </button>
@@ -381,7 +349,7 @@ const EigenArrowGame = ({
                         <button
                             type="button"
                             onClick={() => onExit?.(true)}
-                            className="h-11 px-5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 text-sm font-medium hover:border-gray-300 dark:hover:border-gray-600 transition-colors"
+                            className="btn-3d h-11 px-5 bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-100 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 focus-visible:ring-gray-300"
                         >
                             К уровням
                         </button>

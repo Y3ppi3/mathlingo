@@ -1,7 +1,7 @@
 // src/pages/GameLauncherPage.tsx
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { api } from '../api/studentApi';
+import { api, getGameCatalog } from '../api/studentApi';
 import Button from '../components/ui/Button';
 
 interface GameInfo {
@@ -20,6 +20,29 @@ interface GameMechanicGroup {
     type: string;
     games: GameInfo[];
 }
+
+/**
+ * Только то, чего в каталоге нет: механика (по ней страница группирует игры),
+ * внутренняя тема лаунчера и оценки сложности/времени. Названия, описания и
+ * иконки берём из каталога — до 2026-08-02 они лежали здесь копией и, как
+ * водится, отстали: игры переименовали в каталоге, а лаунчер продолжал
+ * показывать «DerivFall» и «IntegralBuilder».
+ *
+ * Ключи — id тематических игр каталога. Игра без записи здесь на этой странице
+ * просто не покажется (механику для группировки взять неоткуда).
+ */
+const LAUNCHER_EXTRAS: Record<string, {
+    mechanicType: GameInfo['mechanicType'];
+    subject: GameInfo['subject'];
+    defaultDifficulty: number;
+    estimatedTime: number;
+}> = {
+    'deriv-fall': { mechanicType: 'падение', subject: 'derivatives', defaultDifficulty: 3, estimatedTime: 1 },
+    'integral-builder': { mechanicType: 'сборка', subject: 'integrals', defaultDifficulty: 4, estimatedTime: 10 },
+    'limits-approach': { mechanicType: 'приближение', subject: 'limits', defaultDifficulty: 3, estimatedTime: 8 },
+    'series-filling': { mechanicType: 'наполнение', subject: 'series', defaultDifficulty: 3, estimatedTime: 8 },
+    'slope-field': { mechanicType: 'наклон', subject: 'slopefield', defaultDifficulty: 3, estimatedTime: 8 },
+};
 
 const GameLauncherPage = () => {
     const { subjectId, mechanicType } = useParams<{ subjectId: string; mechanicType: string }>();
@@ -67,61 +90,25 @@ const GameLauncherPage = () => {
                     subjectTheme = 'integrals';
                 }
 
-                const availableGames: GameInfo[] = [
-                    {
-                        id: 'deriv-fall',
-                        title: 'DerivFall',
-                        description: 'Находите производные падающих выражений до того, как они достигнут дна!',
-                        icon: '📉',
-                        mechanicType: 'падение',
-                        subject: 'derivatives',
-                        difficulty: difficulty ?? 3,
-                        estimatedTime: 1,
-                    },
-                    {
-                        id: 'integral-builder',
-                        title: 'IntegralBuilder',
-                        description: 'Соберите правильные интегралы из предложенных частей!',
-                        icon: '🧩',
-                        mechanicType: 'сборка',
-                        subject: 'integrals',
-                        difficulty: difficulty ?? 4,
-                        estimatedTime: 10,
-                    },
-                    // MathLab: Производные/Интегралы архивированы (R4) — см.
-                    // gameMockData.ts. DerivFall/IntegralBuilder уже покрывают
-                    // эти темы своими механиками.
-                    {
-                        id: 'limits-approach',
-                        title: 'Приближение',
-                        description: 'Смотрите, к чему стремится график функции, и угадывайте предел!',
-                        icon: '🔎',
-                        mechanicType: 'приближение',
-                        subject: 'limits',
-                        difficulty: difficulty ?? 3,
-                        estimatedTime: 8,
-                    },
-                    {
-                        id: 'series-filling',
-                        title: 'Наполнение',
-                        description: 'Смотрите, как растёт сумма ряда, и угадывайте, сходится ли она!',
-                        icon: '🥤',
-                        mechanicType: 'наполнение',
-                        subject: 'series',
-                        difficulty: difficulty ?? 3,
-                        estimatedTime: 8,
-                    },
-                    {
-                        id: 'slope-field',
-                        title: 'Наклон',
-                        description: 'Смотрите на поле направлений и угадывайте, какая кривая — решение уравнения!',
-                        icon: '🧭',
-                        mechanicType: 'наклон',
-                        subject: 'slopefield',
-                        difficulty: difficulty ?? 3,
-                        estimatedTime: 8,
-                    },
-                ];
+                // MathLab: Производные/Интегралы архивированы (R4) — см.
+                // gameMockData.ts. «Падение производных»/«Сборка интегралов»
+                // уже покрывают эти темы своими механиками.
+                const catalog = await getGameCatalog();
+                const availableGames: GameInfo[] = catalog
+                    .filter((entry) => entry.launch.kind === 'subject' && LAUNCHER_EXTRAS[entry.id])
+                    .map((entry) => {
+                        const extra = LAUNCHER_EXTRAS[entry.id];
+                        return {
+                            id: entry.id,
+                            title: entry.title,
+                            description: entry.description,
+                            icon: entry.icon,
+                            mechanicType: extra.mechanicType,
+                            subject: extra.subject,
+                            difficulty: difficulty ?? extra.defaultDifficulty,
+                            estimatedTime: extra.estimatedTime,
+                        };
+                    });
 
                 // "Приближение"/"Наполнение"/"Наклон" (limits/series/slopefield)
                 // не привязаны ни к какому Subject в модели данных (skill_id =
@@ -176,7 +163,7 @@ const GameLauncherPage = () => {
             <div className="min-h-screen bg-white dark:bg-gray-900 transition-colors">
                 <div className="container mx-auto px-4 py-8 mt-16 flex justify-center items-center h-96">
                     <div className="flex items-center gap-3 text-gray-400 dark:text-gray-500 transition-colors">
-                        <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                        <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin" />
                         Загрузка...
                     </div>
                 </div>
@@ -189,8 +176,8 @@ const GameLauncherPage = () => {
         return (
             <div className="min-h-screen bg-white dark:bg-gray-900 transition-colors">
                 <div className="container mx-auto px-4 py-8 mt-16">
-                    <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-8 text-center transition-colors">
-                        <p className="text-red-500 dark:text-red-400 text-lg mb-4 transition-colors">{error}</p>
+                    <div className="card-soft p-8 text-center">
+                        <p className="text-cardinal text-lg font-bold mb-4">{error}</p>
                         <Button onClick={handleBack}>Вернуться к карте</Button>
                     </div>
                 </div>
@@ -201,7 +188,7 @@ const GameLauncherPage = () => {
     return (
         <div className="min-h-screen bg-white dark:bg-gray-900 transition-colors">
             <div className="container mx-auto px-4 py-8 mt-16">
-                <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-sm overflow-hidden transition-colors">
+                <div className="card-soft overflow-hidden">
                     <div className="p-6">
 
                         {/* Шапка */}
@@ -209,7 +196,7 @@ const GameLauncherPage = () => {
                             <Button variant="outline" onClick={handleBack} className="mb-4">
                                 ← Вернуться к карте
                             </Button>
-                            <h1 className="text-2xl font-bold text-gray-900 dark:text-white transition-colors">
+                            <h1 className="text-2xl font-extrabold text-gray-900 dark:text-white transition-colors">
                                 {mechanicType
                                     ? `Игры типа "${mechanicType}" по теме "${subjectName}"`
                                     : `Игры по теме ${subjectName}`}
@@ -218,13 +205,13 @@ const GameLauncherPage = () => {
 
                         {/* Баннер настроек */}
                         {difficulty !== undefined && rewardPoints !== undefined && (
-                            <div className="mb-6 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl transition-colors">
-                                <h2 className="text-base font-semibold text-blue-700 dark:text-blue-300 mb-2 transition-colors">
+                            <div className="mb-6 p-4 bg-macaw/10 border-2 border-macaw/30 rounded-2xl transition-colors">
+                                <h2 className="text-base font-extrabold text-macaw-shade dark:text-macaw mb-2 transition-colors">
                                     Выбранные настройки:
                                 </h2>
                                 <div className="flex gap-6 text-sm">
                                     <div className="flex items-center gap-1.5">
-                                        <span className="text-yellow-500">★</span>
+                                        <span className="text-bee">★</span>
                                         <span className="text-gray-700 dark:text-gray-300 transition-colors">
                                             Сложность: {difficulty}/5
                                         </span>
@@ -251,7 +238,7 @@ const GameLauncherPage = () => {
                             <div>
                                 {gameGroups.map((group) => (
                                     <div key={group.type} className="mb-8">
-                                        <h2 className="text-lg font-semibold mb-4 text-gray-900 dark:text-white transition-colors">
+                                        <h2 className="text-lg font-extrabold mb-4 text-gray-900 dark:text-white transition-colors">
                                             {group.title}
                                         </h2>
                                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -259,15 +246,15 @@ const GameLauncherPage = () => {
                                                 <div
                                                     key={game.id}
                                                     onClick={() => setSelectedGame(game)}
-                                                    className={`p-6 rounded-2xl cursor-pointer transition-all hover:scale-[1.02] border-2 ${
+                                                    className={`p-6 rounded-3xl cursor-pointer transition-all hover:-translate-y-1 border-2 shadow-card ${
                                                         selectedGame?.id === game.id
-                                                            ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10'
-                                                            : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:border-gray-300 dark:hover:border-gray-600'
+                                                            ? 'border-brand bg-brand/5 dark:bg-brand/10'
+                                                            : 'border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 hover:border-brand/60 dark:hover:border-brand/60'
                                                     }`}
                                                 >
                                                     <div className="flex items-center gap-3 mb-3">
                                                         <span className="text-3xl">{game.icon}</span>
-                                                        <h3 className="text-base font-semibold text-gray-900 dark:text-white transition-colors">
+                                                        <h3 className="text-base font-extrabold text-gray-900 dark:text-white transition-colors">
                                                             {game.title}
                                                         </h3>
                                                     </div>
@@ -275,12 +262,11 @@ const GameLauncherPage = () => {
                                                         {game.description}
                                                     </p>
                                                     <div className="flex justify-between text-xs text-gray-400 dark:text-gray-500 mb-4 transition-colors">
-                                                        <span>Сложность: {Array(game.difficulty).fill('★').join('')}</span>
+                                                        <span className="text-bee">{Array(game.difficulty).fill('★').join('')}</span>
                                                         <span>~{game.estimatedTime} мин</span>
                                                     </div>
                                                     <button
-                                                        style={{ padding: '0.5rem' }}
-                                                        className="w-full bg-green-50 dark:bg-green-500/10 hover:bg-green-100 dark:hover:bg-green-500/20 border border-green-200 dark:border-green-500/30 text-green-700 dark:text-green-400 rounded-xl text-sm font-medium transition-all"
+                                                        className="btn-3d w-full bg-feather hover:brightness-105 border-feather-shade text-white text-sm py-2 focus-visible:ring-feather-light"
                                                         onClick={(e) => { e.stopPropagation(); launchGame(game.id); }}
                                                     >
                                                         Быстрый запуск

@@ -64,13 +64,13 @@ const AdminTaskForm = () => {
         }
     };
 
-    const inputClass = "w-full px-3 py-2.5 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-colors";
-    const labelClass = "block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 transition-colors";
+    const inputClass = "w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 rounded-2xl text-sm focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors";
+    const labelClass = "block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1.5 transition-colors";
 
     if (loading) return (
         <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center transition-colors">
             <div className="flex items-center gap-3 text-gray-400 dark:text-gray-500">
-                <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin" />
                 Загрузка задания...
             </div>
         </div>
@@ -83,18 +83,18 @@ const AdminTaskForm = () => {
             <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 transition-colors">
                 <div className="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                        <div className="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center flex-shrink-0">
+                        <div className="w-7 h-7 rounded-xl brand-gradient flex items-center justify-center flex-shrink-0">
                             <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                             </svg>
                         </div>
-                        <span className="text-sm font-bold text-gray-900 dark:text-white transition-colors">MathLingo</span>
-                        <span className="text-xs px-1.5 py-0.5 bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 rounded font-medium transition-colors">Admin</span>
+                        <span className="text-sm font-extrabold text-gray-900 dark:text-white transition-colors">MathLingo</span>
+                        <span className="text-xs px-2 py-0.5 bg-brand/10 text-brand dark:text-brand-light rounded-full font-bold transition-colors">Admin</span>
                     </div>
                     <button
                         style={{ padding: '0.375rem 0.875rem' }}
                         onClick={() => navigate('/admin/dashboard')}
-                        className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-all"
+                        className="flex items-center gap-1.5 text-sm font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl transition-all"
                     >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -109,7 +109,7 @@ const AdminTaskForm = () => {
 
                 {/* Заголовок */}
                 <div className="mb-6">
-                    <h1 className="text-2xl font-bold text-gray-900 dark:text-white transition-colors">
+                    <h1 className="text-2xl font-extrabold text-gray-900 dark:text-white transition-colors">
                         {isEditing ? 'Редактирование задания' : 'Новое задание'}
                     </h1>
                     <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 transition-colors">
@@ -117,15 +117,15 @@ const AdminTaskForm = () => {
                     </p>
                 </div>
 
-                <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-sm p-6 transition-colors">
+                <div className="card-soft p-6">
 
                     {/* Ошибка */}
                     {error && (
-                        <div className="mb-5 flex items-center gap-2.5 px-4 py-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl transition-colors">
-                            <svg className="w-4 h-4 text-red-500 dark:text-red-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <div className="mb-5 flex items-center gap-2.5 px-4 py-3 bg-cardinal/10 border-2 border-cardinal/30 rounded-2xl transition-colors">
+                            <svg className="w-4 h-4 text-cardinal flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
-                            <span className="text-sm text-red-600 dark:text-red-400">{error}</span>
+                            <span className="text-sm font-bold text-cardinal">{error}</span>
                         </div>
                     )}
 
@@ -192,17 +192,15 @@ const AdminTaskForm = () => {
                         <div className="flex justify-end gap-3 pt-2">
                             <button
                                 type="button"
-                                style={{ padding: '0.625rem 1.25rem' }}
                                 onClick={() => navigate('/admin/dashboard')}
-                                className="bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-white rounded-xl text-sm font-medium transition-all"
+                                className="btn-3d bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-100 text-sm px-5 py-2.5 focus-visible:ring-gray-300"
                             >
                                 Отмена
                             </button>
                             <button
                                 type="submit"
                                 disabled={saving}
-                                style={{ padding: '0.625rem 1.25rem' }}
-                                className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl text-sm font-medium transition-all flex items-center gap-2"
+                                className="btn-3d bg-brand hover:bg-brand-dark border-brand-deep disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm px-5 py-2.5 focus-visible:ring-brand-light flex items-center gap-2"
                             >
                                 {saving && (
                                     <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />

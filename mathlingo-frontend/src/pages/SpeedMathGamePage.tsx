@@ -93,7 +93,10 @@ const SpeedMathGamePage = () => {
             client_ts: new Date().toISOString(),
         }];
         pendingRef.current = [];
-        await emit(events, true);
+        // Телеметрию НЕ ждём: она best-effort, а рекорд — то, что игрок увидит.
+        // Пока здесь стоял await, запрос прогресса вставал в очередь за ответом
+        // телеметрии, и перезагрузка сразу после хода теряла рекорд целиком.
+        emit(events, true);
         try {
             const saved = await upsertGameProgress(GAME_ID, level.level_id, result.stars, result.wrong);
             setProgress((prev) => ({ ...prev, [level.level_id]: saved }));

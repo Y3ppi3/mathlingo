@@ -80,8 +80,8 @@ const QualityPanel = () => {
             </div>
 
             {error && (
-                <div className="flex items-center gap-2.5 px-4 py-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl">
-                    <span className="text-sm text-red-600 dark:text-red-400">{error}</span>
+                <div className="flex items-center gap-2.5 px-4 py-3 bg-cardinal/10 dark:bg-cardinal/10 border border-cardinal/30 dark:border-cardinal/30 rounded-xl">
+                    <span className="text-sm text-cardinal dark:text-cardinal">{error}</span>
                 </div>
             )}
 
@@ -98,7 +98,7 @@ const QualityPanel = () => {
                                         {STATUS_LABEL[row.status] ?? row.status}
                                     </span>
                                     {row.open_flags > 0 && (
-                                        <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-400">
+                                        <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-cardinal/10 dark:bg-cardinal/20 text-cardinal dark:text-cardinal">
                                             {row.open_flags} открытых сигналов
                                         </span>
                                     )}
@@ -106,7 +106,7 @@ const QualityPanel = () => {
                                 <div className="flex items-center gap-2">
                                     <button
                                         onClick={() => { setComplaintTaskId(row.task_id); setComplaintText(''); }}
-                                        className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
+                                        className="text-xs text-brand dark:text-brand-light hover:underline"
                                     >
                                         Пожаловаться
                                     </button>
@@ -138,7 +138,7 @@ const QualityPanel = () => {
                                         onChange={e => setComplaintText(e.target.value)}
                                         required
                                     />
-                                    <button type="submit" className="px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-medium">
+                                    <button type="submit" className="px-3 py-2 bg-brand hover:bg-brand-dark text-white rounded-xl text-sm font-medium">
                                         Отправить
                                     </button>
                                 </form>
@@ -158,7 +158,7 @@ const QualityPanel = () => {
                                             {flag.status === 'open' ? (
                                                 canResolve ? (
                                                     <span className="flex items-center gap-2">
-                                                        <button onClick={() => handleResolveFlag(flag.id, 'resolved')} className="text-green-600 dark:text-green-400 hover:underline">
+                                                        <button onClick={() => handleResolveFlag(flag.id, 'resolved')} className="text-feather-shade dark:text-feather hover:underline">
                                                             Решено
                                                         </button>
                                                         <button onClick={() => handleResolveFlag(flag.id, 'dismissed')} className="text-gray-400 dark:text-gray-500 hover:underline">

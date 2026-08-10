@@ -204,7 +204,8 @@ origins = [
     "http://localhost:8000",
     "http://localhost:8001",
     "http://localhost:8080",
-    "http://192.168.1.159:5173"
+    "http://192.168.1.159:5173",
+    "http://192.168.1.158:5173"
     # Добавьте здесь ваши production домены, когда перейдете в production
 ]
 

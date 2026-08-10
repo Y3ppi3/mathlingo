@@ -579,22 +579,22 @@ const MathLab: React.FC<MathLabProps> = ({ mode = 'derivatives', difficulty = 3,
   if (!gameStarted) {
     return (
         <div
-            className="flex flex-col items-center justify-center h-full p-6 text-center bg-gray-700 dark:bg-gray-200 rounded-lg shadow-xl transition-colors">
-          <h2 className="text-2xl font-bold mb-4 text-gray-100 dark:text-gray-900 transition-colors">
+            className="flex flex-col items-center justify-center h-full p-6 text-center bg-white dark:bg-gray-900 rounded-lg shadow-xl transition-colors">
+          <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white transition-colors">
             Виртуальная Лаборатория {mode === 'derivatives' ? 'Производных' : 'Интегралов'}
           </h2>
-          <p className="mb-6 text-gray-300 dark:text-gray-700 transition-colors">
+          <p className="mb-6 text-gray-500 dark:text-gray-400 transition-colors">
             Изучайте функции, их {mode === 'derivatives' ? 'производные' : 'интегралы'} и решайте задачи!
           </p>
 
-          <div className="mb-6 bg-gray-600 dark:bg-gray-300 p-4 rounded transition-colors">
-            <h3 className="text-lg font-semibold mb-2 text-gray-100 dark:text-gray-900 transition-colors">Что такое
+          <div className="mb-6 bg-gray-50 dark:bg-gray-800 p-4 rounded transition-colors">
+            <h3 className="text-lg font-semibold mb-2 text-gray-900 dark:text-white transition-colors">Что такое
               MathLab:</h3>
-            <p className="mb-3 text-gray-300 dark:text-gray-700 transition-colors">
+            <p className="mb-3 text-gray-500 dark:text-gray-400 transition-colors">
               Это интерактивная лаборатория для изучения и визуализации математических понятий.
               MathLab объединяет интерактивные графики и задачи в одном компоненте.
             </p>
-            <div className="text-left text-gray-300 dark:text-gray-700 transition-colors">
+            <div className="text-left text-gray-500 dark:text-gray-400 transition-colors">
               <p className="font-medium mb-1">В MathLab вы можете:</p>
               <ul className="list-disc pl-5 space-y-1">
                 <li>Визуализировать функции и их {mode === 'derivatives' ? 'производные' : 'интегралы'}</li>
@@ -613,15 +613,15 @@ const MathLab: React.FC<MathLabProps> = ({ mode = 'derivatives', difficulty = 3,
   if (gameOver) {
     return (
         <div
-            className="flex flex-col items-center justify-center h-full p-6 text-center bg-gray-700 dark:bg-gray-200 rounded-lg shadow-xl transition-colors">
-          <h2 className="text-2xl font-bold mb-4 text-gray-100 dark:text-gray-900 transition-colors">Исследование
+            className="flex flex-col items-center justify-center h-full p-6 text-center bg-white dark:bg-gray-900 rounded-lg shadow-xl transition-colors">
+          <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white transition-colors">Исследование
             завершено!</h2>
 
           <div className="mb-6 w-full max-w-md">
-            <div className="bg-gray-600 dark:bg-gray-300 p-4 rounded mb-4 transition-colors">
-              <h3 className="text-lg font-semibold mb-2 text-gray-100 dark:text-gray-900 transition-colors">Ваши
+            <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded mb-4 transition-colors">
+              <h3 className="text-lg font-semibold mb-2 text-gray-900 dark:text-white transition-colors">Ваши
                 результаты:</h3>
-              <div className="grid grid-cols-2 gap-4 text-gray-300 dark:text-gray-700 transition-colors">
+              <div className="grid grid-cols-2 gap-4 text-gray-500 dark:text-gray-400 transition-colors">
                 <div>Правильных ответов:</div>
                 <div className="font-bold">{score}</div>
 
@@ -647,8 +647,8 @@ const MathLab: React.FC<MathLabProps> = ({ mode = 'derivatives', difficulty = 3,
   if (countdownActive) {
     return (
         <div
-            className="flex items-center justify-center h-full bg-gray-700 dark:bg-gray-200 rounded-lg transition-colors">
-          <div className="text-9xl font-bold text-gray-100 dark:text-gray-900 animate-pulse transition-colors">
+            className="flex items-center justify-center h-full bg-white dark:bg-gray-900 rounded-lg transition-colors">
+          <div className="text-9xl font-bold text-gray-900 dark:text-white animate-pulse transition-colors">
             {countdown}
           </div>
         </div>
@@ -658,45 +658,45 @@ const MathLab: React.FC<MathLabProps> = ({ mode = 'derivatives', difficulty = 3,
   // Изменённый интерфейс с вкладками вместо скроллинга
   return (
       <div
-          className="flex flex-col h-full bg-gray-700 dark:bg-gray-200 rounded-lg shadow-xl overflow-hidden transition-colors">
+          className="flex flex-col h-full bg-white dark:bg-gray-900 rounded-lg shadow-xl overflow-hidden transition-colors">
         {/* Верхняя панель с информацией и таймером */}
         <div
-            className="flex justify-between items-center p-2 bg-gray-600 dark:bg-gray-300 border-b border-gray-500 dark:border-gray-400 transition-colors">
+            className="flex justify-between items-center p-2 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 transition-colors">
           <div className="flex space-x-4 items-center">
-            <div className="text-gray-100 dark:text-gray-900 transition-colors">
+            <div className="text-gray-900 dark:text-white transition-colors">
               Счет: <span className="font-bold">{score}</span>
             </div>
-            <div className="text-gray-100 dark:text-gray-900 transition-colors">
+            <div className="text-gray-900 dark:text-white transition-colors">
               Задач: <span className="font-bold">{tasksCompleted}</span>
             </div>
           </div>
 
           <div className="flex items-center space-x-3">
             <button
-                className={`px-3 py-1 text-sm rounded ${
+                className={`px-3 py-1 text-sm font-bold rounded-full border-2 transition-colors ${
                     gamePaused
-                        ? 'bg-green-700 dark:bg-green-200 text-white dark:text-gray-900'
-                        : 'bg-amber-700 dark:bg-amber-200 text-white dark:text-gray-900'
-                } transition-colors`}
+                        ? 'bg-feather/10 border-feather/40 text-feather-shade dark:text-feather'
+                        : 'bg-bee/10 border-bee/40 text-bee-shade dark:text-bee'
+                }`}
                 onClick={togglePause}
             >
               {gamePaused ? 'Продолжить' : 'Пауза'}
             </button>
 
-            <div className="text-yellow-400 dark:text-yellow-600 font-bold transition-colors">
-              Время: {formatTime(timeRemaining)}
+            <div className="text-fox font-bold transition-colors">
+              {formatTime(timeRemaining)}
             </div>
           </div>
         </div>
 
         {/* Вкладки для переключения между режимами */}
         <div
-            className="flex bg-gray-600 dark:bg-gray-300 border-b border-gray-500 dark:border-gray-400 transition-colors">
+            className="flex bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 transition-colors">
           <button
               className={`px-4 py-2 text-base font-medium transition-colors ${
                   activeTab === 'explorer'
-                      ? 'bg-gray-700 dark:bg-gray-200 text-gray-100 dark:text-gray-900 border-b-2 border-blue-500 dark:border-blue-600'
-                      : 'text-gray-300 dark:text-gray-700 hover:bg-gray-500 dark:hover:bg-gray-400'
+                      ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white border-b-2 border-brand'
+                      : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
               }`}
               onClick={() => setActiveTab('explorer')}
               disabled={gamePaused}
@@ -706,8 +706,8 @@ const MathLab: React.FC<MathLabProps> = ({ mode = 'derivatives', difficulty = 3,
           <button
               className={`px-4 py-2 text-base font-medium transition-colors ${
                   activeTab === 'challenge'
-                      ? 'bg-gray-700 dark:bg-gray-200 text-gray-100 dark:text-gray-900 border-b-2 border-blue-500 dark:border-blue-600'
-                      : 'text-gray-300 dark:text-gray-700 hover:bg-gray-500 dark:hover:bg-gray-400'
+                      ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white border-b-2 border-brand'
+                      : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
               }`}
               onClick={() => setActiveTab('challenge')}
               disabled={gamePaused}
@@ -732,54 +732,54 @@ const MathLab: React.FC<MathLabProps> = ({ mode = 'derivatives', difficulty = 3,
         {/* Содержимое вкладки "Графики" */}
         {activeTab === 'explorer' && (
             <div className="flex-1 p-4 overflow-auto">
-              <div className="mb-4 p-4 bg-gray-600 dark:bg-gray-300 rounded-lg transition-colors">
-                <h3 className="text-lg font-semibold mb-2 text-gray-100 dark:text-gray-900 transition-colors">
+              <div className="mb-4 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg transition-colors">
+                <h3 className="text-lg font-semibold mb-2 text-gray-900 dark:text-white transition-colors">
                   Исследование функций:
                 </h3>
-                <p className="text-gray-300 dark:text-gray-700 mb-3 transition-colors">
+                <p className="text-gray-500 dark:text-gray-400 mb-3 transition-colors">
                   Введите функцию и настройте параметры для визуализации графика и
                   его {mode === 'derivatives' ? 'производной' : 'интеграла'}.
                 </p>
 
                 <div className="flex items-center space-x-2 mb-3">
-                  <span className="text-gray-100 dark:text-gray-900 transition-colors">f(x) =</span>
+                  <span className="text-gray-900 dark:text-white transition-colors">f(x) =</span>
                   <input
                       type="text"
                       value={userFunction}
                       onChange={handleFunctionChange}
                       disabled={gamePaused}
-                      className={`flex-grow p-2 rounded bg-gray-700 dark:bg-gray-100 border ${
+                      className={`flex-grow p-2 rounded-xl bg-white dark:bg-gray-800 border-2 focus:outline-none focus:border-brand ${
                           isValidFunction
-                              ? 'border-gray-500 dark:border-gray-400'
-                              : 'border-red-500'
-                      } text-gray-100 dark:text-gray-900 transition-colors`}
+                              ? 'border-gray-200 dark:border-gray-700'
+                              : 'border-cardinal'
+                      } text-gray-900 dark:text-white transition-colors`}
                       placeholder="Введите математическое выражение, например: x^2"
                   />
                 </div>
 
                 {!isValidFunction && (
-                    <p className="text-red-500 mb-3 transition-colors">{errorMessage || 'Неверное выражение'}</p>
+                    <p className="text-cardinal font-bold mb-3 transition-colors">{errorMessage || 'Неверное выражение'}</p>
                 )}
 
                 <div className="flex flex-wrap gap-2 mb-3">
                   <div className="flex items-center">
-                    <span className="text-gray-100 dark:text-gray-900 mr-2 transition-colors">X min:</span>
+                    <span className="text-gray-900 dark:text-white mr-2 transition-colors">X min:</span>
                     <input
                         type="number"
                         value={xMin}
                         onChange={(e) => handleLimitsChange(Number(e.target.value), xMax)}
                         disabled={gamePaused}
-                        className="p-1 w-16 rounded bg-gray-700 dark:bg-gray-100 border border-gray-500 dark:border-gray-400 text-gray-100 dark:text-gray-900 transition-colors"
+                        className="p-1 w-16 rounded bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white transition-colors"
                     />
                   </div>
                   <div className="flex items-center mx-2">
-                    <span className="text-gray-100 dark:text-gray-900 mr-2 transition-colors">X max:</span>
+                    <span className="text-gray-900 dark:text-white mr-2 transition-colors">X max:</span>
                     <input
                         type="number"
                         value={xMax}
                         onChange={(e) => handleLimitsChange(xMin, Number(e.target.value))}
                         disabled={gamePaused}
-                        className="p-1 w-16 rounded bg-gray-700 dark:bg-gray-100 border border-gray-500 dark:border-gray-400 text-gray-100 dark:text-gray-900 transition-colors"
+                        className="p-1 w-16 rounded bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white transition-colors"
                     />
                   </div>
                   <Button
@@ -801,26 +801,26 @@ const MathLab: React.FC<MathLabProps> = ({ mode = 'derivatives', difficulty = 3,
                 </div>
               </div>
 
-              <div className="mb-4 p-4 bg-gray-600 dark:bg-gray-300 rounded-lg transition-colors">
-                <h3 className="text-lg font-semibold mb-2 text-gray-100 dark:text-gray-900 transition-colors">
+              <div className="mb-4 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg transition-colors">
+                <h3 className="text-lg font-semibold mb-2 text-gray-900 dark:text-white transition-colors">
                   График функции:
                 </h3>
-                <div className="h-64 bg-gray-800 dark:bg-gray-100 rounded-lg p-2 transition-colors">
+                <div className="h-64 bg-gray-50 dark:bg-gray-800 rounded-2xl p-2 transition-colors">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart margin={{top: 5, right: 5, left: 0, bottom: 5}}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#555"/>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#d1d5db"/>
                       <XAxis
                           dataKey="x"
                           type="number"
                           domain={[xMin, xMax]}
                           tickCount={5}
-                          stroke="#aaa"
+                          stroke="#9ca3af"
                       />
-                      <YAxis stroke="#aaa"/>
+                      <YAxis stroke="#9ca3af"/>
                       <Tooltip
                           formatter={(value: number) => value.toFixed(3)}
                           labelFormatter={(value: number) => `x = ${value.toFixed(3)}`}
-                          contentStyle={{backgroundColor: '#333', borderColor: '#555'}}
+                          contentStyle={{backgroundColor: '#ffffff', borderColor: '#e5e7eb', borderRadius: '0.75rem'}}
                       />
                       <Legend/>
 
@@ -829,7 +829,7 @@ const MathLab: React.FC<MathLabProps> = ({ mode = 'derivatives', difficulty = 3,
                           type="monotone"
                           dataKey="y"
                           name="f(x)"
-                          stroke="#8884d8"
+                          stroke="#6366F1"
                           strokeWidth={3}
                           dot={false}
                           isAnimationActive={false}
@@ -841,7 +841,7 @@ const MathLab: React.FC<MathLabProps> = ({ mode = 'derivatives', difficulty = 3,
                               type="monotone"
                               dataKey="y"
                               name="f'(x)"
-                              stroke="#82ca9d"
+                              stroke="#58CC02"
                               strokeWidth={3} // Увеличиваем толщину линии
                               dot={false}
                               isAnimationActive={false}
@@ -854,8 +854,8 @@ const MathLab: React.FC<MathLabProps> = ({ mode = 'derivatives', difficulty = 3,
                               type="monotone"
                               dataKey="integral"
                               name="Площадь"
-                              stroke="#ffc658"
-                              fill="#ffc658"
+                              stroke="#FFC800"
+                              fill="#FFC800"
                               fillOpacity={0.3}
                               strokeWidth={3} // Увеличиваем толщину линии
                               dot={false}
@@ -873,19 +873,19 @@ const MathLab: React.FC<MathLabProps> = ({ mode = 'derivatives', difficulty = 3,
         {activeTab === 'challenge' && (
             <div className="flex-1 p-4 overflow-auto">
               {/* Текущая задача */}
-              <div className={`mb-4 p-4 bg-gray-600 dark:bg-gray-300 rounded-lg ${
+              <div className={`mb-4 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg ${
                   animationActive ? 'animate-pulse' : ''
               } transition-colors`}>
-                <h3 className="text-lg font-semibold mb-2 text-gray-100 dark:text-gray-900 transition-colors">
+                <h3 className="text-lg font-semibold mb-2 text-gray-900 dark:text-white transition-colors">
                   Задача {tasksCompleted + 1}:
                 </h3>
-                <p className="text-gray-300 dark:text-gray-700 mb-4 transition-colors">
+                <p className="text-gray-500 dark:text-gray-400 mb-4 transition-colors">
                   {currentTask?.question}
                 </p>
 
                 {showHints && currentTask && (
                     <div
-                        className="mt-3 p-2 bg-blue-700 dark:bg-blue-200 text-gray-100 dark:text-gray-900 rounded transition-colors">
+                        className="mt-3 p-2 bg-macaw text-white rounded transition-colors">
                       <p className="font-medium">Подсказка {currentHintIndex + 1}:</p>
                       <p>{currentTask.hints[currentHintIndex]}</p>
                     </div>
@@ -893,15 +893,15 @@ const MathLab: React.FC<MathLabProps> = ({ mode = 'derivatives', difficulty = 3,
               </div>
 
               {/* Поле для ответа */}
-              <div className="mb-4 p-4 bg-gray-600 dark:bg-gray-300 rounded-lg transition-colors">
-                <h3 className="text-lg font-semibold mb-2 text-gray-100 dark:text-gray-900 transition-colors">
+              <div className="mb-4 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg transition-colors">
+                <h3 className="text-lg font-semibold mb-2 text-gray-900 dark:text-white transition-colors">
                   Ваш ответ:
                 </h3>
 
                 {currentTask?.options ? (
                     mode === 'integrals' ? (
                         <div className="mb-3">
-                          <div className="text-gray-300 dark:text-gray-700 mb-2 transition-colors">
+                          <div className="text-gray-500 dark:text-gray-400 mb-2 transition-colors">
                             Составьте правильное выражение, выбрав нужные части:
                           </div>
                           <div className="grid grid-cols-2 gap-2 mb-2">
@@ -910,8 +910,8 @@ const MathLab: React.FC<MathLabProps> = ({ mode = 'derivatives', difficulty = 3,
                                     key={index}
                                     className={`p-3 rounded-lg cursor-pointer transition-colors ${
                                         selectedOptions.includes(option)
-                                            ? 'bg-blue-700 dark:bg-blue-200 text-gray-100 dark:text-gray-900'
-                                            : 'bg-gray-700 dark:bg-gray-100 text-gray-300 dark:text-gray-700 hover:bg-gray-500 dark:hover:bg-gray-300'
+                                            ? 'bg-macaw text-white border-2 border-macaw-shade'
+                                            : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-2 border-transparent hover:border-brand'
                                     }`}
                                     onClick={() => !gamePaused && handleMultiOptionSelect(option)}
                                 >
@@ -919,9 +919,9 @@ const MathLab: React.FC<MathLabProps> = ({ mode = 'derivatives', difficulty = 3,
                                 </div>
                             ))}
                           </div>
-                          <div className="mt-2 p-2 bg-gray-700 dark:bg-gray-100 rounded transition-colors">
-                            <p className="text-gray-300 dark:text-gray-700 font-medium">Ваше решение:</p>
-                            <div className="text-gray-100 dark:text-gray-900 font-bold">
+                          <div className="mt-2 p-2 bg-white dark:bg-gray-800 rounded transition-colors">
+                            <p className="text-gray-500 dark:text-gray-400 font-medium">Ваше решение:</p>
+                            <div className="text-gray-900 dark:text-white font-bold">
                               {selectedOptions.length > 0 ? selectedOptions.join('') : '(выберите компоненты)'}
                             </div>
                           </div>
@@ -933,8 +933,8 @@ const MathLab: React.FC<MathLabProps> = ({ mode = 'derivatives', difficulty = 3,
                                   key={index}
                                   className={`p-3 rounded-lg cursor-pointer transition-colors ${
                                       selectedOption === option
-                                          ? 'bg-blue-700 dark:bg-blue-200 text-gray-100 dark:text-gray-900'
-                                          : 'bg-gray-700 dark:bg-gray-100 text-gray-300 dark:text-gray-700 hover:bg-gray-500 dark:hover:bg-gray-300'
+                                          ? 'bg-macaw text-white'
+                                          : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-2 border-transparent hover:border-brand'
                                   }`}
                                   onClick={() => !gamePaused && handleOptionSelect(option)}
                               >
@@ -951,7 +951,7 @@ const MathLab: React.FC<MathLabProps> = ({ mode = 'derivatives', difficulty = 3,
                           onChange={handleAnswerChange}
                           disabled={gamePaused}
                           placeholder="Введите ваш ответ..."
-                          className="w-full p-2 rounded bg-gray-700 dark:bg-gray-100 border border-gray-500 dark:border-gray-400 text-gray-100 dark:text-gray-900 transition-colors"
+                          className="w-full p-2 rounded bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white transition-colors"
                       />
                     </div>
                 )}
@@ -982,10 +982,9 @@ const MathLab: React.FC<MathLabProps> = ({ mode = 'derivatives', difficulty = 3,
 
         {/* Обратная связь */}
         {showFeedback && (
-            <div className={`fixed bottom-8 left-1/2 transform -translate-x-1/2 px-6 py-3 rounded-lg shadow-lg z-10 ${
-                feedback.includes('Правильно') ? 'bg-green-700 dark:bg-green-200 text-gray-100 dark:text-gray-900' :
-                    'bg-red-700 dark:bg-red-200 text-gray-100 dark:text-gray-900'
-            } transition-colors`}>
+            <div className={`fixed bottom-8 left-1/2 transform -translate-x-1/2 px-6 py-3 rounded-2xl shadow-lg z-10 font-bold text-white animate-pop-in ${
+                feedback.includes('Правильно') ? 'bg-feather' : 'bg-fox'
+            }`}>
               {feedback}
             </div>
         )}

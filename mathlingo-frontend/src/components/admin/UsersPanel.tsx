@@ -54,8 +54,9 @@ const UsersPanel = () => {
         try {
             await updateUserStatus(userId, !current);
             loadUsers();
-        } catch (err: any) {
-            setError(err.response?.data?.detail || err.message || 'Не удалось изменить статус пользователя');
+        } catch (err) {
+            const e = err as { response?: { data?: { detail?: string } }; message?: string };
+            setError(e.response?.data?.detail || e.message || 'Не удалось изменить статус пользователя');
         }
     };
 
@@ -91,7 +92,7 @@ const UsersPanel = () => {
     if (loading) return (
         <div className="flex items-center justify-center py-16">
             <div className="flex items-center gap-3 text-gray-400 dark:text-gray-500">
-                <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin" />
                 Загрузка пользователей...
             </div>
         </div>
@@ -111,7 +112,7 @@ const UsersPanel = () => {
                 <button
                     style={{ padding: '0.375rem 0.75rem' }}
                     onClick={loadUsers}
-                    className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-all"
+                    className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl transition-all"
                 >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -122,19 +123,19 @@ const UsersPanel = () => {
 
             {/* Ошибка */}
             {error && (
-                <div className="flex items-center gap-2.5 px-4 py-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl transition-colors">
-                    <svg className="w-4 h-4 text-red-500 dark:text-red-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <div className="flex items-center gap-2.5 px-4 py-3 bg-cardinal/10 dark:bg-cardinal/10 border border-cardinal/30 dark:border-cardinal/30 rounded-xl transition-colors">
+                    <svg className="w-4 h-4 text-cardinal dark:text-cardinal flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <span className="text-sm text-red-600 dark:text-red-400">{error}</span>
+                    <span className="text-sm text-cardinal dark:text-cardinal">{error}</span>
                 </div>
             )}
 
             {/* Массовые действия */}
             {canManageAccounts && selected.size > 0 && (
-                <div className="flex items-center gap-3 px-4 py-2.5 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 rounded-xl">
-                    <span className="text-sm text-indigo-700 dark:text-indigo-300">Выбрано: {selected.size}</span>
-                    <button onClick={() => handleBulkStatus(true)} className="text-xs font-medium text-green-700 dark:text-green-400 hover:underline">Активировать</button>
+                <div className="flex items-center gap-3 px-4 py-2.5 bg-brand/5 dark:bg-brand/10 border border-brand/40 dark:border-brand/30 rounded-xl">
+                    <span className="text-sm text-brand dark:text-brand-light">Выбрано: {selected.size}</span>
+                    <button onClick={() => handleBulkStatus(true)} className="text-xs font-medium text-feather-shade dark:text-feather hover:underline">Активировать</button>
                     <button onClick={() => handleBulkStatus(false)} className="text-xs font-medium text-amber-700 dark:text-amber-400 hover:underline">Деактивировать</button>
                     <button onClick={() => setSelected(new Set())} className="ml-auto text-xs text-gray-400 hover:underline">Снять выделение</button>
                 </div>
@@ -177,8 +178,8 @@ const UsersPanel = () => {
                                 </td>
                                 <td className="px-5 py-3.5">
                                     <div className="flex items-center gap-2.5">
-                                        <div className="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-500/20 flex items-center justify-center flex-shrink-0">
-                                                <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                                        <div className="w-7 h-7 rounded-full bg-brand/10 dark:bg-brand/20 flex items-center justify-center flex-shrink-0">
+                                                <span className="text-xs font-semibold text-brand dark:text-brand-light">
                                                     {user.username.charAt(0).toUpperCase()}
                                                 </span>
                                         </div>
@@ -193,10 +194,10 @@ const UsersPanel = () => {
                                 <td className="px-5 py-3.5">
                                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium transition-colors ${
                                             user.is_active
-                                                ? 'bg-green-100 dark:bg-green-500/20 text-green-700 dark:text-green-400'
+                                                ? 'bg-feather/10 dark:bg-feather/20 text-feather-shade dark:text-feather'
                                                 : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'
                                         }`}>
-                                            <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${user.is_active ? 'bg-green-500' : 'bg-gray-400'}`} />
+                                            <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${user.is_active ? 'bg-feather' : 'bg-gray-400'}`} />
                                             {user.is_active ? 'Активен' : 'Неактивен'}
                                         </span>
                                 </td>
@@ -205,7 +206,7 @@ const UsersPanel = () => {
                                         <select
                                             value={user.level ?? ''}
                                             onChange={e => handleSetLevel(user.id, e.target.value)}
-                                            className="text-xs rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-colors"
+                                            className="text-xs rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 focus:outline-none focus:ring-1 focus:ring-brand transition-colors"
                                         >
                                             {LEVEL_OPTIONS.map(o => (
                                                 <option key={o.value} value={o.value}>{o.label}</option>
@@ -226,10 +227,10 @@ const UsersPanel = () => {
                                             <button
                                                 style={{ padding: '0.25rem 0.625rem' }}
                                                 onClick={() => handleToggleStatus(user.id, user.is_active)}
-                                                className={`rounded-lg text-xs font-medium transition-all ${
+                                                className={`rounded-xl text-xs font-medium transition-all ${
                                                     user.is_active
                                                         ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30 hover:bg-amber-100 dark:hover:bg-amber-500/20'
-                                                        : 'bg-green-50 dark:bg-green-500/10 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-500/30 hover:bg-green-100 dark:hover:bg-green-500/20'
+                                                        : 'bg-feather/10 dark:bg-feather/10 text-feather-shade dark:text-feather border border-feather/40 dark:border-feather/30 hover:bg-feather/10 dark:hover:bg-feather/20'
                                                 }`}
                                             >
                                                 {user.is_active ? 'Деактивировать' : 'Активировать'}
@@ -237,7 +238,7 @@ const UsersPanel = () => {
                                             <button
                                                 style={{ padding: '0.25rem 0.625rem' }}
                                                 onClick={() => handleDelete(user.id)}
-                                                className="rounded-lg text-xs font-medium bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-500/30 hover:bg-red-100 dark:hover:bg-red-500/20 transition-all"
+                                                className="rounded-xl text-xs font-medium bg-cardinal/10 dark:bg-cardinal/10 text-cardinal dark:text-cardinal border border-cardinal/30 dark:border-cardinal/30 hover:bg-cardinal/10 dark:hover:bg-cardinal/20 transition-all"
                                             >
                                                 Удалить
                                             </button>

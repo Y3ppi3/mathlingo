@@ -1,17 +1,28 @@
 // src/pages/LeaderboardPage.tsx
 //
 // Рейтинг по сумме звёзд (данные — user_game_progress). Вкладки: сводный по
-// всем играм + по каждой матричной игре. Всегда показываем позицию текущего
-// игрока, даже если он вне топа. Тон спокойный, соревнование — необязательное.
+// всем играм + по каждой игре с внутренним маршрутом. Всегда показываем позицию
+// текущего игрока, даже если он вне топа. Тон спокойный, соревнование —
+// необязательное.
+//
+// Список вкладок берётся из каталога, а не пишется руками: зашитый список знал
+// две игры из тринадцати и молча отставал на каждой новой. Тематические игры
+// (launch.kind === 'subject') пишут в attempts, а не в user_game_progress,
+// поэтому их вкладки были бы всегда пустыми — их не показываем.
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getLeaderboard, type Leaderboard, type LeaderboardEntry } from '../api/studentApi';
+import {
+    getGameCatalog, getLeaderboard,
+    type Leaderboard, type LeaderboardEntry,
+} from '../api/studentApi';
 
-const TABS: Array<{ label: string; gameId?: string }> = [
-    { label: 'Все игры' },
-    { label: 'Гаусс-Жордан', gameId: 'gauss_jordan' },
-    { label: 'Стрелка Судьбы', gameId: 'eigen_arrow' },
-];
+interface Tab {
+    label: string;
+    icon?: string;
+    gameId?: string;
+}
+
+const ALL_GAMES: Tab = { label: 'Все игры' };
 
 const medal = (rank: number) => (rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `${rank}`);
 
@@ -41,16 +52,34 @@ const Row = ({ e, me }: { e: LeaderboardEntry; me: boolean }) => (
 const LeaderboardPage = () => {
     const navigate = useNavigate();
     const [tab, setTab] = useState(0);
+    const [tabs, setTabs] = useState<Tab[]>([ALL_GAMES]);
     const [data, setData] = useState<Leaderboard | null>(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
+        // Каталог не критичен: не пришёл — останется сводная вкладка, рейтинг
+        // всё равно показывается.
+        getGameCatalog()
+            .then((catalog) => setTabs([
+                ALL_GAMES,
+                ...catalog
+                    .filter((game) => game.launch.kind === 'internal')
+                    .map((game) => ({ label: game.title, icon: game.icon, gameId: game.id })),
+            ]))
+            .catch(() => { /* остаёмся со сводной вкладкой */ });
+    }, []);
+
+    // Зависимость — выбранная игра, а не сам массив вкладок: иначе приезд
+    // каталога менял бы его ссылку и рейтинг перезапрашивался бы впустую.
+    const activeGameId = tabs[tab]?.gameId;
+
+    useEffect(() => {
         setLoading(true);
-        getLeaderboard(TABS[tab].gameId, 50)
+        getLeaderboard(activeGameId, 50)
             .then(setData)
             .catch(() => setData(null))
             .finally(() => setLoading(false));
-    }, [tab]);
+    }, [activeGameId]);
 
     const meInTop = data?.me && data.entries.some((e) => e.user_id === data.me!.user_id);
 
@@ -69,18 +98,22 @@ const LeaderboardPage = () => {
                 </h1>
                 <p className="mt-2 text-gray-500 dark:text-gray-400">Рейтинг по сумме звёзд за уровни. Соревноваться — по желанию.</p>
 
-                <div className="mt-5 flex gap-1.5 p-1.5 rounded-2xl bg-gray-100 dark:bg-gray-800 w-fit max-w-full overflow-x-auto">
-                    {TABS.map((t, i) => (
+                {/* Чипы переносятся, а не уезжают в горизонтальный скролл: игр
+                    стало тринадцать, и в скролле без полосы половина вкладок
+                    оказывалась бы невидимой. */}
+                <div className="mt-5 flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-gray-100 dark:bg-gray-800">
+                    {tabs.map((t, i) => (
                         <button
-                            key={t.label}
+                            key={t.gameId ?? t.label}
                             type="button"
                             onClick={() => setTab(i)}
-                            className={`shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
                                 tab === i
                                     ? 'bg-white dark:bg-gray-700 text-brand dark:text-white shadow-card'
                                     : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
                             }`}
                         >
+                            {t.icon && <span aria-hidden="true" className="mr-1">{t.icon}</span>}
                             {t.label}
                         </button>
                     ))}

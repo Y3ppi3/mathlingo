@@ -40,7 +40,7 @@ const AdventureMapPage = () => {
         <div className="min-h-screen bg-white dark:bg-gray-900 transition-colors">
             <div className="container mx-auto px-4 py-8 mt-16 flex justify-center items-center h-96">
                 <div className="flex items-center gap-3 text-gray-400 dark:text-gray-500 transition-colors">
-                    <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                    <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin" />
                     Загрузка...
                 </div>
             </div>
@@ -50,13 +50,12 @@ const AdventureMapPage = () => {
     if (error || !subject) return (
         <div className="min-h-screen bg-white dark:bg-gray-900 transition-colors">
             <div className="container mx-auto px-4 py-8 mt-16">
-                <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-8 text-center transition-colors">
-                    <p className="text-red-500 dark:text-red-400 text-lg mb-4 transition-colors">
+                <div className="card-soft p-8 text-center">
+                    <p className="text-cardinal text-lg font-bold mb-4">
                         {error || 'Предмет не найден'}
                     </p>
                     <button
-                        style={{ padding: '0.625rem 1.5rem' }}
-                        className="bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-medium transition-colors"
+                        className="btn-3d bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm px-6 py-2.5 focus-visible:ring-brand-light"
                         onClick={() => navigate('/dashboard')}
                     >
                         Вернуться на главную
@@ -69,7 +68,7 @@ const AdventureMapPage = () => {
     return (
         <div className="min-h-screen bg-white dark:bg-gray-900 transition-colors">
             <div className="container mx-auto px-4 py-8 mt-16">
-                <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-sm p-6 transition-colors">
+                <div className="card-soft p-6">
 
                     {/* Шапка */}
                     <div className="flex items-center gap-4 mb-6">
@@ -81,7 +80,7 @@ const AdventureMapPage = () => {
                             />
                         )}
                         <div>
-                            <h1 className="text-2xl font-bold text-gray-900 dark:text-white transition-colors">
+                            <h1 className="text-2xl font-extrabold text-gray-900 dark:text-white transition-colors">
                                 {subject.name}
                             </h1>
                             <p className="text-gray-500 dark:text-gray-400 text-sm transition-colors">
@@ -92,7 +91,7 @@ const AdventureMapPage = () => {
 
                     {/* Карта */}
                     <div className="mb-6">
-                        <h2 className="text-lg font-semibold mb-2 text-gray-900 dark:text-white transition-colors">
+                        <h2 className="text-lg font-extrabold mb-2 text-gray-900 dark:text-white transition-colors">
                             Ваше приключение
                         </h2>
                         <p className="text-gray-500 dark:text-gray-400 text-sm mb-4 transition-colors">
@@ -104,8 +103,8 @@ const AdventureMapPage = () => {
                     </div>
 
                     {/* Инструкция */}
-                    <div className="p-4 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 rounded-xl transition-colors">
-                        <h3 className="text-base font-semibold mb-2 text-indigo-700 dark:text-indigo-300 transition-colors">
+                    <div className="p-4 bg-brand/5 dark:bg-brand/10 border-2 border-brand/20 rounded-2xl transition-colors">
+                        <h3 className="text-base font-extrabold mb-2 text-brand dark:text-brand-light transition-colors">
                             Как играть?
                         </h3>
                         <ol className="list-decimal list-inside space-y-1.5 text-sm text-gray-600 dark:text-gray-400 transition-colors">

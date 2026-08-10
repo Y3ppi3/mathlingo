@@ -2,12 +2,12 @@
 import { useEffect, useState } from 'react';
 import { fetchAuditLog, AuditLogEntry } from '../../api/adminApi';
 
-const inputCls = "px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-colors";
+const inputCls = "px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-colors";
 
 const STATUS_COLOR = (code: number) =>
-    code < 300 ? 'text-green-600 dark:text-green-400'
+    code < 300 ? 'text-feather-shade dark:text-feather'
     : code < 500 ? 'text-amber-600 dark:text-amber-400'
-    : 'text-red-600 dark:text-red-400';
+    : 'text-cardinal dark:text-cardinal';
 
 // Superadmin видит всё, content_manager — только свои действия (backend это
 // проверяет сам, entityTypeFilter тут просто UX-фильтр поверх).
@@ -47,15 +47,15 @@ const AuditLogPanel = () => {
             </div>
 
             {error && (
-                <div className="flex items-center gap-2.5 px-4 py-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-xl">
-                    <span className="text-sm text-red-600 dark:text-red-400">{error}</span>
+                <div className="flex items-center gap-2.5 px-4 py-3 bg-cardinal/10 dark:bg-cardinal/10 border border-cardinal/30 dark:border-cardinal/30 rounded-xl">
+                    <span className="text-sm text-cardinal dark:text-cardinal">{error}</span>
                 </div>
             )}
 
             {loading ? (
                 <div className="flex items-center justify-center py-16">
                     <div className="flex items-center gap-3 text-gray-400 dark:text-gray-500">
-                        <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                        <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin" />
                         Загрузка...
                     </div>
                 </div>

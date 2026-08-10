@@ -89,7 +89,10 @@ const BalanceScalesGamePage = () => {
         if (activeIndex === null) return;
         const level = BALANCE_LEVELS[activeIndex];
         const metric = result.mistakes + result.hints;
-        await emit(
+        // Телеметрию НЕ ждём: она best-effort, а рекорд — то, что игрок увидит.
+        // Пока здесь стоял await, запрос прогресса вставал в очередь за ответом
+        // телеметрии, и перезагрузка сразу после хода теряла рекорд целиком.
+        emit(
             [{
                 event_type: 'level_complete',
                 payload: {

@@ -98,22 +98,22 @@ const MatrixGameStubPage = () => {
                     ← Ко всем играм
                 </button>
 
-                <h1 className="mt-3 text-2xl font-semibold text-gray-900 dark:text-white">{title}</h1>
+                <h1 className="mt-3 text-2xl font-extrabold text-gray-900 dark:text-white">{title}</h1>
 
-                <div className="mt-3 mb-6 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl text-sm text-amber-800 dark:text-amber-300">
+                <div className="mt-3 mb-6 p-4 bg-bee/10 border-2 border-bee/40 rounded-2xl text-sm text-gray-600 dark:text-gray-300">
                     Движок игры появится в Фазах&nbsp;1–4. Пока это фундамент: уровни, прогресс
                     и телеметрия уже работают — «демо-заход» записывает результат по-настоящему.
                 </div>
 
                 {loading && (
                     <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 py-8">
-                        <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                        <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin" />
                         Загрузка уровней…
                     </div>
                 )}
 
                 {error && !loading && (
-                    <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl text-sm text-red-700 dark:text-red-400">
+                    <div className="p-4 bg-cardinal/10 border-2 border-cardinal/30 rounded-2xl text-sm font-bold text-cardinal">
                         {error}
                     </div>
                 )}
@@ -126,10 +126,10 @@ const MatrixGameStubPage = () => {
                             return (
                                 <li
                                     key={level.level_id}
-                                    className="flex items-center justify-between gap-4 p-4 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 transition-colors"
+                                    className="flex items-center justify-between gap-4 p-4 rounded-2xl border-2 border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-card transition-colors"
                                 >
                                     <div>
-                                        <div className="font-medium text-gray-900 dark:text-white">{level.title}</div>
+                                        <div className="font-extrabold text-gray-900 dark:text-white">{level.title}</div>
                                         <div className="text-xs text-gray-400 dark:text-gray-500">
                                             Сложность {level.difficulty}
                                             {best
@@ -142,7 +142,7 @@ const MatrixGameStubPage = () => {
                                         type="button"
                                         disabled={busy}
                                         onClick={() => runDemoRound(level)}
-                                        className="shrink-0 px-4 py-2 bg-indigo-50 dark:bg-indigo-500/10 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-400 rounded-xl text-sm font-medium transition-all disabled:opacity-50"
+                                        className="btn-3d shrink-0 bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm px-4 py-2 disabled:opacity-50 focus-visible:ring-brand-light"
                                     >
                                         {busy ? '…' : 'Демо-заход'}
                                     </button>

@@ -5,7 +5,7 @@
 нет cookie `token` (см. csrf_protection в main.py).
 """
 from app.auth import create_access_token
-from app.models import GameEvent, GameSession, User, UserGameProgress
+from app.models import GameEvent, GameSession, User, UserGameProgress, UserGameState
 
 
 def _student_header(user):
@@ -184,3 +184,76 @@ def test_levels_returns_mock_config(client, user):
 def test_levels_unknown_game_404(client, user):
     resp = client.get("/api/games/levels/tic_tac_toe", headers=_student_header(user))
     assert resp.status_code == 404
+
+
+# --- Сохранение состояния игры ---
+
+def test_state_absent_is_not_an_error(client, user):
+    """Первый заход: сохранения нет — клиент начинает новую игру, а не падает."""
+    resp = client.get("/api/games/state/basis_empire", headers=_student_header(user))
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["state"] is None
+    assert body["updated_at"] is None
+    assert body["server_time"] is not None
+
+
+def test_state_put_then_get_roundtrip(client, user, db):
+    hdr = _student_header(user)
+    saved = {"chain": ["smelter", "cutter"], "currency": 120, "unlocked": ["smelter", "cutter", "fair"]}
+
+    put = client.put("/api/games/state/basis_empire", headers=hdr, json={"state": saved})
+    assert put.status_code == 200
+    assert put.json()["state"] == saved
+
+    got = client.get("/api/games/state/basis_empire", headers=hdr).json()
+    assert got["state"] == saved
+    assert got["updated_at"] is not None
+    assert db.query(UserGameState).filter(UserGameState.user_id == user.id).count() == 1
+
+
+def test_state_put_overwrites_and_keeps_one_row(client, user, db):
+    """Сохранение — снимок целиком, а не слияние: старые ключи не выживают."""
+    hdr = _student_header(user)
+    client.put("/api/games/state/basis_empire", headers=hdr,
+               json={"state": {"chain": ["smelter"], "currency": 10}})
+    client.put("/api/games/state/basis_empire", headers=hdr,
+               json={"state": {"chain": []}})
+
+    body = client.get("/api/games/state/basis_empire", headers=hdr).json()
+    assert body["state"] == {"chain": []}
+    assert "currency" not in body["state"]
+    assert db.query(UserGameState).filter(UserGameState.user_id == user.id).count() == 1
+
+
+def test_state_is_per_game_and_per_user(client, user, db):
+    hdr = _student_header(user)
+    other = _other_user(db)
+
+    client.put("/api/games/state/basis_empire", headers=hdr, json={"state": {"v": "мой"}})
+    client.put("/api/games/state/rank_recipe", headers=hdr, json={"state": {"v": "другая игра"}})
+    client.put("/api/games/state/basis_empire", headers=_student_header(other), json={"state": {"v": "чужой"}})
+
+    assert client.get("/api/games/state/basis_empire", headers=hdr).json()["state"] == {"v": "мой"}
+    assert client.get("/api/games/state/rank_recipe", headers=hdr).json()["state"] == {"v": "другая игра"}
+    assert client.get("/api/games/state/basis_empire",
+                      headers=_student_header(other)).json()["state"] == {"v": "чужой"}
+
+
+def test_state_unknown_game_404(client, user):
+    """game_id из пути — обычная строка, и без проверки в базу писались бы
+    записи под несуществующие игры (опечатка в клиенте прошла бы молча)."""
+    assert client.get("/api/games/state/tic_tac_toe", headers=_student_header(user)).status_code == 404
+    assert client.put("/api/games/state/tic_tac_toe", headers=_student_header(user),
+                      json={"state": {}}).status_code == 404
+
+
+def test_state_too_large_rejected(client, user):
+    huge = {"blob": "x" * (32 * 1024 + 1)}
+    resp = client.put("/api/games/state/basis_empire", headers=_student_header(user), json={"state": huge})
+    assert resp.status_code == 422
+
+
+def test_state_requires_authentication(client):
+    assert client.get("/api/games/state/basis_empire").status_code == 401
+    assert client.put("/api/games/state/basis_empire", json={"state": {}}).status_code == 401

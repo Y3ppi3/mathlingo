@@ -27,8 +27,12 @@ export interface EigenInfo {
 
 const EPS = 1e-9;
 
-/** Собственный вектор 2×2 для данного λ: ненулевой вектор ядра (A − λI). */
-const eigenvectorFor = (A: Mat2, lambda: number): Vec2 => {
+/**
+ * Собственный вектор 2×2 для данного λ: ненулевой вектор ядра (A − λI).
+ * Экспортируется ради режима «Приговор» (fate.ts), где собственное направление
+ * нужно и для тех матриц, которые analyzeMatrix отбраковывает.
+ */
+export const eigenvectorFor = (A: Mat2, lambda: number): Vec2 => {
     const [[a, b], [c, d]] = A;
     // Строка 1: (a−λ)x + b·y = 0 → вектор [b, λ−a], если b ≠ 0.
     if (Math.abs(b) > EPS) return [b, lambda - a];

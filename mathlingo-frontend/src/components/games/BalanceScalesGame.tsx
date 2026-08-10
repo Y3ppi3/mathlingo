@@ -139,8 +139,8 @@ const BalanceScalesGame = ({
             {/* Вводный экран «как играть» */}
             {showIntro && (
                 <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
-                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Как играть</h3>
+                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
+                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как играть</h3>
                         <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
                             <p><span className="font-medium text-gray-900 dark:text-white">⚖️ Идея:</span> уравнение — это весы в равновесии. Что делаешь с одной чашей, то же делай и с другой — тогда равенство сохраняется.</p>
                             <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> оставить слева голый <b>x</b>, а справа — число. Это и есть ответ.</p>
@@ -155,7 +155,7 @@ const BalanceScalesGame = ({
                         <button
                             type="button"
                             onClick={closeIntro}
-                            className="mt-5 w-full h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors"
+                            className="btn-3d mt-5 w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm py-2.5 focus-visible:ring-brand-light"
                         >
                             Понятно
                         </button>
@@ -184,7 +184,7 @@ const BalanceScalesGame = ({
                         type="button"
                         onClick={() => setShowIntro(true)}
                         aria-label="Как играть"
-                        className="w-6 h-6 rounded-full border border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-indigo-400 transition-colors"
+                        className="w-6 h-6 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
                     >
                         ?
                     </button>
@@ -224,10 +224,10 @@ const BalanceScalesGame = ({
                                     type="button"
                                     onClick={() => play(op)}
                                     data-testid={`op-${key}`}
-                                    className={`h-12 min-w-[4rem] px-4 rounded-xl border-2 text-base font-semibold transition-colors ${
+                                    className={`h-12 min-w-[4rem] px-4 rounded-2xl border-2 text-base font-bold transition-colors ${
                                         hinted === key
-                                            ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
-                                            : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white hover:border-indigo-400 dark:hover:border-indigo-500'
+                                            ? 'border-brand bg-brand/10 text-brand dark:text-brand-light'
+                                            : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white hover:border-brand dark:hover:border-brand'
                                     }`}
                                 >
                                     {opLabel(op)}
@@ -249,7 +249,7 @@ const BalanceScalesGame = ({
                         <button
                             type="button"
                             onClick={askHint}
-                            className="text-sm text-indigo-600 dark:text-indigo-400 hover:underline"
+                            className="text-sm font-bold text-brand dark:text-brand-light hover:underline"
                         >
                             Подсказать ход
                         </button>
@@ -275,11 +275,11 @@ const BalanceScalesGame = ({
 
             {/* Итог */}
             {result && (
-                <div data-testid="solved" className="mt-6 p-5 rounded-2xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-500/5">
-                    <div className="text-amber-500 text-xl">
+                <div data-testid="solved" className="mt-6 p-5 rounded-3xl border-2 border-feather/40 bg-feather/5 animate-pop-in">
+                    <div className="text-bee text-xl">
                         {'★'.repeat(result.stars)}{'☆'.repeat(3 - result.stars)}
                     </div>
-                    <div className="mt-2 text-lg font-semibold text-gray-900 dark:text-white">
+                    <div className="mt-2 text-lg font-extrabold text-gray-900 dark:text-white">
                         x = {solvedValue(state)}
                     </div>
                     <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
@@ -288,7 +288,7 @@ const BalanceScalesGame = ({
                             : `Промахов и подсказок: ${total}. Уравнение решено — это главное.`}
                     </p>
                     {isRecord && total === 0 && (
-                        <p className="mt-1 text-sm text-emerald-700 dark:text-emerald-400">Личный рекорд.</p>
+                        <p className="mt-1 text-sm font-bold text-feather-shade dark:text-feather">Личный рекорд.</p>
                     )}
 
                     <div className="mt-4 flex flex-wrap gap-2">
@@ -297,7 +297,7 @@ const BalanceScalesGame = ({
                                 type="button"
                                 onClick={() => onNextLevel?.()}
                                 data-testid="next-level"
-                                className="h-11 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors"
+                                className="btn-3d bg-feather hover:brightness-105 border-feather-shade text-white text-sm px-5 py-2.5 focus-visible:ring-feather-light"
                             >
                                 Следующий уровень
                             </button>
@@ -305,14 +305,14 @@ const BalanceScalesGame = ({
                         <button
                             type="button"
                             onClick={restart}
-                            className="h-11 px-5 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-medium text-gray-700 dark:text-gray-200 hover:border-indigo-400 transition-colors"
+                            className="btn-3d bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-200 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-100 px-5 py-2.5 focus-visible:ring-gray-300"
                         >
                             Пройти чище
                         </button>
                         <button
                             type="button"
                             onClick={() => onExit?.(true)}
-                            className="h-11 px-5 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-medium text-gray-700 dark:text-gray-200 hover:border-indigo-400 transition-colors"
+                            className="btn-3d bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-200 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-100 px-5 py-2.5 focus-visible:ring-gray-300"
                         >
                             К уровням
                         </button>

@@ -38,9 +38,9 @@ const GRADE_TEXT: Record<RoundResult['grade'], string> = {
 };
 
 const GRADE_CLASS: Record<RoundResult['grade'], string> = {
-    exact: 'border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-500/5',
-    close: 'border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/60 dark:bg-indigo-500/5',
-    miss: 'border-amber-200 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-500/5',
+    exact: 'border-feather/40 bg-feather/5',
+    close: 'border-macaw/40 bg-macaw/5',
+    miss: 'border-bee/40 bg-bee/5',
 };
 
 /** Подписанные деления прямой. */
@@ -133,8 +133,8 @@ const NumberLineGame = ({
             {/* Вводный экран «как играть» */}
             {showIntro && (
                 <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
-                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Как играть</h3>
+                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
+                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как играть</h3>
                         <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
                             <p><span className="font-medium text-gray-900 dark:text-white">📏 Идея:</span> у каждого числа есть своё место на прямой. Считать не нужно — нужно почувствовать, где именно.</p>
                             <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> поставить маркер как можно ближе к настоящей точке.</p>
@@ -149,7 +149,7 @@ const NumberLineGame = ({
                         <button
                             type="button"
                             onClick={closeIntro}
-                            className="mt-5 w-full h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors"
+                            className="btn-3d mt-5 w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm py-2.5 focus-visible:ring-brand-light"
                         >
                             Понятно
                         </button>
@@ -175,7 +175,7 @@ const NumberLineGame = ({
                         type="button"
                         onClick={() => setShowIntro(true)}
                         aria-label="Как играть"
-                        className="w-6 h-6 rounded-full border border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-indigo-400 transition-colors"
+                        className="w-6 h-6 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
                     >
                         ?
                     </button>
@@ -220,10 +220,10 @@ const NumberLineGame = ({
                                     className="absolute top-2 -translate-x-1/2 flex flex-col items-center"
                                     style={{ left: `${pct(question.value)}%` }}
                                 >
-                                    <div className="text-xs font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                                    <div className="text-xs font-bold text-feather-shade dark:text-feather whitespace-nowrap">
                                         {question.label}
                                     </div>
-                                    <div className="w-0.5 h-8 bg-emerald-500" />
+                                    <div className="w-0.5 h-8 bg-feather" />
                                 </div>
                             )}
 
@@ -233,8 +233,8 @@ const NumberLineGame = ({
                                 className="absolute top-4 -translate-x-1/2 flex flex-col items-center pointer-events-none"
                                 style={{ left: `${pct(guess)}%` }}
                             >
-                                <div className={`w-3 h-3 rounded-full ${revealed ? 'bg-indigo-400' : 'bg-indigo-600'}`} />
-                                <div className={`w-0.5 h-6 ${revealed ? 'bg-indigo-400' : 'bg-indigo-600'}`} />
+                                <div className={`w-3 h-3 rounded-full ${revealed ? 'bg-brand-light' : 'bg-brand'}`} />
+                                <div className={`w-0.5 h-6 ${revealed ? 'bg-brand-light' : 'bg-brand'}`} />
                             </div>
                         </div>
 
@@ -249,7 +249,7 @@ const NumberLineGame = ({
                             onChange={(e) => setGuess(Number(e.target.value))}
                             data-testid="nl-slider"
                             aria-label="Положение числа на прямой"
-                            className="mt-4 w-full accent-indigo-600 disabled:opacity-50"
+                            className="mt-4 w-full accent-brand disabled:opacity-50"
                         />
                         <div className="mt-1 text-center text-sm text-gray-500 dark:text-gray-400">
                             Твой выбор: <span className="font-medium text-gray-900 dark:text-white">{formatValue(guess)}</span>
@@ -258,8 +258,8 @@ const NumberLineGame = ({
 
                     {/* Разбор раунда */}
                     {revealed ? (
-                        <div data-testid="nl-result" className={`mt-6 p-4 rounded-2xl border ${GRADE_CLASS[revealed.grade]}`}>
-                            <div className="text-sm font-medium text-gray-900 dark:text-white">
+                        <div data-testid="nl-result" className={`mt-6 p-4 rounded-3xl border-2 animate-pop-in ${GRADE_CLASS[revealed.grade]}`}>
+                            <div className="text-sm font-bold text-gray-900 dark:text-white">
                                 {GRADE_TEXT[revealed.grade]} — {question.label} стоит на {formatValue(question.value)}
                             </div>
                             <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
@@ -271,7 +271,7 @@ const NumberLineGame = ({
                                 type="button"
                                 onClick={next}
                                 data-testid="nl-next"
-                                className="mt-3 h-11 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors"
+                                className="btn-3d mt-3 bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm px-5 py-2.5 focus-visible:ring-brand-light"
                             >
                                 {index + 1 >= questions.length ? 'Итоги' : 'Дальше'}
                             </button>
@@ -281,7 +281,7 @@ const NumberLineGame = ({
                             type="button"
                             onClick={submit}
                             data-testid="nl-submit"
-                            className="mt-6 w-full h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors"
+                            className="btn-3d mt-6 w-full bg-brand hover:bg-brand-dark border-brand-deep text-white py-3 focus-visible:ring-brand-light"
                         >
                             Поставить
                         </button>
@@ -289,18 +289,18 @@ const NumberLineGame = ({
                 </>
             ) : (
                 /* Итоги захода */
-                <div data-testid="nl-summary" className="mt-4 p-5 rounded-2xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-500/5">
-                    <div className="text-amber-500 text-xl">
+                <div data-testid="nl-summary" className="mt-4 p-5 rounded-3xl border-2 border-feather/40 bg-feather/5 animate-pop-in">
+                    <div className="text-bee text-xl">
                         {'★'.repeat(stars)}{'☆'.repeat(3 - stars)}
                     </div>
-                    <div className="mt-2 text-lg font-semibold text-gray-900 dark:text-white">
+                    <div className="mt-2 text-lg font-extrabold text-gray-900 dark:text-white">
                         Точно в цель: {exacts} из {results.length}
                     </div>
                     <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
                         Средний промах — {metric} сотых деления. {metric === 0 ? 'Идеально.' : 'Чем меньше, тем лучше.'}
                     </p>
                     {isRecord && (
-                        <p className="mt-1 text-sm text-emerald-700 dark:text-emerald-400">Личный рекорд точности.</p>
+                        <p className="mt-1 text-sm font-bold text-feather-shade dark:text-feather">Личный рекорд точности.</p>
                     )}
 
                     <div className="mt-4 flex flex-wrap gap-2">
@@ -309,7 +309,7 @@ const NumberLineGame = ({
                                 type="button"
                                 onClick={() => onNextLevel?.()}
                                 data-testid="nl-next-level"
-                                className="h-11 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors"
+                                className="btn-3d bg-feather hover:brightness-105 border-feather-shade text-white text-sm px-5 py-2.5 focus-visible:ring-feather-light"
                             >
                                 Следующий уровень
                             </button>
@@ -317,14 +317,14 @@ const NumberLineGame = ({
                         <button
                             type="button"
                             onClick={restart}
-                            className="h-11 px-5 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-medium text-gray-700 dark:text-gray-200 hover:border-indigo-400 transition-colors"
+                            className="btn-3d bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-200 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-100 px-5 py-2.5 focus-visible:ring-gray-300"
                         >
                             Ещё заход
                         </button>
                         <button
                             type="button"
                             onClick={() => onExit?.(true)}
-                            className="h-11 px-5 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-medium text-gray-700 dark:text-gray-200 hover:border-indigo-400 transition-colors"
+                            className="btn-3d bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-200 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-100 px-5 py-2.5 focus-visible:ring-gray-300"
                         >
                             К уровням
                         </button>

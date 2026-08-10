@@ -219,45 +219,48 @@ const IntegralBuilder: React.FC<IntegralBuilderProps> = ({
   };
 
   return (
-      <div className="w-full h-full flex flex-col bg-gray-800 dark:bg-gray-200 rounded-lg overflow-hidden">
-        <div className="px-4 py-3 flex items-center justify-between bg-gray-700 dark:bg-gray-300 border-b border-gray-600 dark:border-gray-400">
-          <div className="flex items-center space-x-6">
-            <div className="text-gray-100 dark:text-gray-900 font-medium">
-              Счет: <span className="font-bold">{score}</span>
+      <div className="w-full h-full flex flex-col bg-white dark:bg-gray-900 rounded-2xl overflow-hidden transition-colors">
+        <div className="px-4 py-3 flex items-center justify-between bg-gray-50 dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 transition-colors">
+          <div className="flex items-center gap-6 text-sm">
+            <div className="text-gray-700 dark:text-gray-200 font-bold">
+              Счёт: <span className="text-brand">{score}</span>
             </div>
-            <div className="text-gray-100 dark:text-gray-900 font-medium">
-              Задач решено: <span className="font-bold">{problemsCompleted}</span>
+            <div className="text-gray-700 dark:text-gray-200 font-bold">
+              Задач решено: <span className="text-feather-shade dark:text-feather">{problemsCompleted}</span>
             </div>
-            <div className="text-yellow-500 dark:text-yellow-600 font-medium">
-              Время: {formatTime(timeRemaining)}
+            <div className="text-fox font-bold">
+              {formatTime(timeRemaining)}
             </div>
           </div>
 
-          <div className="flex items-center">
-            <div className="text-sm text-gray-300 dark:text-gray-600 mr-2">Сложность:</div>
-            <div className="px-2 py-1 rounded-md text-sm font-medium bg-gray-600 dark:bg-gray-400 text-white dark:text-gray-900">
+          <div className="flex items-center gap-2">
+            <div className="text-xs text-gray-400 dark:text-gray-500">Сложность:</div>
+            <div className="px-2.5 py-1 rounded-full text-xs font-bold bg-brand/10 text-brand dark:text-brand-light">
               {difficultyLevel === 'easy' ? 'Легкая' : difficultyLevel === 'medium' ? 'Средняя' : 'Сложная'}
             </div>
           </div>
         </div>
 
         {(!gameStarted || gameOver) ? (
-            <div className="flex-1 flex items-center justify-center">
-              <div className="text-center bg-gray-700 dark:bg-gray-300 p-6 rounded-lg shadow-xl max-w-md mx-auto">
-                <h2 className="text-xl mb-4 font-bold text-white dark:text-gray-900">
+            <div className="flex-1 flex items-center justify-center p-4">
+              <div className="text-center card-soft p-6 max-w-md mx-auto animate-pop-in">
+                <div className="brand-icon-badge w-16 h-16 mb-4 mx-auto">
+                  <span className="text-2xl text-white font-serif leading-none">∫</span>
+                </div>
+                <h2 className="text-xl mb-3 font-extrabold text-gray-900 dark:text-white">
                   {gameOver ? 'Игра окончена!' : 'Собираем интегралы'}
                 </h2>
                 {gameOver ? (
-                    <p className="mb-6 text-xl text-white dark:text-gray-900">
-                      Итоговый счет: <span className="font-bold">{score}</span>
+                    <p className="mb-6 text-xl text-gray-900 dark:text-white">
+                      Итоговый счёт: <span className="font-extrabold text-brand">{score}</span>
                     </p>
                 ) : (
-                    <p className="mb-4 text-gray-200 dark:text-gray-800">
-                      Перетаскивайте фрагменты, чтобы составить правильное решение интеграла.
+                    <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
+                      Собирайте фрагменты по порядку, чтобы составить правильное решение интеграла.
                     </p>
                 )}
                 <button
-                    className="bg-green-700 dark:bg-green-200 text-white dark:text-gray-900 hover:bg-green-600 dark:hover:bg-green-300 px-6 py-3 rounded-lg text-lg transition-colors"
+                    className="btn-3d bg-feather hover:brightness-105 border-feather-shade text-white px-6 py-3 focus-visible:ring-feather-light"
                     onClick={startGame}
                 >
                   {gameOver ? 'Играть снова' : 'Начать игру'}
@@ -267,25 +270,25 @@ const IntegralBuilder: React.FC<IntegralBuilderProps> = ({
         ) : (
             <div className="flex-1 p-6 overflow-auto">
               <div className="mb-8 text-center">
-                <p className="text-gray-400 dark:text-gray-600 mb-2">Вычислите:</p>
-                <div className="text-3xl font-medium py-4 text-gray-100 dark:text-gray-900">
+                <p className="text-sm text-gray-400 dark:text-gray-500 mb-2">Вычислите:</p>
+                <div className="text-3xl font-extrabold py-4 text-gray-900 dark:text-white">
                   {currentProblem?.question}
                 </div>
               </div>
 
               <div className="mb-8">
-                <h3 className="text-lg mb-3 font-medium text-gray-200 dark:text-gray-800">Ваше решение:</h3>
-                <div className="min-h-24 p-4 bg-gray-700 dark:bg-gray-300 rounded-lg flex flex-wrap gap-2 items-center justify-center border-2 border-dashed border-gray-600 dark:border-gray-400">
+                <h3 className="text-sm mb-3 font-bold text-gray-500 dark:text-gray-400">Ваше решение:</h3>
+                <div className="min-h-24 p-4 bg-gray-50 dark:bg-gray-800 rounded-2xl flex flex-wrap gap-2 items-center justify-center border-2 border-dashed border-gray-200 dark:border-gray-700">
                   {userSolution.length === 0 ? (
-                      <div className="text-gray-400 dark:text-gray-600 italic">
-                        Перетащите фрагменты сюда для построения решения
+                      <div className="text-gray-400 dark:text-gray-500 italic text-sm">
+                        Нажимайте на фрагменты ниже, чтобы собрать решение
                       </div>
                   ) : (
                       <div className="flex flex-wrap gap-2 justify-center">
                         {userSolution.map((piece, index) => (
                             <motion.div
                                 key={piece.id}
-                                className="bg-blue-700 dark:bg-blue-200 text-white dark:text-gray-900 px-4 py-2 rounded-lg cursor-pointer font-medium shadow-md"
+                                className="bg-macaw text-white px-4 py-2 rounded-xl cursor-pointer font-bold shadow-sm"
                                 whileHover={{ scale: 1.05 }}
                                 whileTap={{ scale: 0.98 }}
                                 onClick={() => removeFromSolution(index)}
@@ -299,12 +302,12 @@ const IntegralBuilder: React.FC<IntegralBuilderProps> = ({
               </div>
 
               <div className="mb-8">
-                <h3 className="text-lg mb-3 font-medium text-gray-200 dark:text-gray-800">Доступные фрагменты:</h3>
-                <div className="p-4 bg-gray-700 dark:bg-gray-300 rounded-lg flex flex-wrap gap-3 justify-center">
+                <h3 className="text-sm mb-3 font-bold text-gray-500 dark:text-gray-400">Доступные фрагменты:</h3>
+                <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-2xl flex flex-wrap gap-3 justify-center">
                   {availablePieces.map(piece => (
                       <motion.div
                           key={piece.id}
-                          className="bg-purple-700 dark:bg-purple-200 text-white dark:text-gray-900 px-4 py-2 rounded-lg cursor-pointer font-medium shadow-md"
+                          className="bg-brand-accent text-white px-4 py-2 rounded-xl cursor-pointer font-bold shadow-sm"
                           whileHover={{ scale: 1.05 }}
                           whileTap={{ scale: 0.98 }}
                           onClick={() => addToSolution(piece)}
@@ -315,20 +318,20 @@ const IntegralBuilder: React.FC<IntegralBuilderProps> = ({
                 </div>
               </div>
 
-              <div className="flex justify-between mt-6">
+              <div className="flex items-center justify-between gap-3 mt-6">
                 <button
-                    className="bg-red-700 dark:bg-red-200 text-white dark:text-gray-900 px-4 py-2 rounded-lg hover:bg-red-600 dark:hover:bg-red-300 transition-colors shadow-md"
+                    className="btn-3d bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-200 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-100 px-4 py-2 focus-visible:ring-gray-300"
                     onClick={resetProblem}
                 >
                   Сбросить
                 </button>
 
-                <div className={`text-center text-lg py-2 font-medium ${feedback.includes('Правильно') ? 'text-green-500 dark:text-green-600' : feedback ? 'text-red-500 dark:text-red-600' : ''}`}>
+                <div className={`text-center text-sm py-2 font-bold ${feedback.includes('Правильно') ? 'text-feather-shade dark:text-feather' : feedback ? 'text-fox' : ''}`}>
                   {feedback}
                 </div>
 
                 <button
-                    className="bg-green-700 dark:bg-green-200 text-white dark:text-gray-900 px-4 py-2 rounded-lg hover:bg-green-600 dark:hover:bg-green-300 transition-colors shadow-md"
+                    className="btn-3d bg-feather hover:brightness-105 border-feather-shade text-white text-sm px-4 py-2 focus-visible:ring-feather-light"
                     onClick={checkSolution}
                 >
                   Проверить

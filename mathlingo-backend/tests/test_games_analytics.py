@@ -85,13 +85,54 @@ def test_analytics_open_session_counts_as_open_not_abandoned(client, user, admin
 
 
 def test_analytics_empty_returns_zeroed_games(client, admin):
+    # Список игр берём из того же источника, что и эндпоинт, а не переписываем
+    # руками: зашитый набор ломается на каждой новой игре, причём падением в
+    # тесте аналитики — там, где искать причину никто не станет.
+    from app.services.game_catalog import internal_ids
+
     payload = client.get("/admin/games/analytics", headers=authorization_header(admin)).json()
-    assert {g["game_id"] for g in payload["games"]} == {"gauss_jordan", "eigen_arrow"}
+    assert {g["game_id"] for g in payload["games"]} == set(internal_ids())
     gj = _stats(payload, "gauss_jordan")
     assert gj["sessions_total"] == 0
     assert gj["completion_rate"] is None
     assert gj["avg_stars"] is None
     assert gj["per_level"] == []
+
+
+def test_analytics_covers_school_games_too(client, user, admin):
+    # Школьные игры шлют телеметрию тем же эндпоинтом, и она принимается
+    # (game_id валидируется каталогом). Но перечень игр для аналитики раньше
+    # брался из отдельного списка, где школьных не было, — события копились и
+    # не показывались никому.
+    _post_events(client, user, "balance-scales", [
+        {"event_type": "level_start", "payload": {"level_id": "bs-1"}},
+        {"event_type": "level_complete", "payload": {"level_id": "bs-1", "moves": 3, "stars": 3}},
+    ])
+
+    payload = client.get("/admin/games/analytics", headers=authorization_header(admin)).json()
+    stats = _stats(payload, "balance-scales")
+    assert stats["title"] == "Уравнение-весы"
+    assert stats["level_starts"] == 1
+    assert stats["level_completes"] == 1
+
+    # И точечный запрос по такой игре не должен отвечать 404.
+    single = client.get("/admin/games/analytics?game_id=balance-scales",
+                        headers=authorization_header(admin))
+    assert single.status_code == 200
+
+
+def test_analytics_carries_titles_from_catalog(client, admin):
+    # Названия отдаёт сервер из каталога. Иначе админка держит свой словарь
+    # id -> название, и каждая новая игра показывается в отчётах сырым id.
+    from app.services.game_catalog import catalog_ids, internal_ids, title_of
+
+    payload = client.get("/admin/games/analytics", headers=authorization_header(admin)).json()
+    for game in payload["games"]:
+        assert game["title"] == title_of(game["game_id"])
+        assert game["title"], f"игра {game['game_id']} есть в телеметрии, но не в каталоге"
+
+    assert _stats(payload, "gauss_jordan")["title"] == "Побег Гаусса-Жордана"
+    assert set(internal_ids()) <= set(catalog_ids())
 
 
 # --- Мастерство из прогресса ---

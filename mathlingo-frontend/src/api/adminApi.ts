@@ -639,6 +639,8 @@ export interface GameLevelEngagement {
 
 export interface GameEngagementStats {
     game_id: string;
+    /** Название из каталога; null — игры с таким id в каталоге нет. */
+    title: string | null;
     players: number;
     sessions_total: number;
     sessions_completed: number;
@@ -669,6 +671,8 @@ export const fetchGamesAnalytics = async (days?: number): Promise<GamesAnalytics
 
 export interface LearningDeltaByGame {
     primary_game: string;
+    /** Название из каталога; null для бакета «—» (без явной игры). */
+    title: string | null;
     paired_users: number;
     avg_pre: number | null;
     avg_post: number | null;

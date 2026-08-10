@@ -10,6 +10,8 @@
   GET  /api/games/progress         межсессионный прогресс по уровням
   POST /api/games/progress         апсерт лучшего результата на уровне
   GET  /api/games/levels/{game_id} конфиг уровней (Фаза 0 — мок)
+  GET  /api/games/state/{game_id}  сохранение игры (для игр с состоянием)
+  PUT  /api/games/state/{game_id}  запись сохранения
 
 Мутирующие эндпоинты автоматически защищены CSRF-middleware в main.py (путь
 не /admin, метод POST, есть auth-cookie) — фронтенд обязан слать их через
@@ -23,15 +25,16 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
 from app.database import get_db
-from app.models import GameEvent, GameSession, User, UserGameProgress
+from app.models import GameEvent, GameSession, User, UserGameProgress, UserGameState
 from app.schemas import (
     GameCatalogResponse,
     GameEventsBatchRequest, GameEventsBatchResponse,
     GameLevelConfig, GameLevelsResponse,
     GameProgressResponse, GameProgressUpsertRequest,
+    GameStateResponse, GameStateSaveRequest,
     LeaderboardResponse,
 )
-from app.services.game_catalog import get_catalog
+from app.services.game_catalog import catalog_ids, get_catalog
 from app.services.leaderboard import compute_leaderboard
 
 router = APIRouter(prefix="/api/games", tags=["games"])
@@ -131,6 +134,81 @@ def post_game_events(
 
     db.commit()
     return GameEventsBatchResponse(session_id=session.id, accepted=len(body.events))
+
+
+def _require_known_game(game_id: str) -> None:
+    """
+    game_id из пути валидируется вручную: в теле его проверяет тип GameId,
+    но путь — обычная строка, и без этой проверки в таблицу сохранений
+    писались бы записи под несуществующие игры (в т.ч. по опечатке в клиенте,
+    которая иначе проявилась бы только как «прогресс не сохраняется»).
+    """
+    if game_id not in catalog_ids():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Неизвестная игра")
+
+
+@router.get("/state/{game_id}", response_model=GameStateResponse)
+def get_game_state(
+        game_id: str,
+        db: Session = Depends(get_db),
+        current_user: User = Depends(get_current_user),
+):
+    """
+    Сохранение игры. Отсутствие записи — не ошибка, а «первый заход»:
+    возвращаем state=None, клиент начинает новую игру.
+
+    server_time отдаётся всегда: idle-игры считают начисление за оффлайн как
+    server_time - updated_at, чтобы результат не зависел от часов устройства.
+    """
+    _require_known_game(game_id)
+    row = (
+        db.query(UserGameState)
+        .filter(UserGameState.user_id == current_user.id, UserGameState.game_id == game_id)
+        .first()
+    )
+    return GameStateResponse(
+        game_id=game_id,
+        state=row.state if row is not None else None,
+        updated_at=row.updated_at if row is not None else None,
+        server_time=datetime.utcnow(),
+    )
+
+
+@router.put("/state/{game_id}", response_model=GameStateResponse)
+def put_game_state(
+        game_id: str,
+        body: GameStateSaveRequest,
+        db: Session = Depends(get_db),
+        current_user: User = Depends(get_current_user),
+):
+    """
+    Полная перезапись сохранения (не слияние): состояние игры — единый
+    снимок, и частичное обновление породило бы ситуации вроде «цепочка новая,
+    а валюта старая». Содержимое state бэкенд не разбирает.
+    """
+    _require_known_game(game_id)
+    row = (
+        db.query(UserGameState)
+        .filter(UserGameState.user_id == current_user.id, UserGameState.game_id == game_id)
+        .first()
+    )
+    now = datetime.utcnow()
+
+    if row is None:
+        row = UserGameState(user_id=current_user.id, game_id=game_id, state=body.state, updated_at=now)
+        db.add(row)
+    else:
+        row.state = body.state
+        row.updated_at = now
+
+    db.commit()
+    db.refresh(row)
+    return GameStateResponse(
+        game_id=game_id,
+        state=row.state,
+        updated_at=row.updated_at,
+        server_time=datetime.utcnow(),
+    )
 
 
 @router.get("/progress", response_model=List[GameProgressResponse])
