@@ -105,6 +105,48 @@ def test_leaderboard_me_is_none_without_progress(client, user):
     assert body["me"] is None
 
 
+def test_leaderboard_aggregates_in_db_not_in_python(client, db):
+    """
+    Рейтинг обязан складывать звёзды запросом GROUP BY, а не выгрузкой всех
+    строк прогресса в память: под нагрузкой это разница между «строка на
+    игрока» и «строка на каждый пройденный уровень каждого игрока».
+
+    Проверяем по факту: сколько строк user_game_progress база реально отдала
+    приложению. Игрок с шестью пройденными уровнями должен стоить одной
+    строки результата, а не шести.
+    """
+    from sqlalchemy import event
+    from sqlalchemy.engine import Engine
+
+    from app.services.leaderboard import compute_leaderboard
+
+    carol = _mk_user(db, "carol")
+    for i in range(1, 7):
+        _progress(client, carol, "gauss_jordan", f"gj-{i}", 3, i)
+
+    seen: list[str] = []
+
+    def before_execute(conn, cursor, statement, parameters, context, executemany):
+        seen.append(" ".join(statement.split()).lower())
+
+    # Слушаем на классе Engine, а не на app.database.engine: в тестах сессия
+    # привязана к своему движку из conftest.
+    event.listen(Engine, "before_cursor_execute", before_execute)
+    try:
+        result = compute_leaderboard(db, current_user_id=carol.id)
+    finally:
+        event.remove(Engine, "before_cursor_execute", before_execute)
+
+    assert result["me"]["stars"] == 18 and result["me"]["levels_completed"] == 6
+
+    progress_queries = [s for s in seen if "from user_game_progress" in s]
+    assert progress_queries, "запрос к user_game_progress не выполнялся"
+    assert all("group by" in s for s in progress_queries), (
+        "рейтинг читает user_game_progress без GROUP BY — значит, тянет "
+        f"строки в Python: {progress_queries}"
+    )
+
+
 # --- Учебный уровень: студент сам ---
 
 def test_me_reports_level_and_self_set(client, user):

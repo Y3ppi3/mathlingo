@@ -630,7 +630,10 @@ class UserGameProgress(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
-    game_id = Column(String, nullable=False)
+    # Индекс по game_id нужен лидерборду одной игры и аналитике: уникальный
+    # ключ выше начинается с user_id, поэтому для выборки «все записи по одной
+    # игре» он бесполезен и БД шла бы полным перебором таблицы.
+    game_id = Column(String, nullable=False, index=True)
     level_id = Column(String, nullable=False)
     best_stars = Column(Integer, nullable=False, default=0)
     best_metric = Column(Integer, nullable=True)  # ходы (A) / итерации (B), меньше = лучше

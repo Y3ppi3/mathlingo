@@ -1,14 +1,9 @@
 // src/pages/GamePage.tsx
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { LogOut, AlertTriangle } from 'lucide-react';
 import Button from '../components/ui/Button';
-import DerivFall from '../components/games/DerivFall';
-import IntegralBuilder from '../components/games/IntegralBuilder';
-import LimitsApproach from '../components/games/LimitsApproach';
-import SeriesFilling from '../components/games/SeriesFilling';
-import SlopeField from '../components/games/SlopeField';
 import RewardPopup from '../components/adventure/RewardPopup';
 import { mockGameData } from '../utils/gameMockData';
 import {
@@ -24,8 +19,24 @@ import {
     mapSlopeFieldTasks,
 } from '../api/studentApi';
 
+// Игры грузятся по требованию, а не все пять сразу. Статический импорт тянул
+// на страницу и mathjs, и recharts (SlopeField с зависимостями — около 1,4 МБ),
+// причём даже тому, кто открыл «Падение производных», где ни то ни другое не
+// нужно. С lazy пользователь скачивает ровно ту игру, в которую зашёл.
+const DerivFall       = lazy(() => import('../components/games/DerivFall'));
+const IntegralBuilder = lazy(() => import('../components/games/IntegralBuilder'));
+const LimitsApproach  = lazy(() => import('../components/games/LimitsApproach'));
+const SeriesFilling   = lazy(() => import('../components/games/SeriesFilling'));
+const SlopeField      = lazy(() => import('../components/games/SlopeField'));
+
 // Navbar = p-4 (16px) + h-16 (64px) + p-4 (16px) = 96px
 const NAVBAR_HEIGHT = 96;
+
+const GameFallback = () => (
+    <div className="flex items-center justify-center py-24">
+        <div className="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+    </div>
+);
 
 const GamePage = () => {
     const { subjectId, gameId } = useParams<{ subjectId: string; gameId: string }>();
@@ -144,6 +155,13 @@ const GamePage = () => {
     const handleCancelExit  = () => setShowExitConfirm(false);
 
     const renderGame = () => {
+        const game = renderGameComponent();
+        // Ленивые игры обязаны быть под Suspense — иначе React бросит исключение
+        // на первом же кадре, пока чанк ещё летит по сети.
+        return game === null ? null : <Suspense fallback={<GameFallback />}>{game}</Suspense>;
+    };
+
+    const renderGameComponent = () => {
         if (!gameId) return null;
         switch (gameId) {
             case 'deriv-fall':

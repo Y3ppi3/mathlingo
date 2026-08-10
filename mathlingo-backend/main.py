@@ -1,14 +1,16 @@
 
 import os
 import secrets
+from contextlib import asynccontextmanager
 
+from anyio import to_thread
 from fastapi import FastAPI, Response, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import IS_LOCAL
-from app.database import get_db
+from app.database import get_db, MAX_DB_CONNECTIONS
 from app.models import AuditLog
 from app.auth import get_admin_current_user_optional
 from app.services import cache
@@ -21,7 +23,24 @@ from app.routes import (
 )
 from app.routes.admin_gamification import router as admin_gamification_router
 
-app = FastAPI(title="MathLingo API")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """
+    Согласует пул потоков с пулом соединений к БД.
+
+    Почти все эндпоинты объявлены обычным `def`, а не `async def`, поэтому
+    Starlette выполняет их в пуле потоков anyio. По умолчанию в нём 40 потоков,
+    тогда как соединений к БД у процесса всего MAX_DB_CONNECTIONS (по умолчанию
+    30). Под нагрузкой лишние потоки берут запрос, доходят до первого обращения
+    к БД и встают в очередь за соединением — запрос выглядит «принятым», но
+    висит. Ограничиваем число одновременно обрабатываемых запросов размером
+    пула: очередь честно образуется на входе, а не внутри обработчика.
+    """
+    to_thread.current_default_thread_limiter().total_tokens = MAX_DB_CONNECTIONS
+    yield
+
+
+app = FastAPI(title="MathLingo API", lifespan=lifespan)
 
 CSRF_TOKEN_EXPIRY = 3600
 

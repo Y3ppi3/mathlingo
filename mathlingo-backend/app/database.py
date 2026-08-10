@@ -18,9 +18,31 @@ if not DATABASE_URL:
 # QueuePool (реальная БД) — SQLite в тестах использует SingletonThreadPool,
 # который эти аргументы не принимает, поэтому применяем только для
 # не-SQLite URL (R4).
+#
+# Размер пула вынесен в переменные окружения: под нагрузкой его подбирают
+# по числу воркеров и max_connections у Postgres, а не правкой кода. Общий
+# потолок соединений одного процесса = DB_POOL_SIZE + DB_MAX_OVERFLOW; при
+# N воркерах Postgres должен выдержать N * этот потолок.
+POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "10"))
+MAX_OVERFLOW = int(os.getenv("DB_MAX_OVERFLOW", "20"))
+
+# Сколько соединений максимум может занять ОДИН процесс приложения. Число
+# нужно снаружи: по нему выставляется размер пула потоков (см. main.py), иначе
+# потоков оказывается больше, чем соединений, и лишние молча ждут в очереди.
+MAX_DB_CONNECTIONS = POOL_SIZE + MAX_OVERFLOW
+
 engine_kwargs = {"pool_pre_ping": True, "pool_recycle": 1800}
 if not DATABASE_URL.startswith("sqlite"):
-    engine_kwargs.update(pool_size=10, max_overflow=20)
+    # pool_timeout=10 вместо стандартных 30 секунд: если пул исчерпан, лучше
+    # быстро ответить ошибкой, чем держать клиента полминуты в ожидании —
+    # за это время он всё равно отвалится по таймауту, а соединение будет
+    # занято. Быстрый отказ ещё и заметен в мониторинге, в отличие от
+    # медленного ответа.
+    engine_kwargs.update(
+        pool_size=POOL_SIZE,
+        max_overflow=MAX_OVERFLOW,
+        pool_timeout=10,
+    )
 
 # Создаем движок SQLAlchemy
 engine = create_engine(DATABASE_URL, **engine_kwargs)

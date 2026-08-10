@@ -1,5 +1,5 @@
 // src/components/admin/GameScenariosPanel.tsx
-import { useEffect, useState } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
 import {
     fetchGameScenarios, createGameScenario, updateGameScenario,
     fetchGameScenarioChecklist, checkGameScenarioChecklistItem,
@@ -15,12 +15,15 @@ import {
     mapIntegralBuilderProblems, mapMathLabTasks, mapLimitsTasks, mapSeriesTasks, mapSlopeFieldTasks,
 } from '../../api/studentApi';
 import { adminHasRole } from '../../utils/auth';
-import DerivFall from '../games/DerivFall';
-import IntegralBuilder from '../games/IntegralBuilder';
-import MathLab from '../games/MathLab';
-import LimitsApproach from '../games/LimitsApproach';
-import SeriesFilling from '../games/SeriesFilling';
-import SlopeField from '../games/SlopeField';
+// Игры нужны только в модалке предпросмотра — грузим по требованию. Иначе
+// панель сценариев тянет за собой mathjs и recharts (около 1,4 МБ) уже при
+// открытии списка, где предпросмотр может так и не понадобиться.
+const DerivFall       = lazy(() => import('../games/DerivFall'));
+const IntegralBuilder = lazy(() => import('../games/IntegralBuilder'));
+const MathLab         = lazy(() => import('../games/MathLab'));
+const LimitsApproach  = lazy(() => import('../games/LimitsApproach'));
+const SeriesFilling   = lazy(() => import('../games/SeriesFilling'));
+const SlopeField      = lazy(() => import('../games/SlopeField'));
 
 // R3 task 5: конструктор игровых сценариев без кода — форма конфигурации
 // поверх контракта GameConfigSchema (см. mathlingo-backend/app/services/
@@ -424,6 +427,11 @@ const ScenarioForm = ({ initial, skills, onClose, onSaved }: { initial: GameScen
 const ScenarioPreview = ({ scenario, onClose }: { scenario: GameScenario; onClose: () => void }) => (
     <Modal title="Предпросмотр от лица ученика" onClose={onClose} wide>
         <div className="h-[70vh] rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+            <Suspense fallback={
+                <div className="flex items-center justify-center h-full">
+                    <div className="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                </div>
+            }>
             {scenario.template_key === 'derivfall' && (() => {
                 const config = scenario.config as unknown as DerivFallGameConfig;
                 return (
@@ -466,6 +474,7 @@ const ScenarioPreview = ({ scenario, onClose }: { scenario: GameScenario; onClos
                     />
                 );
             })()}
+            </Suspense>
         </div>
     </Modal>
 );

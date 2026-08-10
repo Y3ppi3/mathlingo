@@ -17,16 +17,17 @@
 // различаются вопрос игроку, компонент и смысл метрики: у ef-* рекорд — промах
 // уточнения в градусах. Метрика хранится на (пользователь, игра, уровень),
 // поэтому разный смысл по уровням ничего не смешивает.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import EigenArrowGame from '../components/games/EigenArrowGame';
 import EigenFateGame from '../components/games/EigenFateGame';
 import { EIGEN_ARROW_LEVELS } from '../games/eigenArrow/levels';
 import { EIGEN_FATE_LEVELS } from '../games/eigenArrow/fateLevels';
 import {
-    getGameProgress, postGameEvents, upsertGameProgress,
-    type GameEvent, type GameProgress,
+    getGameProgress, upsertGameProgress,
+    type GameProgress,
 } from '../api/studentApi';
+import { useGameTelemetry } from '../hooks/useGameTelemetry';
 
 const GAME_ID = 'eigen_arrow' as const;
 
@@ -44,7 +45,6 @@ const EigenArrowGamePage = () => {
 
     const [progress, setProgress] = useState<Record<string, GameProgress>>({});
     const [activeIndex, setActiveIndex] = useState<number | null>(null);
-    const sessionRef = useRef<number | undefined>(undefined);
 
     const loadProgress = useCallback(async () => {
         try {
@@ -59,24 +59,12 @@ const EigenArrowGamePage = () => {
         loadProgress();
     }, [loadProgress]);
 
-    // Единая точка отправки телеметрии. Держит session_id между батчами;
-    // телеметрия никогда не роняет геймплей (ошибки глотаются).
-    const emit = useCallback(async (events: GameEvent[], endSession = false) => {
-        try {
-            const result = await postGameEvents({
-                game_id: GAME_ID,
-                session_id: sessionRef.current,
-                events,
-                end_session: endSession,
-            });
-            sessionRef.current = result.session_id;
-        } catch {
-            /* нет сети/403 — телеметрия best-effort */
-        }
-    }, []);
+    // Телеметрия пакетами: частые события копятся, границы уровня уходят
+    // сразу. Логика — в src/api/telemetryBuffer.ts.
+    const { emit, resetSession } = useGameTelemetry(GAME_ID);
 
     const startLevel = (index: number) => {
-        sessionRef.current = undefined; // новая сессия на каждый заход
+        resetSession(); // новая сессия на каждый заход
         setActiveIndex(index);
         emit([{ event_type: 'level_start', payload: { level_id: levelIdAt(index) }, client_ts: new Date().toISOString() }]);
     };
@@ -141,7 +129,7 @@ const EigenArrowGamePage = () => {
         if (!solved && activeIndex !== null) {
             emit([{ event_type: 'level_abandon', payload: { level_id: levelIdAt(activeIndex) }, client_ts: new Date().toISOString() }], true);
         }
-        sessionRef.current = undefined;
+        resetSession();
         setActiveIndex(null);
     };
 

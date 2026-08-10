@@ -21,6 +21,7 @@
     "@types/recharts": "^1.8.29",
     "axios": "^1.13.2",
     "dompurify": "^3.4.12",
+    "fraction.js": "^5.3.4",
     "framer-motion": "^12.6.0",
     "js-cookie": "^3.0.5",
     "katex": "^0.16.45",

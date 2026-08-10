@@ -5,15 +5,16 @@
 //
 // game_id = 'wind_throw'; метрика рекорда — промах в удвоенных единицах
 // (меньше лучше, 0 = точно в цель).
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import WindThrowGame from '../components/games/WindThrowGame';
 import { WIND_LEVELS } from '../games/windThrow/levels';
 import { formatDrift } from '../games/windThrow/wind';
 import {
-    getGameProgress, postGameEvents, upsertGameProgress,
-    type GameEvent, type GameProgress,
+    getGameProgress, upsertGameProgress,
+    type GameProgress,
 } from '../api/studentApi';
+import { useGameTelemetry } from '../hooks/useGameTelemetry';
 
 const GAME_ID = 'wind_throw' as const;
 
@@ -22,7 +23,6 @@ const WindThrowGamePage = () => {
 
     const [progress, setProgress] = useState<Record<string, GameProgress>>({});
     const [activeIndex, setActiveIndex] = useState<number | null>(null);
-    const sessionRef = useRef<number | undefined>(undefined);
 
     const loadProgress = useCallback(async () => {
         try {
@@ -37,23 +37,13 @@ const WindThrowGamePage = () => {
         loadProgress();
     }, [loadProgress]);
 
-    const emit = useCallback(async (events: GameEvent[], endSession = false) => {
-        try {
-            const result = await postGameEvents({
-                game_id: GAME_ID,
-                session_id: sessionRef.current,
-                events,
-                end_session: endSession,
-            });
-            sessionRef.current = result.session_id;
-        } catch {
-            /* нет сети/403 — телеметрия best-effort */
-        }
-    }, []);
+    // Телеметрия пакетами: частые события копятся, границы уровня уходят
+    // сразу. Логика — в src/api/telemetryBuffer.ts.
+    const { emit, resetSession } = useGameTelemetry(GAME_ID);
 
     const startLevel = (index: number) => {
         const level = WIND_LEVELS[index];
-        sessionRef.current = undefined; // новая сессия на каждый заход
+        resetSession(); // новая сессия на каждый заход
         setActiveIndex(index);
         emit([{ event_type: 'level_start', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }]);
     };
@@ -94,7 +84,7 @@ const WindThrowGamePage = () => {
             const level = WIND_LEVELS[activeIndex];
             emit([{ event_type: 'level_abandon', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }], true);
         }
-        sessionRef.current = undefined;
+        resetSession();
         setActiveIndex(null);
     };
 

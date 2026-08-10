@@ -5,15 +5,16 @@
 //
 // game_id = 'infinite_deck'; метрика рекорда — число потраченных карт (меньше
 // лучше). Если сумма мимо цели, метрику не шлём вовсе.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import InfiniteDeckGame from '../components/games/InfiniteDeckGame';
 import { DECK_LEVELS } from '../games/infiniteDeck/levels';
 import { formatSum } from '../games/infiniteDeck/deck';
 import {
-    getGameProgress, postGameEvents, upsertGameProgress,
-    type GameEvent, type GameProgress,
+    getGameProgress, upsertGameProgress,
+    type GameProgress,
 } from '../api/studentApi';
+import { useGameTelemetry } from '../hooks/useGameTelemetry';
 
 const GAME_ID = 'infinite_deck' as const;
 
@@ -22,7 +23,6 @@ const InfiniteDeckGamePage = () => {
 
     const [progress, setProgress] = useState<Record<string, GameProgress>>({});
     const [activeIndex, setActiveIndex] = useState<number | null>(null);
-    const sessionRef = useRef<number | undefined>(undefined);
 
     const loadProgress = useCallback(async () => {
         try {
@@ -37,23 +37,13 @@ const InfiniteDeckGamePage = () => {
         loadProgress();
     }, [loadProgress]);
 
-    const emit = useCallback(async (events: GameEvent[], endSession = false) => {
-        try {
-            const result = await postGameEvents({
-                game_id: GAME_ID,
-                session_id: sessionRef.current,
-                events,
-                end_session: endSession,
-            });
-            sessionRef.current = result.session_id;
-        } catch {
-            /* нет сети/403 — телеметрия best-effort */
-        }
-    }, []);
+    // Телеметрия пакетами: частые события копятся, границы уровня уходят
+    // сразу. Логика — в src/api/telemetryBuffer.ts.
+    const { emit, resetSession } = useGameTelemetry(GAME_ID);
 
     const startLevel = (index: number) => {
         const level = DECK_LEVELS[index];
-        sessionRef.current = undefined; // новая сессия на каждый заход
+        resetSession(); // новая сессия на каждый заход
         setActiveIndex(index);
         emit([{ event_type: 'level_start', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }]);
     };
@@ -95,7 +85,7 @@ const InfiniteDeckGamePage = () => {
             const level = DECK_LEVELS[activeIndex];
             emit([{ event_type: 'level_abandon', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }], true);
         }
-        sessionRef.current = undefined;
+        resetSession();
         setActiveIndex(null);
     };
 

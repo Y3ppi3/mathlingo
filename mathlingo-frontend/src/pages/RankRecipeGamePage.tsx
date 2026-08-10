@@ -7,14 +7,15 @@
 // возвращает session_id), ingredient_picked/level_complete идут в неё,
 // завершение закрывает сессию. Всё через общий api-инстанс — CSRF
 // проставляется автоматически.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import RankRecipeGame, { type RecipeRunResult } from '../components/games/RankRecipeGame';
 import { RANK_RECIPE_LEVELS } from '../games/rankRecipe/levels';
 import {
-    getGameProgress, postGameEvents, upsertGameProgress,
-    type GameEvent, type GameProgress,
+    getGameProgress, upsertGameProgress,
+    type GameProgress,
 } from '../api/studentApi';
+import { useGameTelemetry } from '../hooks/useGameTelemetry';
 
 const GAME_ID = 'rank_recipe' as const;
 
@@ -25,7 +26,6 @@ const RankRecipeGamePage = () => {
 
     const [progress, setProgress] = useState<Record<string, GameProgress>>({});
     const [activeIndex, setActiveIndex] = useState<number | null>(null);
-    const sessionRef = useRef<number | undefined>(undefined);
 
     const loadProgress = useCallback(async () => {
         try {
@@ -40,23 +40,13 @@ const RankRecipeGamePage = () => {
         loadProgress();
     }, [loadProgress]);
 
-    const emit = useCallback(async (events: GameEvent[], endSession = false) => {
-        try {
-            const result = await postGameEvents({
-                game_id: GAME_ID,
-                session_id: sessionRef.current,
-                events,
-                end_session: endSession,
-            });
-            sessionRef.current = result.session_id;
-        } catch {
-            /* нет сети/403 — телеметрия best-effort */
-        }
-    }, []);
+    // Телеметрия пакетами: частые события копятся, границы уровня уходят
+    // сразу. Логика — в src/api/telemetryBuffer.ts.
+    const { emit, resetSession } = useGameTelemetry(GAME_ID);
 
     const startLevel = (index: number) => {
         const level = RANK_RECIPE_LEVELS[index];
-        sessionRef.current = undefined; // новая сессия на каждый заход
+        resetSession(); // новая сессия на каждый заход
         setActiveIndex(index);
         emit([{
             event_type: 'level_start',
@@ -114,7 +104,7 @@ const RankRecipeGamePage = () => {
         if (!finished && activeLevel) {
             emit([{ event_type: 'level_abandon', payload: { level_id: activeLevel.level_id }, client_ts: now() }], true);
         }
-        sessionRef.current = undefined;
+        resetSession();
         setActiveIndex(null);
     };
 

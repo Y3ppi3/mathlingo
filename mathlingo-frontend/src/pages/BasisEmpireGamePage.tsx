@@ -25,9 +25,10 @@ import {
 } from '../games/basisEmpire/save';
 import { workshopById } from '../games/basisEmpire/workshops';
 import {
-    getGameProgress, getGameState, postGameEvents, putGameState, upsertGameProgress,
-    type GameEvent, type GameProgress,
+    getGameProgress, getGameState, putGameState, upsertGameProgress,
+    type GameProgress,
 } from '../api/studentApi';
+import { useGameTelemetry } from '../hooks/useGameTelemetry';
 
 const GAME_ID = 'basis_empire' as const;
 
@@ -47,7 +48,6 @@ const BasisEmpireGamePage = () => {
     const [progress, setProgress] = useState<Record<string, GameProgress>>({});
     const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-    const sessionRef = useRef<number | undefined>(undefined);
     // Актуальное состояние для таймеров и обработчика ухода со страницы:
     // они замыкаются один раз, а save меняется каждую секунду.
     const saveRef = useRef(save);
@@ -161,19 +161,9 @@ const BasisEmpireGamePage = () => {
         };
     }, [persistNow]);
 
-    const emit = useCallback(async (events: GameEvent[], endSession = false) => {
-        try {
-            const result = await postGameEvents({
-                game_id: GAME_ID,
-                session_id: sessionRef.current,
-                events,
-                end_session: endSession,
-            });
-            sessionRef.current = result.session_id;
-        } catch {
-            /* нет сети/403 — телеметрия best-effort */
-        }
-    }, []);
+    // Телеметрия пакетами: частые события копятся, границы уровня уходят
+    // сразу. Логика — в src/api/telemetryBuffer.ts.
+    const { emit, resetSession } = useGameTelemetry(GAME_ID);
 
     // — Завод —
 
@@ -205,7 +195,7 @@ const BasisEmpireGamePage = () => {
 
     const startOrder = (index: number) => {
         const order = ORDERS[index];
-        sessionRef.current = undefined; // новая сессия на каждый заход
+        resetSession(); // новая сессия на каждый заход
         setActiveIndex(index);
         emit([{
             event_type: 'level_start',
@@ -269,7 +259,7 @@ const BasisEmpireGamePage = () => {
         if (!finished && activeOrder) {
             emit([{ event_type: 'level_abandon', payload: { level_id: activeOrder.spec.id }, client_ts: now() }], true);
         }
-        sessionRef.current = undefined;
+        resetSession();
         setActiveIndex(null);
     };
 

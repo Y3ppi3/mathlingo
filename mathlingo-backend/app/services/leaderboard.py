@@ -5,9 +5,9 @@
 — по одной game_id. Ничьи разрешаем по числу пройденных уровней, затем по id
 (детерминированно).
 """
-from collections import defaultdict
 from typing import Optional
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models import User, UserGameProgress
@@ -19,15 +19,25 @@ def compute_leaderboard(
         limit: int = 20,
         current_user_id: Optional[int] = None,
 ) -> dict:
-    query = db.query(UserGameProgress)
+    # Суммирование делает БАЗА, а не Python. Раньше здесь стоял query.all(),
+    # то есть на каждый показ рейтинга вся таблица user_game_progress
+    # приезжала в память построчно: у одного игрока это десятки строк
+    # (25 игр * уровни), у тысячи игроков — десятки тысяч строк на запрос.
+    # GROUP BY возвращает по одной строке на игрока независимо от числа игр.
+    #
+    # Сортировку оставляем в Python: полный список игроков всё равно нужен —
+    # без него не найти позицию текущего, если он не попал в топ.
+    agg = db.query(
+        UserGameProgress.user_id.label("user_id"),
+        func.sum(UserGameProgress.best_stars).label("stars"),
+        func.count(UserGameProgress.id).label("levels"),
+    )
     if game_id is not None:
-        query = query.filter(UserGameProgress.game_id == game_id)
+        agg = agg.filter(UserGameProgress.game_id == game_id)
+    rows = agg.group_by(UserGameProgress.user_id).all()
 
-    stars: dict[int, int] = defaultdict(int)
-    levels: dict[int, int] = defaultdict(int)
-    for row in query.all():
-        stars[row.user_id] += row.best_stars
-        levels[row.user_id] += 1
+    stars = {r.user_id: int(r.stars or 0) for r in rows}
+    levels = {r.user_id: int(r.levels or 0) for r in rows}
 
     usernames = {}
     if stars:
