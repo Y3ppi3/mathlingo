@@ -1,13 +1,14 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import List
 from pydantic import BaseModel
 
 from app.database import get_db
 from app.models import (
-    Admin, AuditLog, Diagnostic, Skill, Task, User, Subject, AdventureMap,
+    Admin, AuditLog, Diagnostic, Skill, Task, TutorProfile, User, Subject, AdventureMap,
 )
 from app.schemas import (
     AdminAccountResponse, AdminCreate, AdminResponse, AuditLogResponse,
@@ -113,8 +114,23 @@ def get_all_users(
         db: Session = Depends(get_db),
         current_admin: Admin = Depends(get_admin_current_user)
 ):
-    users = db.query(User).offset(skip).limit(limit).all()
-    return users
+    # Статус репетитора — одним LEFT JOIN, а не запросом на строку: список
+    # пользователей открывают часто, и N+1 здесь дорог. Пользователь без
+    # профиля получает None и в таблице просто ничего не показывает.
+    rows = (
+        db.query(User, TutorProfile.status)
+        .outerjoin(TutorProfile, TutorProfile.user_id == User.id)
+        .order_by(User.id.asc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+    out = []
+    for user, tutor_status in rows:
+        item = UserResponse.model_validate(user, from_attributes=True)
+        item.tutor_status = tutor_status
+        out.append(item)
+    return out
 
 
 @router.get("/subjects", response_model=List[SubjectResponse])
@@ -125,13 +141,26 @@ def get_all_subjects(
     current_admin: Admin = Depends(get_admin_current_user)
 ):
     """Получение списка всех разделов математики с подсчетом заданий"""
-    subjects = db.query(Subject).offset(skip).limit(limit).all()
+    # Тот же порядок, что и у ученика (routes/subjects.py): админ правит поле
+    # order и должен видеть результат ровно так, как его увидит ученик.
+    subjects = (
+        db.query(Subject)
+        .order_by(Subject.order.asc(), Subject.id.asc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
 
-    # Точный подсчет заданий для каждого раздела
+    # Один GROUP BY вместо COUNT на каждый раздел: разделов немного, но запрос
+    # на строку в списочном эндпоинте — привычка, которая дорого обходится,
+    # когда список вырастает.
+    counts = dict(
+        db.query(Task.subject_id, func.count(Task.id))
+        .group_by(Task.subject_id)
+        .all()
+    )
     for subject in subjects:
-        subject.tasks_count = db.query(Task).filter(
-            Task.subject_id == subject.id  # Используем subject_id
-        ).count()
+        subject.tasks_count = counts.get(subject.id, 0)
 
     return subjects
 

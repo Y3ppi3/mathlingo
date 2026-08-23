@@ -1,7 +1,8 @@
 // src/pages/AdminLayout.tsx
-import { JSX } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { JSX, useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { adminLogout, getAdminRole, AdminRole } from '../utils/auth';
+import { fetchTutorQueueCounts, TUTOR_QUEUE_CHANGED } from '../api/adminApi';
 
 interface Zone {
     path: string;
@@ -94,6 +95,16 @@ const ZONES: Zone[] = [
         ),
     },
     {
+        path: 'tutors',
+        label: 'Репетиторы',
+        roles: ['superadmin'],
+        icon: (
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+            </svg>
+        ),
+    },
+    {
         path: 'staff',
         label: 'Пользователи и роли',
         roles: ['superadmin'],
@@ -119,6 +130,29 @@ const AdminLayout = () => {
     const navigate = useNavigate();
     const role = getAdminRole();
     const visibleZones = ZONES.filter(z => z.roles === null || (role && z.roles.includes(role)));
+
+    // Счётчик заявок на репетиторство в меню: без него очередь заметил бы
+    // только тот, кто нарочно зашёл в раздел. Молча игнорируем ошибку —
+    // бейдж не повод ломать админку (и у не-superadmin запрос вернёт 403).
+    //
+    // Пересчитываем при смене маршрута: иначе после решения по заявке число
+    // висело бы прежним до перезагрузки страницы.
+    const [pendingTutors, setPendingTutors] = useState(0);
+    const showsTutors = visibleZones.some(z => z.path === 'tutors');
+    const { pathname } = useLocation();
+    useEffect(() => {
+        if (!showsTutors) return;
+        const refresh = () => {
+            fetchTutorQueueCounts()
+                .then(c => setPendingTutors(c.pending))
+                .catch(() => setPendingTutors(0));
+        };
+        refresh();
+        // Решение по заявке принимается внутри панели, а бейдж живёт здесь.
+        // Событие дешевле общего стора ради одного числа.
+        window.addEventListener(TUTOR_QUEUE_CHANGED, refresh);
+        return () => window.removeEventListener(TUTOR_QUEUE_CHANGED, refresh);
+    }, [showsTutors, pathname]);
 
     const handleLogout = () => {
         adminLogout();
@@ -180,7 +214,12 @@ const AdminLayout = () => {
                             }
                         >
                             {zone.icon}
-                            {zone.label}
+                            <span className="flex-1">{zone.label}</span>
+                            {zone.path === 'tutors' && pendingTutors > 0 && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold">
+                                    {pendingTutors}
+                                </span>
+                            )}
                         </NavLink>
                     ))}
                 </nav>

@@ -737,10 +737,22 @@ class TutorProfile(Base):
     """
     Публичный профиль репетитора в маркетплейсе. Связь 1:1 с User — наличие
     профиля и делает пользователя репетитором (отдельного флага в users нет,
-    чтобы не трогать таблицу учеников). is_listed управляет видимостью в
-    каталоге: можно завести профиль и пока не публиковать.
+    чтобы не трогать таблицу учеников).
+
+    Публикацию решают ДВА независимых условия, и путать их нельзя:
+      * status  — прошёл ли человек модерацию (решает администратор);
+      * is_listed — хочет ли он сейчас показываться (решает сам репетитор).
+    В каталог попадает только approved + is_listed. Раньше профиль публиковался
+    сразу при сохранении, поэтому в каталоге оказывались черновики вроде
+    заголовка «егэ» — заявка и появилась ровно из-за этого.
+
+    Черновик можно править сколько угодно; отправка заявки переводит его в
+    pending и дальше редактирование закрыто до ответа администратора — иначе
+    модератор смотрел бы один текст, а публиковался бы другой.
     """
     __tablename__ = "tutor_profiles"
+
+    STATUSES = ("draft", "pending", "approved", "rejected")
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), unique=True, nullable=False, index=True)
@@ -751,7 +763,17 @@ class TutorProfile(Base):
     is_listed = Column(Boolean, default=True)      # виден в маркетплейсе
     created_at = Column(DateTime, default=datetime.utcnow)
 
+    # --- Модерация заявки на репетиторство ---
+    status = Column(String, nullable=False, default="draft", index=True)
+    applied_at = Column(DateTime, nullable=True)       # когда отправлена заявка
+    reviewed_at = Column(DateTime, nullable=True)      # когда рассмотрена
+    reviewed_by_admin_id = Column(Integer, ForeignKey("admins.id"), nullable=True)
+    # Комментарий администратора. При отказе обязателен и показывается
+    # репетитору: «нет» без причины нечего исправлять.
+    review_note = Column(String, nullable=True)
+
     user = relationship("User")
+    reviewed_by = relationship("Admin")
 
 
 class TutorStudent(Base):
@@ -759,17 +781,25 @@ class TutorStudent(Base):
     Связь «репетитор ↔ ученик». Ученик выбирает репетитора в маркетплейсе и
     создаёт связь (status=pending — заявка); репетитор принимает (status=active).
     Пара уникальна, чтобы не плодить дубли. Обе стороны — обычные users.
+
+    declined — репетитор отказал. Статус нужен именно как запись, а не удаление
+    строки: удалённая заявка тут же подавалась снова, и отказ ничего не значил.
+    Ученик видит отказ и может отправить заявку заново вручную.
     """
     __tablename__ = "tutor_students"
     __table_args__ = (UniqueConstraint("tutor_id", "student_id", name="uq_tutor_student"),)
 
-    STATUSES = ("pending", "active")
+    STATUSES = ("pending", "active", "declined")
 
     id = Column(Integer, primary_key=True, index=True)
     tutor_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     student_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     status = Column(String, nullable=False, default="pending")
+    # Сообщение ученика при подаче заявки: что нужно, какой класс, к чему готовится.
+    # Без него репетитор принимал решение по одному имени.
+    message = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    responded_at = Column(DateTime, nullable=True)
 
 
 class TutorAssignment(Base):

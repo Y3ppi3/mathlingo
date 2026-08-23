@@ -1,5 +1,5 @@
 // Updated adminApi.ts with improved error handling
-import axios from "axios";
+import axios, { AxiosError } from "axios";
 import { API_BASE } from "../config/apiBase";
 
 const ACCOUNT_DEACTIVATED_DETAIL = "Аккаунт деактивирован";
@@ -139,6 +139,9 @@ export interface User {
     is_active: boolean;
     created_at: string;
     level?: string | null;  // school | student | advanced | null
+    // Статус профиля репетитора или null, если человек им быть не собирался.
+    // Нужен, чтобы очередь заявок связывалась с конкретным пользователем.
+    tutor_status?: TutorModerationStatus | null;
 }
 
 // Task functions
@@ -347,7 +350,18 @@ export const updateSubject = async (id: number, subject: Partial<Subject>): Prom
     }
 };
 
-export const deleteSubject = async (id: number, force: boolean = false): Promise<any> => {
+// Удаление раздела возвращает не бросок, а результат: у раздела могут быть
+// связанные задания, и это штатный отказ, который панель показывает диалогом.
+export interface SubjectDeleteResult {
+    success: boolean;
+    status?: number;
+    // detail — текст отказа от бэкенда; панель разбирает его, чтобы отличить
+    // «есть связанные задания» от прочих ошибок (см. SubjectsPanel).
+    data?: { detail?: string } | null;
+    error?: string;
+}
+
+export const deleteSubject = async (id: number, force: boolean = false): Promise<SubjectDeleteResult> => {
     try {
         console.log(`Attempting to delete subject ${id} with force=${force}`);
 
@@ -372,7 +386,8 @@ export const deleteSubject = async (id: number, force: boolean = false): Promise
             success: true,
             data: response.data
         };
-    } catch (error: any) {
+    } catch (err) {
+        const error = err as AxiosError<{ detail?: string }>;
         console.error("Delete operation threw an exception:", error);
 
         if (error.response) {
@@ -391,7 +406,7 @@ export const deleteSubject = async (id: number, force: boolean = false): Promise
 };
 
 // Alternative bypass method for subject deletion
-export const deleteSubjectBypass = async (id: number): Promise<any> => {
+export const deleteSubjectBypass = async (id: number): Promise<SubjectDeleteResult> => {
     try {
         console.log(`Attempting to bypass-delete subject ${id}`);
 
@@ -404,7 +419,8 @@ export const deleteSubjectBypass = async (id: number): Promise<any> => {
             success: true,
             data: response.data
         };
-    } catch (error: any) {
+    } catch (err) {
+        const error = err as AxiosError<{ detail?: string }>;
         console.error("Bypass delete error:", error);
 
         if (error.response) {
@@ -445,29 +461,46 @@ export const updateUserLevel = async (userId: number, level: string | null): Pro
     await adminApi.put(`/admin/users/${userId}/level`, { level });
 };
 
+// Ответ на удаление: тело приходит и при успехе, и при отказе «есть связанные
+// сущности» — на нём построен диалог подтверждения.
+export interface DeleteWithConfirmResult {
+    detail?: string;
+    // 'confirmation_required' — у сущности есть связанные объекты; сколько
+    // именно, лежит в related_data и показывается в диалоге подтверждения.
+    status?: string;
+    related_data?: {
+        locations_count?: number;
+        task_groups_count?: number;
+        tasks_count?: number;
+    };
+    [key: string]: unknown;
+}
+
 // Adventure map functions
-export const deleteAdventureMap = async (mapId: number, force: boolean = false): Promise<any> => {
+export const deleteAdventureMap = async (mapId: number, force: boolean = false): Promise<DeleteWithConfirmResult> => {
     try {
         const response = await adminApi.delete(`/admin/gamification/maps/${mapId}${force ? '?force=true' : ''}`);
         return response.data;
-    } catch (error: any) {
+    } catch (err) {
         // If we received a well-formed response, return it (for confirmation flow)
+        const error = err as AxiosError<DeleteWithConfirmResult>;
         if (error.response && error.response.data) {
             return error.response.data;
         }
-        throw error;
+        throw err;
     }
 };
 
-export const deleteSubjectOperation = async (id: number): Promise<any> => {
+export const deleteSubjectOperation = async (id: number): Promise<DeleteWithConfirmResult> => {
     try {
         const response = await adminApi.delete(`/admin/subject-ops/${id}`);
         return response.data;
-    } catch (error: any) {
+    } catch (err) {
+        const error = err as AxiosError<DeleteWithConfirmResult>;
         if (error.response && error.response.data) {
             return error.response.data;
         }
-        throw error;
+        throw err;
     }
 };
 
@@ -874,4 +907,64 @@ export interface DashboardOverview {
 export const fetchDashboardOverview = async (): Promise<DashboardOverview> => {
     const response = await adminApi.get('/admin/dashboard/overview');
     return unwrapAdminResponse<DashboardOverview>(response);
+};
+
+// --- Модерация заявок на репетиторство ---
+// Профиль репетитора публикуется только после approve: до этого в каталог
+// попадало что угодно, включая черновики с заголовком в одно слово.
+export type TutorModerationStatus = 'draft' | 'pending' | 'approved' | 'rejected';
+
+/** Очередь заявок изменилась: панель решает, а бейдж в меню живёт отдельно. */
+export const TUTOR_QUEUE_CHANGED = 'mathlingo:tutor-queue-changed';
+
+export interface AdminTutorRow {
+    user_id: number;
+    username: string;
+    email: string;
+    avatar_id?: number | null;
+    headline: string;
+    bio?: string | null;
+    subjects?: string[] | null;
+    hourly_rate?: number | null;
+    status: TutorModerationStatus;
+    is_listed: boolean;
+    review_note?: string | null;
+    applied_at?: string | null;
+    reviewed_at?: string | null;
+    reviewed_by?: string | null;
+    created_at?: string | null;
+    students_active: number;
+    students_pending: number;
+}
+
+export interface TutorQueueCounts {
+    pending: number;
+    approved: number;
+    rejected: number;
+    draft: number;
+}
+
+export const fetchTutorApplications = async (status?: TutorModerationStatus): Promise<AdminTutorRow[]> => {
+    const response = await adminApi.get('/admin/tutors', { params: status ? { status } : undefined });
+    return unwrapAdminResponse<AdminTutorRow[]>(response);
+};
+
+export const fetchTutorQueueCounts = async (): Promise<TutorQueueCounts> => {
+    const response = await adminApi.get('/admin/tutors/counts');
+    return unwrapAdminResponse<TutorQueueCounts>(response);
+};
+
+export const approveTutor = async (userId: number, note?: string): Promise<AdminTutorRow> => {
+    const response = await adminApi.post(`/admin/tutors/${userId}/approve`, { note: note ?? null });
+    return unwrapAdminResponse<AdminTutorRow>(response);
+};
+
+export const rejectTutor = async (userId: number, note: string): Promise<AdminTutorRow> => {
+    const response = await adminApi.post(`/admin/tutors/${userId}/reject`, { note });
+    return unwrapAdminResponse<AdminTutorRow>(response);
+};
+
+export const unpublishTutor = async (userId: number, note: string): Promise<AdminTutorRow> => {
+    const response = await adminApi.post(`/admin/tutors/${userId}/unpublish`, { note });
+    return unwrapAdminResponse<AdminTutorRow>(response);
 };

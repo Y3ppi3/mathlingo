@@ -79,6 +79,7 @@ const AdminOverviewPanel = lazy(() => import("./components/admin/AdminOverviewPa
 const ContentZonePanel = lazy(() => import("./components/admin/ContentZonePanel"));
 const UsersPanel = lazy(() => import("./components/admin/UsersPanel"));
 const StaffPanel = lazy(() => import("./components/admin/StaffPanel"));
+const TutorsPanel = lazy(() => import("./components/admin/TutorsPanel"));
 const AuditLogPanel = lazy(() => import("./components/admin/AuditLogPanel"));
 const AiQueuePanel = lazy(() => import("./components/admin/AiQueuePanel"));
 const QualityPanel = lazy(() => import("./components/admin/QualityPanel"));
@@ -349,6 +350,7 @@ function AppRoutes() {
                 <Route path="students" element={<UsersPanel />} />
                 <Route path="quality" element={<QualityPanel />} />
                 <Route path="games-analytics" element={<GamesAnalyticsPanel />} />
+                <Route path="tutors" element={<TutorsPanel />} />
                 <Route path="staff" element={<StaffPanel />} />
                 <Route path="audit" element={<AuditLogPanel />} />
             </Route>

@@ -16,3 +16,7 @@ CAN_REVIEW_CONTENT = require_role("superadmin", "teacher")
 # роли: teacher видит агрегаты по AI-заданию и жалуется, content_manager/
 # superadmin разбирают жалобы и решают судьбу задания.
 CAN_VIEW_QUALITY = require_role("superadmin", "content_manager", "teacher")
+# Модерация заявок на репетиторство. Здесь решается допуск живого человека к
+# ученикам, а не судьба текста, поэтому teacher/content_manager не подходят:
+# право уровня «кто работает на платформе» остаётся за superadmin.
+CAN_MANAGE_TUTORS = require_role("superadmin")

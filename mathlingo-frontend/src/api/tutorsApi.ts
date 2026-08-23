@@ -3,7 +3,11 @@
 // Использует общий axios-инстанс `api` (baseURL, куки, авто-CSRF).
 import { api } from './studentApi';
 
-export type ConnectionStatus = 'none' | 'pending' | 'active';
+export type ConnectionStatus = 'none' | 'pending' | 'active' | 'declined';
+
+// Статус модерации профиля репетитора. draft — черновик, заявка не подана;
+// pending — на рассмотрении; approved — в каталоге; rejected — отказ с причиной.
+export type TutorModerationStatus = 'draft' | 'pending' | 'approved' | 'rejected';
 
 export interface TutorCard {
     user_id: number;
@@ -16,6 +20,16 @@ export interface TutorCard {
     is_listed: boolean;
     connection_status: ConnectionStatus;
     students_count?: number | null;
+    status: TutorModerationStatus;
+    review_note?: string | null;
+    applied_at?: string | null;
+    reviewed_at?: string | null;
+}
+
+/** Чего не хватает заявке. Считает бэкенд — правила должны быть в одном месте. */
+export interface TutorApplicationCheck {
+    can_apply: boolean;
+    missing: string[];
 }
 
 export interface StudentCard {
@@ -23,8 +37,10 @@ export interface StudentCard {
     username: string;
     email: string;
     avatar_id?: number | null;
-    status: 'pending' | 'active';
+    status: 'pending' | 'active' | 'declined';
+    message?: string | null;
     created_at?: string | null;
+    responded_at?: string | null;
 }
 
 export interface TutorConnection {
@@ -32,7 +48,9 @@ export interface TutorConnection {
     username: string;
     avatar_id?: number | null;
     headline: string;
-    status: 'pending' | 'active';
+    status: 'pending' | 'active' | 'declined';
+    message?: string | null;
+    created_at?: string | null;
 }
 
 export interface TutorProfileInput {
@@ -61,8 +79,18 @@ export const getMyStudents = () =>
 export const acceptStudent = (studentId: number) =>
     api.post<StudentCard>(`/api/tutors/me/students/${studentId}/accept`).then((r) => r.data);
 
-export const connectToTutor = (tutorId: number) =>
-    api.post<TutorCard>(`/api/tutors/${tutorId}/connect`).then((r) => r.data);
+export const declineStudent = (studentId: number) =>
+    api.post<StudentCard>(`/api/tutors/me/students/${studentId}/decline`).then((r) => r.data);
+
+export const getApplicationCheck = () =>
+    api.get<TutorApplicationCheck>('/api/tutors/me/application').then((r) => r.data);
+
+export const applyForTutoring = () =>
+    api.post<TutorCard>('/api/tutors/me/profile/apply').then((r) => r.data);
+
+export const connectToTutor = (tutorId: number, message?: string) =>
+    api.post<TutorCard>(`/api/tutors/${tutorId}/connect`, { message: message ?? null })
+        .then((r) => r.data);
 
 export const getMyTutors = () =>
     api.get<TutorConnection[]>('/api/me/tutors').then((r) => r.data);

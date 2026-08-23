@@ -36,9 +36,22 @@ class TutorCard(BaseModel):
     subjects: Optional[List[str]] = None
     hourly_rate: Optional[int] = None
     is_listed: bool
-    # Статус связи с текущим пользователем: none | pending | active
+    # Статус связи с текущим пользователем: none | pending | active | declined
     connection_status: str = "none"
     students_count: Optional[int] = None
+    # Модерация. В карточках каталога всегда 'approved' — там других не бывает;
+    # смысл эти поля имеют в своём профиле (/tutors/me/profile).
+    status: str = "draft"
+    review_note: Optional[str] = None
+    applied_at: Optional[str] = None
+    reviewed_at: Optional[str] = None
+
+
+class TutorApplicationCheck(BaseModel):
+    """Чего не хватает для отправки заявки. Показывается до нажатия кнопки,
+    чтобы отказ не приходил формой 400 после отправки."""
+    can_apply: bool
+    missing: List[str] = []
 
 
 class StudentCard(BaseModel):
@@ -47,7 +60,13 @@ class StudentCard(BaseModel):
     email: str
     avatar_id: Optional[int] = None
     status: str
+    message: Optional[str] = None
     created_at: Optional[str] = None
+    responded_at: Optional[str] = None
+
+
+class ConnectionRequestIn(BaseModel):
+    message: Optional[str] = Field(None, max_length=1000)
 
 
 class ConnectionCard(BaseModel):
@@ -56,6 +75,8 @@ class ConnectionCard(BaseModel):
     avatar_id: Optional[int] = None
     headline: str
     status: str
+    message: Optional[str] = None
+    created_at: Optional[str] = None
 
 
 class TutorStudentDashboard(BaseModel):
@@ -231,6 +252,36 @@ def _card(db: Session, prof: TutorProfile, viewer_id: int) -> TutorCard:
         is_listed=prof.is_listed,
         connection_status=_connection_status(db, prof.user_id, viewer_id),
         students_count=active_count,
+        status=prof.status,
+        review_note=prof.review_note,
+        applied_at=_iso_utc(prof.applied_at),
+        reviewed_at=_iso_utc(prof.reviewed_at),
+    )
+
+
+# Требования к заявке. Одно место на бэкенде и на фронте — иначе кнопка
+# «Отправить» была бы активна там, где сервер отвечает 400.
+APPLICATION_RULES = (
+    ("Заголовок — не короче 10 символов", lambda p: len((p.headline or "").strip()) >= 10),
+    ("Рассказ о себе — не короче 80 символов", lambda p: len((p.bio or "").strip()) >= 80),
+    ("Хотя бы одно направление", lambda p: bool(p.subjects)),
+)
+
+
+def _application_gaps(prof: TutorProfile) -> List[str]:
+    return [label for label, ok in APPLICATION_RULES if not ok(prof)]
+
+
+def _student_card(student: User, link: TutorStudent) -> StudentCard:
+    return StudentCard(
+        student_id=student.id,
+        username=student.username,
+        email=student.email,
+        avatar_id=student.avatar_id,
+        status=link.status,
+        message=link.message,
+        created_at=_iso_utc(link.created_at),
+        responded_at=_iso_utc(link.responded_at),
     )
 
 
@@ -238,10 +289,19 @@ def _card(db: Session, prof: TutorProfile, viewer_id: int) -> TutorCard:
 
 @router.get("/tutors", response_model=List[TutorCard])
 def list_tutors(db: Session = Depends(get_db), current: User = Depends(get_current_user)):
-    """Каталог репетиторов (только опубликованные), кроме своего профиля."""
+    """
+    Каталог репетиторов, кроме своего профиля. Два условия, а не одно:
+    approved — администратор пропустил заявку, is_listed — репетитор сам хочет
+    показываться. Без первого в каталог попадали черновики.
+    """
     profiles = (
         db.query(TutorProfile)
-        .filter(TutorProfile.is_listed == True, TutorProfile.user_id != current.id)  # noqa: E712
+        .filter(
+            TutorProfile.status == "approved",
+            TutorProfile.is_listed == True,  # noqa: E712
+            TutorProfile.user_id != current.id,
+        )
+        .order_by(TutorProfile.reviewed_at.desc().nullslast(), TutorProfile.id.desc())
         .all()
     )
     return [_card(db, p, current.id) for p in profiles]
@@ -262,11 +322,24 @@ def upsert_tutor_profile(
     db: Session = Depends(get_db),
     current: User = Depends(get_current_user),
 ):
-    """Создать/обновить свой профиль репетитора (= «стать репетитором»)."""
+    """
+    Создать/обновить черновик профиля. Публикацию это больше не даёт — она
+    наступает после approve администратора (POST /tutors/me/profile/apply).
+
+    Пока заявка на рассмотрении, правки закрыты: иначе модератор читал бы один
+    текст, а в каталог уходил другой. У принятого профиля правки разрешены и
+    статус сохраняется — проверяли человека, а не каждое слово; администратор
+    видит время правки в админке и может снять с публикации.
+    """
     prof = db.query(TutorProfile).filter(TutorProfile.user_id == current.id).first()
     if prof is None:
-        prof = TutorProfile(user_id=current.id)
+        prof = TutorProfile(user_id=current.id, status="draft")
         db.add(prof)
+    elif prof.status == "pending":
+        raise HTTPException(
+            status_code=409,
+            detail="Заявка на рассмотрении — дождитесь ответа, чтобы изменить профиль",
+        )
     prof.headline = payload.headline
     prof.bio = payload.bio
     prof.subjects = payload.subjects
@@ -277,29 +350,75 @@ def upsert_tutor_profile(
     return _card(db, prof, current.id)
 
 
+@router.get("/tutors/me/application", response_model=TutorApplicationCheck)
+def my_application_readiness(db: Session = Depends(get_db), current: User = Depends(get_current_user)):
+    """Готова ли заявка к отправке. Фронт показывает список недостающего заранее."""
+    prof = db.query(TutorProfile).filter(TutorProfile.user_id == current.id).first()
+    if prof is None:
+        return TutorApplicationCheck(can_apply=False, missing=[label for label, _ in APPLICATION_RULES])
+    if prof.status in ("pending", "approved"):
+        return TutorApplicationCheck(can_apply=False, missing=[])
+    gaps = _application_gaps(prof)
+    return TutorApplicationCheck(can_apply=not gaps, missing=gaps)
+
+
+@router.post("/tutors/me/profile/apply", response_model=TutorCard)
+def apply_for_tutoring(db: Session = Depends(get_db), current: User = Depends(get_current_user)):
+    """Отправить заявку на репетиторство (draft/rejected → pending)."""
+    prof = db.query(TutorProfile).filter(TutorProfile.user_id == current.id).first()
+    if prof is None:
+        raise HTTPException(status_code=404, detail="Сначала заполните профиль")
+    if prof.status == "pending":
+        raise HTTPException(status_code=409, detail="Заявка уже на рассмотрении")
+    if prof.status == "approved":
+        raise HTTPException(status_code=409, detail="Профиль уже принят")
+
+    gaps = _application_gaps(prof)
+    if gaps:
+        raise HTTPException(status_code=400, detail="Заявка не заполнена: " + "; ".join(gaps))
+
+    prof.status = "pending"
+    prof.applied_at = datetime.utcnow()
+    # Повторная подача — чистый лист: старая причина отказа уже неактуальна.
+    prof.review_note = None
+    prof.reviewed_at = None
+    prof.reviewed_by_admin_id = None
+    db.commit()
+    db.refresh(prof)
+    return _card(db, prof, current.id)
+
+
 @router.get("/tutors/me/students", response_model=List[StudentCard])
 def my_students(db: Session = Depends(get_db), current: User = Depends(get_current_user)):
-    """Ученики текущего репетитора (заявки + принятые)."""
-    links = (
-        db.query(TutorStudent)
+    """Ученики текущего репетитора (заявки, принятые и отклонённые)."""
+    # Одним join'ом: раньше на каждую связь шёл отдельный запрос за пользователем.
+    rows = (
+        db.query(TutorStudent, User)
+        .join(User, User.id == TutorStudent.student_id)
         .filter(TutorStudent.tutor_id == current.id)
         .order_by(TutorStudent.created_at.desc())
         .all()
     )
-    out: List[StudentCard] = []
-    for link in links:
-        student = db.query(User).filter(User.id == link.student_id).first()
-        if not student:
-            continue
-        out.append(StudentCard(
-            student_id=student.id,
-            username=student.username,
-            email=student.email,
-            avatar_id=student.avatar_id,
-            status=link.status,
-            created_at=link.created_at.isoformat() if link.created_at else None,
-        ))
-    return out
+    return [_student_card(student, link) for link, student in rows]
+
+
+def _respond_to_request(db: Session, tutor_id: int, student_user_id: int, new_status: str) -> StudentCard:
+    """Общий ответ репетитора на заявку. Отвечать можно только на pending —
+    иначе «отклонить» отбирало бы у уже принятого ученика доступ втихую."""
+    link = (
+        db.query(TutorStudent)
+        .filter(TutorStudent.tutor_id == tutor_id, TutorStudent.student_id == student_user_id)
+        .first()
+    )
+    if link is None:
+        raise HTTPException(status_code=404, detail="Заявка не найдена")
+    if link.status != "pending":
+        raise HTTPException(status_code=409, detail="Эта заявка уже рассмотрена")
+    link.status = new_status
+    link.responded_at = datetime.utcnow()
+    db.commit()
+    student = db.query(User).filter(User.id == student_user_id).first()
+    return _student_card(student, link)
 
 
 @router.post("/tutors/me/students/{student_user_id}/accept", response_model=StudentCard)
@@ -309,24 +428,20 @@ def accept_student(
     current: User = Depends(get_current_user),
 ):
     """Репетитор принимает заявку ученика (pending → active)."""
-    link = (
-        db.query(TutorStudent)
-        .filter(TutorStudent.tutor_id == current.id, TutorStudent.student_id == student_user_id)
-        .first()
-    )
-    if link is None:
-        raise HTTPException(status_code=404, detail="Заявка не найдена")
-    link.status = "active"
-    db.commit()
-    student = db.query(User).filter(User.id == student_user_id).first()
-    return StudentCard(
-        student_id=student.id,
-        username=student.username,
-        email=student.email,
-        avatar_id=student.avatar_id,
-        status=link.status,
-        created_at=link.created_at.isoformat() if link.created_at else None,
-    )
+    return _respond_to_request(db, current.id, student_user_id, "active")
+
+
+@router.post("/tutors/me/students/{student_user_id}/decline", response_model=StudentCard)
+def decline_student(
+    student_user_id: int,
+    db: Session = Depends(get_db),
+    current: User = Depends(get_current_user),
+):
+    """
+    Репетитор отклоняет заявку (pending → declined). До этого отказать было
+    нечем: единственной кнопкой было «Принять», и заявка висела вечно.
+    """
+    return _respond_to_request(db, current.id, student_user_id, "declined")
 
 
 @router.get("/tutors/me/students/{student_user_id}/dashboard", response_model=TutorStudentDashboard)
@@ -369,6 +484,7 @@ def student_dashboard_for_tutor(
             activity=student_dashboard.activity_stats(db, student_user_id),
             recent_activity=student_dashboard.recent_activity(db, student_user_id),
             topics_progress=student_dashboard.topics_progress(db, student_user_id),
+            games_progress=student_dashboard.games_progress(db, student_user_id),
         ),
     )
 
@@ -680,26 +796,26 @@ def view_content(
 @router.get("/me/tutors", response_model=List[ConnectionCard])
 def my_tutors(db: Session = Depends(get_db), current: User = Depends(get_current_user)):
     """Репетиторы, к которым текущий ученик отправил заявку / уже связан."""
-    links = (
-        db.query(TutorStudent)
+    rows = (
+        db.query(TutorStudent, User, TutorProfile)
+        .join(User, User.id == TutorStudent.tutor_id)
+        .outerjoin(TutorProfile, TutorProfile.user_id == TutorStudent.tutor_id)
         .filter(TutorStudent.student_id == current.id)
         .order_by(TutorStudent.created_at.desc())
         .all()
     )
-    out: List[ConnectionCard] = []
-    for link in links:
-        prof = db.query(TutorProfile).filter(TutorProfile.user_id == link.tutor_id).first()
-        tutor = db.query(User).filter(User.id == link.tutor_id).first()
-        if not tutor:
-            continue
-        out.append(ConnectionCard(
+    return [
+        ConnectionCard(
             tutor_id=tutor.id,
             username=tutor.username,
             avatar_id=tutor.avatar_id,
             headline=prof.headline if prof else "",
             status=link.status,
-        ))
-    return out
+            message=link.message,
+            created_at=_iso_utc(link.created_at),
+        )
+        for link, tutor, prof in rows
+    ]
 
 
 @router.get("/me/assignments", response_model=List[AssignmentCard])
@@ -761,7 +877,9 @@ def my_sessions(db: Session = Depends(get_db), current: User = Depends(get_curre
 @router.get("/tutors/{tutor_user_id}", response_model=TutorCard)
 def get_tutor(tutor_user_id: int, db: Session = Depends(get_db), current: User = Depends(get_current_user)):
     prof = db.query(TutorProfile).filter(TutorProfile.user_id == tutor_user_id).first()
-    if prof is None:
+    # Непринятый профиль виден только своему владельцу: прямая ссылка не должна
+    # показывать чужой черновик, которого нет в каталоге.
+    if prof is None or (prof.status != "approved" and prof.user_id != current.id):
         raise HTTPException(status_code=404, detail="Репетитор не найден")
     return _card(db, prof, current.id)
 
@@ -769,22 +887,44 @@ def get_tutor(tutor_user_id: int, db: Session = Depends(get_db), current: User =
 @router.post("/tutors/{tutor_user_id}/connect", response_model=TutorCard)
 def connect_to_tutor(
     tutor_user_id: int,
+    payload: Optional[ConnectionRequestIn] = None,
     db: Session = Depends(get_db),
     current: User = Depends(get_current_user),
 ):
-    """Ученик отправляет заявку репетитору (создаёт связь со статусом pending)."""
+    """
+    Ученик отправляет заявку репетитору (связь со статусом pending) с коротким
+    сообщением — что нужно, какой класс, к чему готовится. Раньше репетитор
+    видел только имя и решал вслепую.
+
+    К непринятому профилю подключиться нельзя: до модерации его в каталоге нет,
+    и прямая ссылка не должна быть обходным путём.
+    """
     if tutor_user_id == current.id:
         raise HTTPException(status_code=400, detail="Нельзя подключиться к самому себе")
     prof = db.query(TutorProfile).filter(TutorProfile.user_id == tutor_user_id).first()
     if prof is None:
         raise HTTPException(status_code=404, detail="Репетитор не найден")
+    if prof.status != "approved":
+        raise HTTPException(status_code=403, detail="Этот профиль пока не опубликован")
 
     existing = (
         db.query(TutorStudent)
         .filter(TutorStudent.tutor_id == tutor_user_id, TutorStudent.student_id == current.id)
         .first()
     )
+    message = (payload.message or "").strip() if payload else ""
     if existing is None:
-        db.add(TutorStudent(tutor_id=tutor_user_id, student_id=current.id, status="pending"))
+        db.add(TutorStudent(
+            tutor_id=tutor_user_id, student_id=current.id,
+            status="pending", message=message or None,
+        ))
+        db.commit()
+    elif existing.status == "declined":
+        # Повторная попытка после отказа разрешена, но это новая заявка:
+        # старый ответ репетитора не должен выглядеть ответом на неё.
+        existing.status = "pending"
+        existing.message = message or None
+        existing.created_at = datetime.utcnow()
+        existing.responded_at = None
         db.commit()
     return _card(db, prof, current.id)

@@ -3,7 +3,7 @@
 import pytest
 
 from app.auth import create_access_token, hash_password
-from app.models import User
+from app.models import TutorProfile, User
 
 
 def _make_user(db, username: str, email: str) -> User:
@@ -12,6 +12,20 @@ def _make_user(db, username: str, email: str) -> User:
     db.commit()
     db.refresh(u)
     return u
+
+
+def _approve(db, user: User) -> None:
+    """
+    Пропускает профиль через модерацию напрямую в БД.
+
+    Тесты ниже проверяют не заявку, а то, что происходит ПОСЛЕ неё (каталог,
+    связи, задания, занятия). Сама модерация проверяется отдельно — см.
+    test_tutor_moderation.py.
+    """
+    prof = db.query(TutorProfile).filter(TutorProfile.user_id == user.id).first()
+    assert prof is not None, "профиль ещё не создан"
+    prof.status = "approved"
+    db.commit()
 
 
 def _auth(client, user: User):
@@ -47,13 +61,16 @@ def test_become_tutor_and_appears_in_marketplace(client, db, tutor_user, student
     })
     assert r.status_code == 200, r.text
     assert r.json()["headline"].startswith("Репетитор")
+    # Сохранение больше не публикует: это черновик до решения администратора.
+    assert r.json()["status"] == "draft"
 
     # профиль теперь возвращается
     me = client.get("/api/tutors/me/profile").json()
     assert me["user_id"] == tutor_user.id
     assert me["subjects"] == ["Алгебра", "Производные"]
 
-    # ученик видит репетитора в каталоге
+    # ученик видит репетитора в каталоге — после модерации
+    _approve(db, tutor_user)
     _auth(client, student_user)
     catalog = client.get("/api/tutors").json()
     ids = [c["user_id"] for c in catalog]
@@ -66,6 +83,9 @@ def test_become_tutor_and_appears_in_marketplace(client, db, tutor_user, student
 def test_marketplace_excludes_self_and_unlisted(client, db, tutor_user, student_user):
     _auth(client, tutor_user)
     client.put("/api/tutors/me/profile", json={"headline": "Скрытый профиль", "is_listed": False})
+    # Профиль принят, но репетитор сам себя скрыл — проверяем именно эту ось,
+    # а не модерацию.
+    _approve(db, tutor_user)
     # сам себя в каталоге не видит + не опубликован
     assert client.get("/api/tutors").json() == []
 
@@ -77,6 +97,7 @@ def test_marketplace_excludes_self_and_unlisted(client, db, tutor_user, student_
 def test_connect_and_accept_flow(client, db, tutor_user, student_user):
     _auth(client, tutor_user)
     client.put("/api/tutors/me/profile", json={"headline": "Матан на 100"})
+    _approve(db, tutor_user)
 
     # ученик отправляет заявку
     _auth(client, student_user)
@@ -116,6 +137,61 @@ def test_connect_and_accept_flow(client, db, tutor_user, student_user):
     assert card["connection_status"] == "active"
 
 
+def test_decline_request_and_reapply(client, db, tutor_user, student_user):
+    """
+    Отказ по заявке ученика. Раньше единственной кнопкой было «Принять», и
+    заявка, которую репетитор брать не хотел, висела в кабинете вечно.
+    """
+    _auth(client, tutor_user)
+    client.put("/api/tutors/me/profile", json={"headline": "Матан на 100"})
+    _approve(db, tutor_user)
+
+    _auth(client, student_user)
+    client.post(f"/api/tutors/{tutor_user.id}/connect", json={"message": "9 класс, ОГЭ"})
+
+    # Репетитор видит сообщение — до него решение принималось по одному имени.
+    _auth(client, tutor_user)
+    assert client.get("/api/tutors/me/students").json()[0]["message"] == "9 класс, ОГЭ"
+
+    r = client.post(f"/api/tutors/me/students/{student_user.id}/decline")
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "declined"
+    assert r.json()["responded_at"] is not None
+
+    # Отвечать дважды нельзя: иначе «отклонить» отбирало бы доступ у принятого.
+    assert client.post(f"/api/tutors/me/students/{student_user.id}/accept").status_code == 409
+
+    # Ученик видит отказ...
+    _auth(client, student_user)
+    assert client.get("/api/me/tutors").json()[0]["status"] == "declined"
+    assert client.get(f"/api/tutors/{tutor_user.id}").json()["connection_status"] == "declined"
+
+    # ...и может написать снова — это новая заявка, а не воскрешение старой.
+    r = client.post(f"/api/tutors/{tutor_user.id}/connect", json={"message": "Попробую ещё раз"})
+    assert r.json()["connection_status"] == "pending"
+    _auth(client, tutor_user)
+    again = client.get("/api/tutors/me/students").json()
+    assert len(again) == 1  # дубликата связи не появилось
+    assert again[0]["status"] == "pending"
+    assert again[0]["message"] == "Попробую ещё раз"
+    assert again[0]["responded_at"] is None
+
+
+def test_declined_student_has_no_access_to_tutor_content(client, db, tutor_user, student_user):
+    """Отказ должен закрывать доступ так же плотно, как его отсутствие."""
+    _auth(client, tutor_user)
+    client.put("/api/tutors/me/profile", json={"headline": "Матан"})
+    _approve(db, tutor_user)
+    _auth(client, student_user)
+    client.post(f"/api/tutors/{tutor_user.id}/connect", json={})
+    _auth(client, tutor_user)
+    client.post(f"/api/tutors/me/students/{student_user.id}/decline")
+
+    assert client.get(f"/api/tutors/me/students/{student_user.id}/dashboard").status_code == 403
+    base = f"/api/tutors/me/students/{student_user.id}/assignments"
+    assert client.post(base, json={"title": "Задача"}).status_code == 403
+
+
 def test_cannot_connect_to_self(client, db, tutor_user):
     _auth(client, tutor_user)
     client.put("/api/tutors/me/profile", json={"headline": "Я"})
@@ -145,6 +221,7 @@ def test_endpoints_require_auth(client):
 def test_student_dashboard_access_control(client, db, tutor_user, student_user):
     _auth(client, tutor_user)
     client.put("/api/tutors/me/profile", json={"headline": "Матан на 100"})
+    _approve(db, tutor_user)
     url = f"/api/tutors/me/students/{student_user.id}/dashboard"
 
     # нет связи → 403
@@ -171,6 +248,7 @@ def test_dashboard_hidden_from_other_tutor(client, db, tutor_user, student_user)
     # активная связь у tutor_user
     _auth(client, tutor_user)
     client.put("/api/tutors/me/profile", json={"headline": "Матан"})
+    _approve(db, tutor_user)
     _auth(client, student_user)
     client.post(f"/api/tutors/{tutor_user.id}/connect")
     _auth(client, tutor_user)
@@ -185,10 +263,11 @@ def test_dashboard_hidden_from_other_tutor(client, db, tutor_user, student_user)
 
 # --- Фаза 3: задания ---
 
-def _link_active(client, tutor_user, student_user):
+def _link_active(client, db, tutor_user, student_user):
     """Создаёт активную связь репетитор↔ученик; оставляет клиента авторизованным репетитором."""
     _auth(client, tutor_user)
     client.put("/api/tutors/me/profile", json={"headline": "Матан на 100"})
+    _approve(db, tutor_user)
     _auth(client, student_user)
     client.post(f"/api/tutors/{tutor_user.id}/connect")
     _auth(client, tutor_user)
@@ -196,7 +275,7 @@ def _link_active(client, tutor_user, student_user):
 
 
 def test_assignment_full_flow(client, db, tutor_user, student_user):
-    _link_active(client, tutor_user, student_user)
+    _link_active(client, db, tutor_user, student_user)
     base = f"/api/tutors/me/students/{student_user.id}/assignments"
 
     # изначально заданий нет
@@ -241,6 +320,7 @@ def test_assignment_requires_active_link(client, db, tutor_user, student_user):
     # только pending-связь — назначать нельзя
     _auth(client, tutor_user)
     client.put("/api/tutors/me/profile", json={"headline": "Матан"})
+    _approve(db, tutor_user)
     _auth(client, student_user)
     client.post(f"/api/tutors/{tutor_user.id}/connect")
     _auth(client, tutor_user)
@@ -250,14 +330,14 @@ def test_assignment_requires_active_link(client, db, tutor_user, student_user):
 
 
 def test_assignment_rejects_external_link(client, db, tutor_user, student_user):
-    _link_active(client, tutor_user, student_user)
+    _link_active(client, db, tutor_user, student_user)
     base = f"/api/tutors/me/students/{student_user.id}/assignments"
     r = client.post(base, json={"title": "Фишинг", "link": "https://evil.example/x"})
     assert r.status_code == 422
 
 
 def test_assignment_delete_by_tutor(client, db, tutor_user, student_user):
-    _link_active(client, tutor_user, student_user)
+    _link_active(client, db, tutor_user, student_user)
     base = f"/api/tutors/me/students/{student_user.id}/assignments"
     a = client.post(base, json={"kind": "custom", "title": "Повтори формулы"}).json()
 
@@ -273,7 +353,7 @@ def test_assignment_delete_by_tutor(client, db, tutor_user, student_user):
 
 
 def test_student_completes_only_own_assignment(client, db, tutor_user, student_user):
-    _link_active(client, tutor_user, student_user)
+    _link_active(client, db, tutor_user, student_user)
     base = f"/api/tutors/me/students/{student_user.id}/assignments"
     a = client.post(base, json={"kind": "custom", "title": "Задача"}).json()
 
@@ -287,7 +367,7 @@ def test_student_completes_only_own_assignment(client, db, tutor_user, student_u
 # --- Фаза 5: занятия/конференции ---
 
 def test_session_full_flow(client, db, tutor_user, student_user):
-    _link_active(client, tutor_user, student_user)
+    _link_active(client, db, tutor_user, student_user)
     base = f"/api/tutors/me/students/{student_user.id}/sessions"
 
     assert client.get(base).json() == []
@@ -328,7 +408,7 @@ def test_session_full_flow(client, db, tutor_user, student_user):
 
 
 def test_session_update_reschedule(client, db, tutor_user, student_user):
-    _link_active(client, tutor_user, student_user)
+    _link_active(client, db, tutor_user, student_user)
     base = f"/api/tutors/me/students/{student_user.id}/sessions"
     s = client.post(base, json={
         "starts_at": "2026-08-01T15:00:00",
@@ -373,6 +453,7 @@ def test_session_update_reschedule(client, db, tutor_user, student_user):
 def test_session_requires_active_link(client, db, tutor_user, student_user):
     _auth(client, tutor_user)
     client.put("/api/tutors/me/profile", json={"headline": "Матан"})
+    _approve(db, tutor_user)
     _auth(client, student_user)
     client.post(f"/api/tutors/{tutor_user.id}/connect")
     _auth(client, tutor_user)
@@ -382,14 +463,14 @@ def test_session_requires_active_link(client, db, tutor_user, student_user):
 
 
 def test_session_rejects_bad_meeting_url(client, db, tutor_user, student_user):
-    _link_active(client, tutor_user, student_user)
+    _link_active(client, db, tutor_user, student_user)
     base = f"/api/tutors/me/students/{student_user.id}/sessions"
     r = client.post(base, json={"starts_at": "2026-08-01T15:00:00", "meeting_url": "javascript:alert(1)"})
     assert r.status_code == 422
 
 
 def test_session_agenda_sorted_and_cancel_scope(client, db, tutor_user, student_user):
-    _link_active(client, tutor_user, student_user)
+    _link_active(client, db, tutor_user, student_user)
     base = f"/api/tutors/me/students/{student_user.id}/sessions"
     s_late = client.post(base, json={"starts_at": "2026-09-10T10:00:00", "title": "Позже"}).json()
     s_early = client.post(base, json={"starts_at": "2026-08-05T10:00:00", "title": "Раньше"}).json()
@@ -446,6 +527,7 @@ def test_content_rejects_external_attachment(client, db, tutor_user):
 def test_content_view_access_control(client, db, tutor_user, student_user):
     _auth(client, tutor_user)
     client.put("/api/tutors/me/profile", json={"headline": "Матан"})
+    _approve(db, tutor_user)
     c = client.post("/api/tutors/me/content", json={"title": "Материал", "body": "текст"}).json()
     url = f"/api/tutors/content/{c['id']}"
 
@@ -470,7 +552,7 @@ def test_content_view_access_control(client, db, tutor_user, student_user):
 
 
 def test_assign_material_from_library(client, db, tutor_user, student_user):
-    _link_active(client, tutor_user, student_user)
+    _link_active(client, db, tutor_user, student_user)
     c = client.post("/api/tutors/me/content", json={"title": "Домашняя подборка", "body": "5 задач"}).json()
 
     # назначаем материал ученику как задание kind=material со ссылкой на просмотрщик

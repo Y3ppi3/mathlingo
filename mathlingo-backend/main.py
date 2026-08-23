@@ -19,7 +19,7 @@ from app.routes import (
     gamification_maps, gamification_tasks, gamification_mastery,
     subjects, subject_operations, skills, game_scenarios, dashboard, password_reset,
     games, admin_games_analytics, assessment, exam, admin_exam,
-    tutors,
+    tutors, admin_tutors,
 )
 from app.routes.admin_gamification import router as admin_gamification_router
 
@@ -262,6 +262,7 @@ app.include_router(admin.router)
 app.include_router(admin_tasks.router)
 app.include_router(admin_ai.router)
 app.include_router(admin_content_quality.router)
+app.include_router(admin_tutors.router)
 app.include_router(users.router, prefix="/api", tags=["users"])
 app.include_router(password_reset.router)
 app.include_router(tasks.router, prefix="/api", tags=["tasks"])

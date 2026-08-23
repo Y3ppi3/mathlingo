@@ -1,7 +1,20 @@
 // src/components/admin/UsersPanel.tsx
 import { useEffect, useState } from 'react';
-import { fetchUsers, User, deleteUser, updateUserStatus, bulkUpdateUserStatus, updateUserLevel } from '../../api/adminApi';
+import { Link } from 'react-router-dom';
+import {
+    fetchUsers, User, deleteUser, updateUserStatus, bulkUpdateUserStatus, updateUserLevel,
+    TutorModerationStatus,
+} from '../../api/adminApi';
 import { adminHasRole } from '../../utils/auth';
+
+// Метка репетитора в списке пользователей: отсюда видно, к кому относится
+// очередь заявок в зоне «Репетиторы», не переключаясь туда и обратно.
+const TUTOR_BADGE: Record<TutorModerationStatus, { label: string; cls: string }> = {
+    draft: { label: 'черновик репетитора', cls: 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400' },
+    pending: { label: 'заявка на репетиторство', cls: 'bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300' },
+    approved: { label: 'репетитор', cls: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' },
+    rejected: { label: 'репетитор отклонён', cls: 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300' },
+};
 
 const LEVEL_OPTIONS: Array<{ value: string; label: string }> = [
     { value: '', label: '— не задан' },
@@ -186,6 +199,21 @@ const UsersPanel = () => {
                                         <span className="text-sm font-medium text-gray-900 dark:text-white transition-colors">
                                                 {user.username}
                                             </span>
+                                        {user.tutor_status && (
+                                            canManageAccounts ? (
+                                                <Link
+                                                    to="/admin/tutors"
+                                                    title="Открыть модерацию репетиторов"
+                                                    className={`text-xs font-medium px-2 py-0.5 rounded-full hover:underline ${TUTOR_BADGE[user.tutor_status].cls}`}
+                                                >
+                                                    {TUTOR_BADGE[user.tutor_status].label}
+                                                </Link>
+                                            ) : (
+                                                <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${TUTOR_BADGE[user.tutor_status].cls}`}>
+                                                    {TUTOR_BADGE[user.tutor_status].label}
+                                                </span>
+                                            )
+                                        )}
                                     </div>
                                 </td>
                                 <td className="px-5 py-3.5 text-sm text-gray-500 dark:text-gray-400 transition-colors">
