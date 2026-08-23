@@ -1,0 +1,32 @@
+# Контекст сборки для Dockerfile.prod (собирается из корня репозитория).
+#
+# Без этого файла в демон уезжают node_modules, .git и виртуальное окружение —
+# сотни мегабайт, которые всё равно не нужны: зависимости фронта ставит npm ci
+# внутри образа, зависимости бэкенда — pip.
+
+.git
+.gitignore
+.idea
+.claude
+
+# Зависимости и артефакты сборки — ставятся и собираются внутри образа
+**/node_modules
+mathlingo-frontend/dist
+mathlingo-backend/.venv
+**/__pycache__
+**/*.pyc
+
+# Секреты и локальное состояние
+**/.env
+config.json
+mathlingo-backend/logs
+mathlingo-backend/debug.log
+mathlingo-backend/backup.sql
+
+# Не нужно в рантайме
+docs
+*.exe
+mathlingo-backend/tests
+mathlingo-frontend/e2e-*.mjs
+README.md
+LICENSE

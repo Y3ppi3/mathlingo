@@ -9,11 +9,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
+from pathlib import Path
+
 from app.config import IS_LOCAL
 from app.database import get_db, MAX_DB_CONNECTIONS
 from app.models import AuditLog
 from app.auth import get_admin_current_user_optional
 from app.services import cache
+from app.static_site import mount_frontend
 from app.routes import (
     users, tasks, admin, admin_tasks, admin_ai, admin_content_quality,
     gamification_maps, gamification_tasks, gamification_mastery,
@@ -208,25 +211,28 @@ async def audit_logging(request: Request, call_next):
 
     return response
 
-#CORS configuration
-origins = [
-    "https://mathlingo.space",
-    "https://www.mathlingo.space",
+# CORS.
+#
+# В штатном продакшене (Dockerfile.prod) фронт отдаётся тем же приложением, то
+# есть origin один и CORS не участвует вообще. Список ниже нужен для разработки
+# и для случая, когда фронт намеренно вынесен на отдельный домен.
+#
+# Продакшен-домены задаются переменной CORS_ORIGINS через запятую, а не правкой
+# кода: раньше сюда дописывали адреса руками, и список успел зарасти чужими
+# LAN-адресами, которых давно нет.
+DEV_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:5174",
     "http://127.0.0.1:5174",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
-    "http://192.168.0.157:5173",
-    "http://192.168.0.157:8000",
     "http://localhost:8000",
-    "http://localhost:8001",
-    "http://localhost:8080",
-    "http://192.168.1.159:5173",
-    "http://192.168.1.158:5173"
-    # Добавьте здесь ваши production домены, когда перейдете в production
 ]
+
+origins = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+if IS_LOCAL or not origins:
+    origins = list(dict.fromkeys(origins + DEV_ORIGINS))
 
 # R4: сжимает тела ответов от 1KB — в первую очередь dashboard/overview и
 # списки (subjects/skills/tasks), самые крупные JSON-ответы в проекте.
@@ -284,6 +290,31 @@ app.include_router(dashboard.router)
 app.include_router(tutors.router, prefix="/api", tags=["tutors"])
 
 
-@app.get("/")
-def home():
-    return {"message": "Добро пожаловать в MathLingo API!"}
+# --- Фронтенд ---
+#
+# В продакшене (Dockerfile.prod) собранный фронт лежит рядом и отдаётся этим же
+# приложением: один origin — значит кука SameSite=strict доходит и CORS не
+# нужен. В разработке каталога сборки нет, фронт поднимает Vite, и здесь
+# остаётся обычный JSON-ответ.
+FRONTEND_DIST = Path(os.getenv("FRONTEND_DIST", "/app/frontend")).resolve()
+
+
+@app.get("/healthz", include_in_schema=False)
+def healthz():
+    """Проверка живости для хостинга: без обращения к БД, чтобы health-чек не
+    падал вместе с базой и не перезапускал сервис по кругу.
+
+    Объявлен ДО mount_frontend: тот вешает catch-all на /{path}, а FastAPI
+    берёт первый подошедший маршрут в порядке регистрации. Объявленный ниже
+    /healthz отдавал бы страницу приложения вместо JSON — проверено вживую."""
+    return {"status": "ok"}
+
+
+# Подключаем фронт последним — его catch-all должен пропустить вперёд все
+# реальные маршруты.
+_frontend_mounted = mount_frontend(app, FRONTEND_DIST)
+
+if not _frontend_mounted:
+    @app.get("/")
+    def home():
+        return {"message": "Добро пожаловать в MathLingo API!"}

@@ -1,0 +1,61 @@
+# Production-образ: собранный фронт и API в одном контейнере.
+#
+# Зачем один контейнер, а не два сервиса. Вход держится на httpOnly-куке с
+# SameSite=strict — браузер не пошлёт такую куку на другой сайт. Фронт и API с
+# одного origin убирают эту проблему целиком, а заодно и CORS. Плюс на
+# бесплатных тарифах один сервис вместо двух — это вдвое меньше того, что может
+# заснуть или отвалиться.
+#
+# Собирается из КОРНЯ репозитория:
+#     docker build -f Dockerfile.prod -t mathlingo .
+
+# ---------- Этап 1: сборка фронтенда ----------
+FROM node:22-slim AS frontend
+
+WORKDIR /build
+
+# Зависимости отдельным слоем: пересобираются только при правке package-lock.
+COPY mathlingo-frontend/package.json mathlingo-frontend/package-lock.json ./
+RUN npm ci
+
+COPY mathlingo-frontend/ ./
+
+# VITE_API_URL намеренно НЕ задаётся: при одном origin фронт должен ходить на
+# тот же адрес, с которого открыт. Пустое значение включает авто-вывод в
+# src/config/apiBase.ts.
+#
+# ВНИМАНИЕ: apiBase добавляет :8000 к хосту страницы, если VITE_API_URL пуст.
+# Для одного контейнера это неверно — поэтому здесь задаём пустой относительный
+# базовый адрес явно (см. VITE_API_URL="" ниже и правку apiBase).
+ENV VITE_API_URL=""
+RUN npm run build
+
+# ---------- Этап 2: рантайм ----------
+FROM python:3.14-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    FRONTEND_DIST=/app/frontend
+
+WORKDIR /app
+
+COPY mathlingo-backend/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY mathlingo-backend/ ./
+COPY --from=frontend /build/dist /app/frontend
+
+# Порт задаёт хостинг (Render, Fly и прочие передают PORT); 8000 — на случай
+# запуска вручную.
+ENV PORT=8000
+EXPOSE 8000
+
+# Миграции накатываются на старте: у бесплатных тарифов нет отдельного шага
+# деплоя, а схема должна догонять код сама. alembic upgrade head идемпотентен —
+# на уже актуальной базе он ничего не делает.
+#
+# Наполнение демо-данными идёт следом и НЕ через &&: без DEMO_PASSWORD скрипт
+# осознанно возвращает 1, и цепочка с && уронила бы весь запуск сервиса.
+CMD ["sh", "-c", "alembic upgrade head && { python scripts/seed_demo.py || true; } && uvicorn main:app --host 0.0.0.0 --port ${PORT}"]

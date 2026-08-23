@@ -1,0 +1,46 @@
+# Описание демо-стенда для Render (Blueprint).
+#
+# Один сервис отдаёт и собранный фронт, и API — см. Dockerfile.prod и
+# app/static_site.py. Причина не в экономии: вход держится на httpOnly-куке с
+# SameSite=strict, а такую куку браузер не отправит на другой домен. Один
+# origin убирает эту проблему и заодно снимает необходимость в CORS.
+#
+# Что задаётся руками в панели Render (sync: false — значит Render спросит):
+#   DATABASE_URL   строка подключения к Postgres
+#   REDIS_URL      строка подключения к Redis
+#   DEMO_PASSWORD  пароль демо-аккаунта (заводится scripts/seed_demo.py)
+#
+# ВНИМАНИЕ про бесплатный тариф: сервис засыпает после ~15 минут простоя, и
+# первый заход будит его примерно за минуту. Условия тарифов меняются —
+# сверяйтесь с актуальной документацией Render.
+
+services:
+  - type: web
+    name: mathlingo
+    runtime: docker
+    dockerfilePath: ./Dockerfile.prod
+    dockerContext: .
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      # production: кука Secure + SameSite=strict, послаблений для LAN нет.
+      - key: APP_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: DEMO_PASSWORD
+        sync: false
+      # Один воркер: бесплатный тариф даёт мало памяти, а каждый воркер держит
+      # собственный пул соединений к базе (см. комментарий в Dockerfile).
+      - key: WEB_CONCURRENCY
+        value: 1
+      # Бесплатные Postgres обычно ограничивают число соединений — держим пул
+      # заведомо ниже потолка.
+      - key: DB_POOL_SIZE
+        value: 3
+      - key: DB_MAX_OVERFLOW
+        value: 2
