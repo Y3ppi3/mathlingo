@@ -22,6 +22,12 @@ services:
     dockerContext: .
     plan: free
     healthCheckPath: /healthz
+    # Свой домен. Render выпустит сертификат сам, как только DNS будет
+    # указывать сюда. DNS домена обслуживают неймсерверы Vercel, поэтому
+    # записи правятся в панели Vercel (см. README, раздел про демо-стенд).
+    domains:
+      - mathlingo.space
+      - www.mathlingo.space
     envVars:
       # production: кука Secure + SameSite=strict, послаблений для LAN нет.
       - key: APP_ENV
