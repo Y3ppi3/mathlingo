@@ -18,6 +18,7 @@ import {
     play, starsForRun, sumAfter, sumOf, undo,
     type DeckRun,
 } from '../../games/infiniteDeck/engine';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
 
 interface InfiniteDeckGameProps {
     level: DeckLevel;
@@ -99,6 +100,9 @@ const InfiniteDeckGame = ({
 
     return (
         <div className="max-w-2xl mx-auto">
+            {/* Проводка появляется только после интро: пока правила на экране,
+                вести за руку не по чему. */}
+            {!showIntro && <FirstMoveHint gameId="infinite_deck" />}
             {showIntro && (
                 <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
                     <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
@@ -109,6 +113,15 @@ const InfiniteDeckGame = ({
                             <p><span className="font-medium text-gray-900 dark:text-white">🏁 Гольф:</span> чем меньше карт потрачено, тем больше звёзд.</p>
                             <p className="text-xs text-gray-500 dark:text-gray-400">Недоступные ходы просто не проходят — забег этим не портится. Отменить последний ход можно всегда.</p>
                         </div>
+                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                кнопкой «?», а не только поймать один раз в подсказке. */}
+                        <div className="mt-4">
+                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                            <FirstMoveSteps gameId="infinite_deck" />
+                        </div>
+
+                        <TeachesNote gameId="infinite_deck" />
+
                         <button
                             type="button"
                             onClick={dismissIntro}

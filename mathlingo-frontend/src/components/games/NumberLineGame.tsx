@@ -16,6 +16,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { type Question, type RoundResult, formatValue, judge, metricForRun, starsForRun } from '../../games/numberLine/engine';
 import { type NumberLineLevel, generateQuestions } from '../../games/numberLine/levels';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
 
 export interface NumberLineGameProps {
     level: NumberLineLevel;
@@ -131,6 +132,9 @@ const NumberLineGame = ({
     return (
         <div className="max-w-xl mx-auto">
             {/* Вводный экран «как играть» */}
+            {/* Проводка появляется только после интро: пока правила на экране,
+                вести за руку не по чему. */}
+            {!showIntro && <FirstMoveHint gameId="number-line" />}
             {showIntro && (
                 <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
                     <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
@@ -146,6 +150,15 @@ const NumberLineGame = ({
                             </ul>
                             <p className="text-gray-500 dark:text-gray-400">Промах видно глазами — в этом и смысл.</p>
                         </div>
+                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                кнопкой «?», а не только поймать один раз в подсказке. */}
+                        <div className="mt-4">
+                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                            <FirstMoveSteps gameId="number-line" />
+                        </div>
+
+                        <TeachesNote gameId="number-line" />
+
                         <button
                             type="button"
                             onClick={closeIntro}

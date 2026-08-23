@@ -21,6 +21,7 @@ import {
     type FateKind, type FateLevel, type Judgement,
 } from '../../games/eigenArrow/fate';
 import { CX, CY, R, angleFromClick, arrowHead, point } from './eigenDial';
+import { TeachesNote } from './GameGuideParts';
 
 interface EigenFateGameProps {
     level: FateLevel;
@@ -180,6 +181,8 @@ const EigenFateGame = ({
                             <p><span className="font-medium text-gray-900 dark:text-white">⭐ Звёзды:</span> главное — тип судьбы. Ошибся в нём — уточнение уже ничего не значит, зато будет разбор.</p>
                             <p className="text-xs text-gray-500 dark:text-gray-400">Смотреть тики до приговора нельзя — иначе думать не нужно. Шпаргалка с тремя судьбами висит на экране всегда.</p>
                         </div>
+                        <TeachesNote gameId="eigen_arrow" />
+
                         <button
                             type="button"
                             onClick={dismissIntro}

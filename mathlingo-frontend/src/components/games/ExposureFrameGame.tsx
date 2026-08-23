@@ -18,6 +18,7 @@ import {
     createRun, currentExposure2, isInBand, moveClose, moveOpen, shoot, starsForRun, windowOf,
     type FrameRun,
 } from '../../games/exposureFrame/engine';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
 
 interface ExposureFrameGameProps {
     level: Frame;
@@ -128,6 +129,9 @@ const ExposureFrameGame = ({
 
     return (
         <div className="max-w-3xl mx-auto">
+            {/* Проводка появляется только после интро: пока правила на экране,
+                вести за руку не по чему. */}
+            {!showIntro && <FirstMoveHint gameId="exposure_frame" />}
             {showIntro && (
                 <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
                     <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
@@ -138,6 +142,15 @@ const ExposureFrameGame = ({
                             <p><span className="font-medium text-gray-900 dark:text-white">🏁 Гольф:</span> подходящих окон обычно несколько. Три звезды — за самую <b>короткую</b> выдержку. А короткая выдержка бывает только там, где ярче.</p>
                             <p className="text-xs text-gray-500 dark:text-gray-400">Края двигаются по минутам. Промахнулись — покажем, где было самое короткое окно.</p>
                         </div>
+                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                кнопкой «?», а не только поймать один раз в подсказке. */}
+                        <div className="mt-4">
+                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                            <FirstMoveSteps gameId="exposure_frame" />
+                        </div>
+
+                        <TeachesNote gameId="exposure_frame" />
+
                         <button
                             type="button"
                             onClick={dismissIntro}

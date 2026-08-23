@@ -16,6 +16,7 @@ import {
     createRun, isClean, nudge, problemsOf, race, scoreForRun, starsForRun,
     type BrakeRun,
 } from '../../games/brakeLine/engine';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
 
 interface BrakeLineGameProps {
     level: Track;
@@ -99,6 +100,9 @@ const BrakeLineGame = ({
 
     return (
         <div className="max-w-3xl mx-auto">
+            {/* Проводка появляется только после интро: пока правила на экране,
+                вести за руку не по чему. */}
+            {!showIntro && <FirstMoveHint gameId="brake_line" />}
             {showIntro && (
                 <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
                     <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
@@ -109,6 +113,15 @@ const BrakeLineGame = ({
                             <p><span className="font-medium text-gray-900 dark:text-white">🏆 Цель:</span> набрать наибольшую сумму скоростей, ни разу не превысив предел.</p>
                             <p className="text-xs text-gray-500 dark:text-gray-400">Это план, а не гонка: правьте сколько угодно до старта. Невыполнимые куски подсвечиваются сразу.</p>
                         </div>
+                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                кнопкой «?», а не только поймать один раз в подсказке. */}
+                        <div className="mt-4">
+                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                            <FirstMoveSteps gameId="brake_line" />
+                        </div>
+
+                        <TeachesNote gameId="brake_line" />
+
                         <button
                             type="button"
                             onClick={dismissIntro}

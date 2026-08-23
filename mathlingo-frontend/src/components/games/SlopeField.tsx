@@ -6,8 +6,9 @@
 // тот же принцип "визуальная интуиция, не ввод формулы", что и в
 // "Приближении"/"Наполнении" (см. LimitsApproach.tsx/SeriesFilling.tsx).
 import { useMemo, useState } from 'react';
-import * as math from 'mathjs';
+import { math } from '../../utils/mathEngine';
 import Button from '../ui/Button';
+import { FirstMoveSteps, TeachesNote } from './GameGuideParts';
 
 export interface SlopeFieldTask {
     id: string;
@@ -210,6 +211,11 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
                         действительно идёт вдоль них. {totalRounds} раундов, сложность
                         подстраивается под вас.
                     </p>
+                    <div className="mb-5 text-left">
+                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">С чего начать</p>
+                        <FirstMoveSteps gameId="slope-field" />
+                        <TeachesNote gameId="slope-field" />
+                    </div>
                     <Button onClick={handleStart} fullWidth>Начать</Button>
                 </div>
             </div>

@@ -19,6 +19,7 @@ import {
     analyzeMatrix, predictionErrorDeg, starsForPrediction,
 } from '../../games/eigenArrow/solver';
 import { CX, CY, R, angleFromClick, arrowHead, point } from './eigenDial';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
 
 export interface EigenArrowLevelProp {
     level_id: string;
@@ -133,6 +134,9 @@ const EigenArrowGame = ({
     return (
         <div className="max-w-xl mx-auto">
             {/* Вводный экран «как играть» */}
+            {/* Проводка появляется только после интро: пока правила на экране,
+                вести за руку не по чему. */}
+            {!showIntro && <FirstMoveHint gameId="eigen_arrow" />}
             {showIntro && (
                 <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
                     <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
@@ -149,6 +153,15 @@ const EigenArrowGame = ({
                             </ul>
                             <p><span className="font-medium text-gray-900 dark:text-white">🏁 Гольф:</span> точный прицел + меньше подсмотренных тиков = больше звёзд. Уверен в прогнозе — защёлкивай раньше.</p>
                         </div>
+                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                кнопкой «?», а не только поймать один раз в подсказке. */}
+                        <div className="mt-4">
+                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                            <FirstMoveSteps gameId="eigen_arrow" />
+                        </div>
+
+                        <TeachesNote gameId="eigen_arrow" />
+
                         <button
                             type="button"
                             onClick={dismissIntro}

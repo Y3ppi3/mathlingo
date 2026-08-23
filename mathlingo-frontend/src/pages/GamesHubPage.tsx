@@ -12,6 +12,7 @@ import {
     api, getAssessmentStatus, getGameCatalog, getMyLevel, setMyLevel,
     type AssessmentStatus, type GameCatalogEntry, type LearnerLevel,
 } from '../api/studentApi';
+import { guideOf } from '../games/guide';
 
 const LEVELS: Array<{ id: LearnerLevel; label: string; hint: string }> = [
     { id: 'school', label: 'Школьник', hint: 'Школьная программа' },
@@ -230,6 +231,13 @@ const GamesHubPage = () => {
                                                 <div>
                                                     <h3 className="text-base font-extrabold text-gray-900 dark:text-white">{game.title}</h3>
                                                     <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{game.description}</p>
+                                                    {/* Тема курса, а не механика: по описанию не всегда видно,
+                                                        какую математику игра тренирует. */}
+                                                    {guideOf(game.id)?.concept && (
+                                                        <p className="mt-2 text-xs font-medium text-brand dark:text-brand-light">
+                                                            📐 {guideOf(game.id)!.concept}
+                                                        </p>
+                                                    )}
                                                 </div>
                                             </div>
                                         </button>

@@ -22,6 +22,7 @@ import {
     start, starsForRun,
     type BeatRun,
 } from '../../games/tangentBeat/engine';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
 
 interface TangentBeatGameProps {
     level: Chart;
@@ -140,6 +141,9 @@ const TangentBeatGame = ({
 
     return (
         <div className="max-w-3xl mx-auto">
+            {/* Проводка появляется только после интро: пока правила на экране,
+                вести за руку не по чему. */}
+            {!showIntro && <FirstMoveHint gameId="tangent_beat" />}
             {showIntro && (
                 <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
                     <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
@@ -150,6 +154,15 @@ const TangentBeatGame = ({
                             <p><span className="font-medium text-gray-900 dark:text-white">🕹 Порядок:</span> сначала размечаете весь чарт, потом запускаете. Успевать за битом не нужно — он только показывает результат.</p>
                             <p className="text-xs text-gray-500 dark:text-gray-400">Звук — синтезированный щелчок, его можно выключить.</p>
                         </div>
+                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                кнопкой «?», а не только поймать один раз в подсказке. */}
+                        <div className="mt-4">
+                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                            <FirstMoveSteps gameId="tangent_beat" />
+                        </div>
+
+                        <TeachesNote gameId="tangent_beat" />
+
                         <button
                             type="button"
                             onClick={dismissIntro}

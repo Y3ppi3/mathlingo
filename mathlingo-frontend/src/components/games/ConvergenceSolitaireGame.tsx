@@ -21,6 +21,7 @@ import {
     partialSums, starsForRun, totalDeviation, wasGuess,
     type SolitaireRun,
 } from '../../games/convergenceSolitaire/engine';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
 
 export interface SolitaireRunResult {
     stars: 1 | 2 | 3;
@@ -158,6 +159,15 @@ const ConvergenceSolitaireGame = ({
                     ничего не обещает. У 1, 1/2, 1/3, 1/4… карты стремятся к нулю, а сумма
                     растёт без предела.
                 </div>
+
+                {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                кнопкой «?», а не только поймать один раз в подсказке. */}
+                <div className="mt-4">
+                    <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                    <FirstMoveSteps gameId="convergence_solitaire" />
+                </div>
+
+                <TeachesNote gameId="convergence_solitaire" />
 
                 <button
                     type="button"
@@ -347,6 +357,21 @@ const ConvergenceSolitaireGame = ({
 
     return (
         <div className="space-y-5">
+            {/* «?» возвращает правила. Интро у этой игры — отдельный экран, а не
+                модалка поверх поля, поэтому без кнопки прочитать его второй раз
+                было негде: закрыл — и всё. */}
+            <div className="flex justify-end -mb-2">
+                <button
+                    type="button"
+                    onClick={() => setShowIntro(true)}
+                    aria-label="Как играть"
+                    title="Как играть"
+                    className="w-8 h-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
+                >
+                    ?
+                </button>
+            </div>
+            <FirstMoveHint gameId="convergence_solitaire" />
             {/* — Шапка — */}
             <div className="card-soft p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">

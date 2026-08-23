@@ -18,6 +18,7 @@ import {
     applyAnswer, emptyRun, multiplierFor, starsForScore,
 } from '../../games/speedMath/engine';
 import { type SpeedMathLevel, generateTasks } from '../../games/speedMath/levels';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
 
 export interface SpeedMathGameProps {
     level: SpeedMathLevel;
@@ -121,6 +122,9 @@ const SpeedMathGame = ({
     return (
         <div className="max-w-xl mx-auto">
             {/* Вводный экран «как играть» */}
+            {/* Проводка появляется только после интро: пока правила на экране,
+                вести за руку не по чему. */}
+            {!showIntro && <FirstMoveHint gameId="speed-math" />}
             {showIntro && (
                 <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
                     <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
@@ -135,6 +139,15 @@ const SpeedMathGame = ({
                                 <li>Забег идёт до конца — оборвать его ошибкой нельзя</li>
                             </ul>
                         </div>
+                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                кнопкой «?», а не только поймать один раз в подсказке. */}
+                        <div className="mt-4">
+                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                            <FirstMoveSteps gameId="speed-math" />
+                        </div>
+
+                        <TeachesNote gameId="speed-math" />
+
                         <button
                             type="button"
                             onClick={() => { introSeenThisSession = true; setShowIntro(false); }}

@@ -15,6 +15,7 @@ import {
     createRun, outcomeOf, reveal, starsForRun, survivedUntil, tilesUsed, toggleCell,
     type ShieldRun,
 } from '../../games/integratorShield/engine';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
 
 export interface ShieldRunResult {
     stars: 1 | 2 | 3;
@@ -180,6 +181,15 @@ const IntegratorShieldGame = ({
                     </li>
                 </ul>
 
+                {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                кнопкой «?», а не только поймать один раз в подсказке. */}
+                <div className="mt-4">
+                    <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                    <FirstMoveSteps gameId="integrator_shield" />
+                </div>
+
+                <TeachesNote gameId="integrator_shield" />
+
                 <button
                     type="button"
                     onClick={dismissIntro}
@@ -204,6 +214,21 @@ const IntegratorShieldGame = ({
 
     return (
         <div className="space-y-5">
+            {/* «?» возвращает правила. Интро у этой игры — отдельный экран, а не
+                модалка поверх поля, поэтому без кнопки прочитать его второй раз
+                было негде: закрыл — и всё. */}
+            <div className="flex justify-end -mb-2">
+                <button
+                    type="button"
+                    onClick={() => setShowIntro(true)}
+                    aria-label="Как играть"
+                    title="Как играть"
+                    className="w-8 h-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
+                >
+                    ?
+                </button>
+            </div>
+            <FirstMoveHint gameId="integrator_shield" />
             {/* — Шапка — */}
             <div className="card-soft p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">

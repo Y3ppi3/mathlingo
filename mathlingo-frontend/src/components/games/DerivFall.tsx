@@ -4,6 +4,7 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import Button from '../ui/Button';
 import { sanitizeHtml } from '../../utils/sanitizeHtml';
+import { FirstMoveSteps, TeachesNote } from './GameGuideParts';
 
 // ─── KaTeX рендерер ───────────────────────────────────────────────────────────
 const M = ({ tex }: { tex: string }) => (
@@ -494,6 +495,11 @@ const DerivFall = ({
                       <li>3 пропуска = конец игры</li>
                       <li>Время: {formatTime(timeLimit)}</li>
                     </ul>
+                  </div>
+                  <div className="mb-5 text-left">
+                      <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">С чего начать</p>
+                      <FirstMoveSteps gameId="deriv-fall" />
+                      <TeachesNote gameId="deriv-fall" />
                   </div>
                   <Button onClick={startGameWithCountdown}>Начать игру</Button>
                 </div>

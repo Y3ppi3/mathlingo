@@ -8,9 +8,10 @@
 // прогрессом, ответ — выбор варианта (не ввод), и адаптивная сложность
 // по серии верных/неверных ответов, а не глобальный таймер на всю игру.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import * as math from 'mathjs';
+import { math } from '../../utils/mathEngine';
 import { CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, XAxis, YAxis } from 'recharts';
 import Button from '../ui/Button';
+import { FirstMoveSteps, TeachesNote } from './GameGuideParts';
 
 export interface LimitTask {
     id: string;
@@ -193,6 +194,11 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
                         График приближается к точке — смотрите, к чему стремится функция,
                         и выбирайте предел. {totalRounds} раундов, сложность подстраивается под вас.
                     </p>
+                    <div className="mb-5 text-left">
+                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">С чего начать</p>
+                        <FirstMoveSteps gameId="limits-approach" />
+                        <TeachesNote gameId="limits-approach" />
+                    </div>
                     <Button onClick={handleStart} fullWidth>Начать</Button>
                 </div>
             </div>

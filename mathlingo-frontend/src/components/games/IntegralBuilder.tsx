@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { FirstMoveSteps, TeachesNote } from './GameGuideParts';
 
 // Интерфейс для задания на интеграл
 interface IntegralProblem {
@@ -258,6 +259,13 @@ const IntegralBuilder: React.FC<IntegralBuilderProps> = ({
                     <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
                       Собирайте фрагменты по порядку, чтобы составить правильное решение интеграла.
                     </p>
+                )}
+                {!gameOver && (
+                <div className="mb-5 text-left">
+                    <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">С чего начать</p>
+                    <FirstMoveSteps gameId="integral-builder" />
+                    <TeachesNote gameId="integral-builder" />
+                </div>
                 )}
                 <button
                     className="btn-3d bg-feather hover:brightness-105 border-feather-shade text-white px-6 py-3 focus-visible:ring-feather-light"

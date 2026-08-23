@@ -8,8 +8,9 @@
 // поведение вместо печати формулы, MC-ответ, фиксированные раунды с
 // видимым прогрессом, адаптивная сложность по серии.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import * as math from 'mathjs';
+import { math } from '../../utils/mathEngine';
 import Button from '../ui/Button';
+import { FirstMoveSteps, TeachesNote } from './GameGuideParts';
 
 export interface SeriesTask {
     id: string;
@@ -187,6 +188,11 @@ const SeriesFilling = ({ difficulty = 3, tasksSource, onComplete }: SeriesFillin
                         ниже края — ряд сходится; доходит до края — расходится.
                         {' '}{totalRounds} раундов, сложность подстраивается под вас.
                     </p>
+                    <div className="mb-5 text-left">
+                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">С чего начать</p>
+                        <FirstMoveSteps gameId="series-filling" />
+                        <TeachesNote gameId="series-filling" />
+                    </div>
                     <Button onClick={handleStart} fullWidth>Начать</Button>
                 </div>
             </div>

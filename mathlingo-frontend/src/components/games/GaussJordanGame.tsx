@@ -17,6 +17,7 @@ import {
 } from '../../games/gaussJordan/engine';
 import { fr, frFormat, frIsZero, type Frac } from '../../games/gaussJordan/fraction';
 import { starsForMoves } from '../../games/gaussJordan/solver';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
 
 export type RowOpType = 'combine' | 'scale' | 'swap';
 
@@ -234,6 +235,9 @@ const GaussJordanGame = ({
     return (
         <div className="max-w-xl mx-auto">
             {/* Вводный экран «как играть» */}
+            {/* Проводка появляется только после интро: пока правила на экране,
+                вести за руку не по чему. */}
+            {!showIntro && <FirstMoveHint gameId="gauss_jordan" />}
             {showIntro && (
                 <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
                     <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
@@ -249,6 +253,15 @@ const GaussJordanGame = ({
                             <p><span className="font-medium text-gray-900 dark:text-white">🏁 Гольф:</span> чем меньше ходов, тем больше звёзд. Столбцы загораются зелёным, когда «закрыты».</p>
                             <p className="text-gray-500 dark:text-gray-400">Подсказка: обычно первый ход — сделать верхний-левый элемент единицей.</p>
                         </div>
+                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                кнопкой «?», а не только поймать один раз в подсказке. */}
+                        <div className="mt-4">
+                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                            <FirstMoveSteps gameId="gauss_jordan" />
+                        </div>
+
+                        <TeachesNote gameId="gauss_jordan" />
+
                         <button
                             type="button"
                             onClick={dismissIntro}
