@@ -7,72 +7,29 @@
 // возвращает session_id), speed_set/run_launched/level_complete идут в неё,
 // завершение закрывает сессию. Всё через общий api-инстанс — CSRF
 // проставляется автоматически.
-import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import VelocityRunGame, { type VelocityRunResult } from '../components/games/VelocityRunGame';
 import { VELOCITY_RUN_LEVELS } from '../games/velocityRun/levels';
-import {
-    getGameProgress, upsertGameProgress,
-    type GameProgress,
-} from '../api/studentApi';
-import { useGameTelemetry } from '../hooks/useGameTelemetry';
-
-const GAME_ID = 'velocity_run' as const;
-
-const now = () => new Date().toISOString();
+import { useGameLevels } from '../hooks/useGameLevels';
 
 const VelocityRunGamePage = () => {
     const navigate = useNavigate();
 
-    const [progress, setProgress] = useState<Record<string, GameProgress>>({});
-    const [activeIndex, setActiveIndex] = useState<number | null>(null);
-
-    const loadProgress = useCallback(async () => {
-        try {
-            const rows = await getGameProgress(GAME_ID);
-            setProgress(Object.fromEntries(rows.map((p) => [p.level_id, p])));
-        } catch {
-            // Прогресс не критичен для игры — молча продолжаем без рекордов.
-        }
-    }, []);
-
-    useEffect(() => {
-        loadProgress();
-    }, [loadProgress]);
-
-    // Телеметрия пакетами: частые события копятся, границы уровня уходят
-    // сразу. Логика — в src/api/telemetryBuffer.ts.
-    const { emit, resetSession } = useGameTelemetry(GAME_ID);
-
-    const startLevel = (index: number) => {
-        const track = VELOCITY_RUN_LEVELS[index];
-        resetSession(); // новая сессия на каждый заход
-        setActiveIndex(index);
-        emit([{
-            event_type: 'level_start',
-            payload: { level_id: track.level_id, tier: track.tier, segments: track.segments, par: track.par },
-            client_ts: now(),
-        }]);
-    };
-
-    const activeTrack = activeIndex !== null ? VELOCITY_RUN_LEVELS[activeIndex] : null;
+    // Прогресс, сессия телеметрии и переходы между уровнями — общие для
+    // всех внутренних игр, см. hooks/useGameLevels.
+    const {
+        progress, activeIndex, activeLevel: activeTrack, hasNextLevel,
+        startLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('velocity_run', VELOCITY_RUN_LEVELS, { startPayload: (level) => ({ tier: level.tier, segments: level.segments, par: level.par }) });
 
     const handleSpeedChange = (segment: number, speed: number) => {
         if (!activeTrack) return;
-        emit([{
-            event_type: 'speed_set',
-            payload: { level_id: activeTrack.level_id, segment, speed },
-            client_ts: now(),
-        }]);
+        track('speed_set', { segment, speed });
     };
 
     const handleLaunch = (passed: boolean) => {
         if (!activeTrack) return;
-        emit([{
-            event_type: 'run_launched',
-            payload: { level_id: activeTrack.level_id, passed },
-            client_ts: now(),
-        }]);
+        track('run_launched', { passed });
     };
 
     const handleComplete = async (result: VelocityRunResult) => {
@@ -80,49 +37,16 @@ const VelocityRunGamePage = () => {
         // Телеметрию НЕ ждём: она best-effort, а рекорд — то, что игрок увидит.
         // Пока здесь стоял await, запрос прогресса вставал в очередь за ответом
         // телеметрии, и перезагрузка сразу после хода теряла рекорд целиком.
-        emit(
-            [{
-                event_type: 'level_complete',
-                payload: {
-                    level_id: activeTrack.level_id,
-                    stars: result.stars,
-                    moves: result.moves,
-                    par: result.par,
-                    launches: result.launches,
-                    time_ms: result.timeMs,
-                },
-                client_ts: now(),
-            }],
-            true,
-        );
-        try {
-            // Метрика уровня — ходы: «меньше = лучше», как в остальных играх,
-            // поэтому апсерт рекорда работает без изменений.
-            const saved = await upsertGameProgress(GAME_ID, activeTrack.level_id, result.stars, result.moves);
-            setProgress((prev) => ({ ...prev, [activeTrack.level_id]: saved }));
-        } catch {
-            /* прогресс не сохранился — рекорд просто не обновится */
-        }
+        await finishLevel({
+            stars: result.stars,
+            metric: result.moves,
+            payload: { moves: result.moves, par: result.par, launches: result.launches, time_ms: result.timeMs },
+        });
     };
 
     const handleRestart = () => {
         if (!activeTrack) return;
-        emit([{ event_type: 'level_restart', payload: { level_id: activeTrack.level_id }, client_ts: now() }]);
-    };
-
-    const handleExit = (finished: boolean) => {
-        if (!finished && activeTrack) {
-            emit([{ event_type: 'level_abandon', payload: { level_id: activeTrack.level_id }, client_ts: now() }], true);
-        }
-        resetSession();
-        setActiveIndex(null);
-    };
-
-    const handleNextLevel = () => {
-        if (activeIndex === null) return;
-        const next = activeIndex + 1;
-        if (next < VELOCITY_RUN_LEVELS.length) startLevel(next);
-        else setActiveIndex(null);
+        track('level_restart');
     };
 
     return (
@@ -132,7 +56,7 @@ const VelocityRunGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => handleExit(false)}
+                            onClick={() => exitLevel(false)}
                             className="mb-3 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand transition-colors"
                         >
                             ← Ко всем маршрутам
@@ -141,13 +65,13 @@ const VelocityRunGamePage = () => {
                             key={`${activeTrack.level_id}-${activeIndex}`}
                             track={activeTrack}
                             bestStars={progress[activeTrack.level_id]?.best_stars}
-                            hasNextLevel={activeIndex! < VELOCITY_RUN_LEVELS.length - 1}
+                            hasNextLevel={hasNextLevel}
                             onSpeedChange={handleSpeedChange}
                             onLaunch={handleLaunch}
                             onComplete={handleComplete}
                             onRestart={handleRestart}
-                            onExit={handleExit}
-                            onNextLevel={handleNextLevel}
+                            onExit={exitLevel}
+                            onNextLevel={nextLevel}
                         />
                     </>
                 ) : (

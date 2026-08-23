@@ -7,61 +7,30 @@
 // возвращает session_id), move_made/scan_used/level_complete идут в неё,
 // завершение закрывает сессию. Всё через общий api-инстанс — CSRF
 // проставляется автоматически, поэтому события не теряются на 403.
-import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import BreachEchelonGame, { type BreachRunResult } from '../components/games/BreachEchelonGame';
 import { BREACH_LEVELS } from '../games/breachEchelon/levels';
 import type { RowOp } from '../games/matrix/rowOps';
-import {
-    getGameProgress, upsertGameProgress,
-    type GameProgress,
-} from '../api/studentApi';
-import { useGameTelemetry } from '../hooks/useGameTelemetry';
-
-const GAME_ID = 'breach_echelon' as const;
-
-const now = () => new Date().toISOString();
+import { useGameLevels } from '../hooks/useGameLevels';
 
 const BreachEchelonGamePage = () => {
     const navigate = useNavigate();
 
-    const [progress, setProgress] = useState<Record<string, GameProgress>>({});
-    const [activeIndex, setActiveIndex] = useState<number | null>(null);
-
-    const loadProgress = useCallback(async () => {
-        try {
-            const rows = await getGameProgress(GAME_ID);
-            setProgress(Object.fromEntries(rows.map((p) => [p.level_id, p])));
-        } catch {
-            // Прогресс не критичен для игры — молча продолжаем без рекордов.
-        }
-    }, []);
-
-    useEffect(() => {
-        loadProgress();
-    }, [loadProgress]);
-
-    // Телеметрия пакетами: частые события копятся, границы уровня уходят
-    // сразу. Логика — в src/api/telemetryBuffer.ts.
-    const { emit, resetSession } = useGameTelemetry(GAME_ID);
-
-    const startLevel = (index: number) => {
-        const level = BREACH_LEVELS[index];
-        resetSession(); // новая сессия на каждый заход
-        setActiveIndex(index);
-        emit([{ event_type: 'level_start', payload: { level_id: level.level_id, tier: level.tier }, client_ts: now() }]);
-    };
-
-    const activeLevel = activeIndex !== null ? BREACH_LEVELS[activeIndex] : null;
+    // Прогресс, сессия телеметрии и переходы между уровнями — общие для
+    // всех внутренних игр, см. hooks/useGameLevels.
+    const {
+        progress, activeIndex, activeLevel, hasNextLevel,
+        startLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('breach_echelon', BREACH_LEVELS, { startPayload: (level) => ({ tier: level.tier }) });
 
     const handleMove = (op: RowOp) => {
         if (!activeLevel) return;
-        emit([{ event_type: 'move_made', payload: { level_id: activeLevel.level_id, op: op.kind }, client_ts: now() }]);
+        track('move_made', { op: op.kind });
     };
 
     const handleScan = () => {
         if (!activeLevel) return;
-        emit([{ event_type: 'scan_used', payload: { level_id: activeLevel.level_id }, client_ts: now() }]);
+        track('scan_used');
     };
 
     const handleComplete = async (result: BreachRunResult) => {
@@ -69,50 +38,16 @@ const BreachEchelonGamePage = () => {
         // Телеметрию НЕ ждём: она best-effort, а рекорд — то, что игрок увидит.
         // Пока здесь стоял await, запрос прогресса вставал в очередь за ответом
         // телеметрии, и перезагрузка сразу после хода теряла рекорд целиком.
-        emit(
-            [{
-                event_type: 'level_complete',
-                payload: {
-                    level_id: activeLevel.level_id,
-                    stars: result.stars,
-                    score: result.score,
-                    moves: result.moves,
-                    daemons: result.daemonsCompleted,
-                    time_ms: result.timeMs,
-                },
-                client_ts: now(),
-            }],
-            true,
-        );
-        // Ноль звёзд рекордом не считается: заход без единой закрытой цели не
-        // должен появляться в прогрессе как достижение.
-        if (result.stars === 0) return;
-        try {
-            const saved = await upsertGameProgress(GAME_ID, activeLevel.level_id, result.stars, result.moves);
-            setProgress((prev) => ({ ...prev, [activeLevel.level_id]: saved }));
-        } catch {
-            /* прогресс не сохранился — рекорд просто не обновится */
-        }
+        await finishLevel({
+            stars: result.stars,
+            metric: result.moves,
+            payload: { score: result.score, moves: result.moves, daemons: result.daemonsCompleted, time_ms: result.timeMs },
+        });
     };
 
     const handleRestart = () => {
         if (!activeLevel) return;
-        emit([{ event_type: 'level_restart', payload: { level_id: activeLevel.level_id }, client_ts: now() }]);
-    };
-
-    const handleExit = (finished: boolean) => {
-        if (!finished && activeLevel) {
-            emit([{ event_type: 'level_abandon', payload: { level_id: activeLevel.level_id }, client_ts: now() }], true);
-        }
-        resetSession();
-        setActiveIndex(null);
-    };
-
-    const handleNextLevel = () => {
-        if (activeIndex === null) return;
-        const next = activeIndex + 1;
-        if (next < BREACH_LEVELS.length) startLevel(next);
-        else setActiveIndex(null);
+        track('level_restart');
     };
 
     return (
@@ -123,13 +58,13 @@ const BreachEchelonGamePage = () => {
                         key={`${activeLevel.level_id}-${activeIndex}`}
                         level={activeLevel}
                         bestStars={progress[activeLevel.level_id]?.best_stars}
-                        hasNextLevel={activeIndex! < BREACH_LEVELS.length - 1}
+                        hasNextLevel={hasNextLevel}
                         onMove={handleMove}
                         onScan={handleScan}
                         onComplete={handleComplete}
                         onRestart={handleRestart}
-                        onExit={handleExit}
-                        onNextLevel={handleNextLevel}
+                        onExit={exitLevel}
+                        onNextLevel={nextLevel}
                     />
                 ) : (
                     <>

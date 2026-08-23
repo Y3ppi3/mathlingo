@@ -12,110 +12,40 @@
 // (меньше лучше).
 //
 // Navbar здесь не рендерим: App.tsx ставит его глобально.
-import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import NumberLineGame from '../components/games/NumberLineGame';
 import { NUMBER_LINE_LEVELS } from '../games/numberLine/levels';
 import { type RoundResult } from '../games/numberLine/engine';
-import {
-    getGameProgress, upsertGameProgress,
-    type GameProgress,
-} from '../api/studentApi';
-import { useGameTelemetry } from '../hooks/useGameTelemetry';
-
-const GAME_ID = 'number-line' as const;
+import { useGameLevels } from '../hooks/useGameLevels';
 
 const NumberLineGamePage = () => {
     const navigate = useNavigate();
 
-    const [progress, setProgress] = useState<Record<string, GameProgress>>({});
-    const [activeIndex, setActiveIndex] = useState<number | null>(null);
-
-    const loadProgress = useCallback(async () => {
-        try {
-            const rows = await getGameProgress(GAME_ID);
-            setProgress(Object.fromEntries(rows.map((p) => [p.level_id, p])));
-        } catch {
-            // Прогресс не критичен для игры — молча продолжаем без рекордов.
-        }
-    }, []);
-
-    useEffect(() => {
-        loadProgress();
-    }, [loadProgress]);
-
-    // Телеметрия пакетами: частые события копятся, границы уровня уходят
-    // сразу. Логика — в src/api/telemetryBuffer.ts.
-    const { emit, resetSession } = useGameTelemetry(GAME_ID);
-
-    const startLevel = (index: number) => {
-        const level = NUMBER_LINE_LEVELS[index];
-        resetSession(); // новая сессия на каждый заход
-        setActiveIndex(index);
-        emit([{ event_type: 'level_start', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }]);
-    };
+    // Прогресс, сессия телеметрии и переходы между уровнями — общие для
+    // всех внутренних игр, см. hooks/useGameLevels.
+    const {
+        progress, activeIndex, activeLevel, hasNextLevel,
+        startLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('number-line', NUMBER_LINE_LEVELS);
 
     // Пишем каждый раунд с промахом и стороной: по разбору видно, какие числа
     // школьники ставят не туда (например, что −2,5 уезжает правее −2).
     const handleRound = (result: RoundResult) => {
         if (activeIndex === null) return;
-        const level = NUMBER_LINE_LEVELS[activeIndex];
-        emit([{
-            event_type: 'move_made',
-            payload: {
-                level_id: level.level_id,
-                label: result.question.label,
-                value: result.question.value,
-                guess: result.guess,
-                error: Math.round(result.error * 1000) / 1000,
-                grade: result.grade,
-            },
-            client_ts: new Date().toISOString(),
-        }]);
+        track('move_made', { label: result.question.label, value: result.question.value, guess: result.guess, error: Math.round(result.error * 1000) / 1000, grade: result.grade });
     };
 
     const handleComplete = async (result: { stars: 1 | 2 | 3; metric: number; timeMs: number }) => {
         if (activeIndex === null) return;
-        const level = NUMBER_LINE_LEVELS[activeIndex];
         // Телеметрию НЕ ждём: она best-effort, а рекорд — то, что игрок увидит.
         // Пока здесь стоял await, запрос прогресса вставал в очередь за ответом
         // телеметрии, и перезагрузка сразу после хода теряла рекорд целиком.
-        emit(
-            [{
-                event_type: 'level_complete',
-                payload: { level_id: level.level_id, stars: result.stars, metric: result.metric, time_ms: result.timeMs },
-                client_ts: new Date().toISOString(),
-            }],
-            true,
-        );
-        try {
-            const saved = await upsertGameProgress(GAME_ID, level.level_id, result.stars, result.metric);
-            setProgress((prev) => ({ ...prev, [level.level_id]: saved }));
-        } catch {
-            /* прогресс не сохранился — рекорд просто не обновится */
-        }
+        await finishLevel({
+            stars: result.stars,
+            metric: result.metric,
+            payload: { metric: result.metric, time_ms: result.timeMs },
+        });
     };
-
-    const handleExit = (finished: boolean) => {
-        if (!finished && activeIndex !== null) {
-            const level = NUMBER_LINE_LEVELS[activeIndex];
-            emit([{ event_type: 'level_abandon', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }], true);
-        }
-        resetSession();
-        setActiveIndex(null);
-    };
-
-    const handleNextLevel = () => {
-        if (activeIndex === null) return;
-        const next = activeIndex + 1;
-        if (next < NUMBER_LINE_LEVELS.length) {
-            startLevel(next);
-        } else {
-            setActiveIndex(null);
-        }
-    };
-
-    const activeLevel = activeIndex !== null ? NUMBER_LINE_LEVELS[activeIndex] : null;
 
     return (
         <div className="min-h-screen bg-white dark:bg-gray-900 transition-colors">
@@ -126,11 +56,11 @@ const NumberLineGamePage = () => {
                         level={activeLevel}
                         bestStars={progress[activeLevel.level_id]?.best_stars}
                         bestMetric={progress[activeLevel.level_id]?.best_metric}
-                        hasNextLevel={activeIndex! < NUMBER_LINE_LEVELS.length - 1}
+                        hasNextLevel={hasNextLevel}
                         onRound={handleRound}
                         onComplete={handleComplete}
-                        onExit={handleExit}
-                        onNextLevel={handleNextLevel}
+                        onExit={exitLevel}
+                        onNextLevel={nextLevel}
                     />
                 ) : (
                     <>

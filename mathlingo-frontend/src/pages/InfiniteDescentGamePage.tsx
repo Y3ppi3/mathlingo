@@ -7,102 +7,39 @@
 // глубины в этажах (меньше лучше, 0 = точно в цель). За оборванную верёвку
 // метрику не шлём вовсе: «рекорд 0 этажей» у того, кто ни разу не дошёл,
 // вводил бы в заблуждение.
-import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import InfiniteDescentGame from '../components/games/InfiniteDescentGame';
 import { DESCENT_LEVELS } from '../games/infiniteDescent/levels';
 import { formatAmount } from '../games/infiniteDescent/series';
-import {
-    getGameProgress, upsertGameProgress,
-    type GameProgress,
-} from '../api/studentApi';
-import { useGameTelemetry } from '../hooks/useGameTelemetry';
-
-const GAME_ID = 'infinite_descent' as const;
+import { useGameLevels } from '../hooks/useGameLevels';
 
 const InfiniteDescentGamePage = () => {
     const navigate = useNavigate();
 
-    const [progress, setProgress] = useState<Record<string, GameProgress>>({});
-    const [activeIndex, setActiveIndex] = useState<number | null>(null);
-
-    const loadProgress = useCallback(async () => {
-        try {
-            const rows = await getGameProgress(GAME_ID);
-            setProgress(Object.fromEntries(rows.map((p) => [p.level_id, p])));
-        } catch {
-            // Прогресс не критичен для игры — молча продолжаем без рекордов.
-        }
-    }, []);
-
-    useEffect(() => {
-        loadProgress();
-    }, [loadProgress]);
-
-    // Телеметрия пакетами: частые события копятся, границы уровня уходят
-    // сразу. Логика — в src/api/telemetryBuffer.ts.
-    const { emit, resetSession } = useGameTelemetry(GAME_ID);
-
-    const startLevel = (index: number) => {
-        const level = DESCENT_LEVELS[index];
-        resetSession(); // новая сессия на каждый заход
-        setActiveIndex(index);
-        emit([{ event_type: 'level_start', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }]);
-    };
+    // Прогресс, сессия телеметрии и переходы между уровнями — общие для
+    // всех внутренних игр, см. hooks/useGameLevels.
+    const {
+        progress, activeIndex, activeLevel, hasNextLevel,
+        startLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('infinite_descent', DESCENT_LEVELS);
 
     const handleMove = (floor: number) => {
         if (activeIndex === null) return;
-        const level = DESCENT_LEVELS[activeIndex];
-        emit([{
-            event_type: 'move_made',
-            payload: { level_id: level.level_id, op: 'descend', floor },
-            client_ts: new Date().toISOString(),
-        }]);
+        track('move_made', { op: 'descend', floor });
     };
 
     const handleComplete = async (result: {
         stars: 0 | 1 | 2 | 3; floor: number; miss: number; snapped: boolean; timeMs: number;
     }) => {
         if (activeIndex === null) return;
-        const level = DESCENT_LEVELS[activeIndex];
         // Телеметрию НЕ ждём: она best-effort, а рекорд — то, что игрок увидит.
-        emit(
-            [{
-                event_type: 'level_complete',
-                payload: {
-                    level_id: level.level_id, stars: result.stars, floor: result.floor,
-                    miss: result.miss, snapped: result.snapped, time_ms: result.timeMs,
-                },
-                client_ts: new Date().toISOString(),
-            }],
-            true,
-        );
-        try {
-            const metric = result.snapped || result.floor === 0 ? undefined : result.miss;
-            const saved = await upsertGameProgress(GAME_ID, level.level_id, result.stars, metric);
-            setProgress((prev) => ({ ...prev, [level.level_id]: saved }));
-        } catch {
-            /* прогресс не сохранился — рекорд просто не обновится */
-        }
+        const metric = result.snapped || result.floor === 0 ? undefined : result.miss;
+        await finishLevel({
+            stars: result.stars,
+            metric: metric,
+            payload: { floor: result.floor, miss: result.miss, snapped: result.snapped, time_ms: result.timeMs },
+        });
     };
-
-    const handleExit = (solved: boolean) => {
-        if (!solved && activeIndex !== null) {
-            const level = DESCENT_LEVELS[activeIndex];
-            emit([{ event_type: 'level_abandon', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }], true);
-        }
-        resetSession();
-        setActiveIndex(null);
-    };
-
-    const handleNextLevel = () => {
-        if (activeIndex === null) return;
-        const next = activeIndex + 1;
-        if (next < DESCENT_LEVELS.length) startLevel(next);
-        else setActiveIndex(null);
-    };
-
-    const activeLevel = activeIndex !== null ? DESCENT_LEVELS[activeIndex] : null;
 
     return (
         <div className="min-h-screen bg-white dark:bg-gray-900 transition-colors">
@@ -113,11 +50,11 @@ const InfiniteDescentGamePage = () => {
                         level={activeLevel}
                         bestMetric={progress[activeLevel.level_id]?.best_metric}
                         bestStars={progress[activeLevel.level_id]?.best_stars}
-                        hasNextLevel={activeIndex! < DESCENT_LEVELS.length - 1}
+                        hasNextLevel={hasNextLevel}
                         onMove={handleMove}
                         onComplete={handleComplete}
-                        onExit={handleExit}
-                        onNextLevel={handleNextLevel}
+                        onExit={exitLevel}
+                        onNextLevel={nextLevel}
                     />
                 ) : (
                     <>

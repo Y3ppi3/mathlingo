@@ -5,98 +5,39 @@
 //
 // game_id = 'tangent_beat'; метрика рекорда — число промахов (меньше лучше,
 // 0 = весь чарт разобран верно).
-import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import TangentBeatGame from '../components/games/TangentBeatGame';
 import { BEAT_CHARTS } from '../games/tangentBeat/levels';
 import { missesPhrase } from '../games/tangentBeat/chart';
-import {
-    getGameProgress, upsertGameProgress,
-    type GameProgress,
-} from '../api/studentApi';
-import { useGameTelemetry } from '../hooks/useGameTelemetry';
-
-const GAME_ID = 'tangent_beat' as const;
+import { useGameLevels } from '../hooks/useGameLevels';
 
 const TangentBeatGamePage = () => {
     const navigate = useNavigate();
 
-    const [progress, setProgress] = useState<Record<string, GameProgress>>({});
-    const [activeIndex, setActiveIndex] = useState<number | null>(null);
-
-    const loadProgress = useCallback(async () => {
-        try {
-            const rows = await getGameProgress(GAME_ID);
-            setProgress(Object.fromEntries(rows.map((p) => [p.level_id, p])));
-        } catch {
-            // Прогресс не критичен для игры — молча продолжаем без рекордов.
-        }
-    }, []);
-
-    useEffect(() => {
-        loadProgress();
-    }, [loadProgress]);
-
-    // Телеметрия пакетами: частые события копятся, границы уровня уходят
-    // сразу. Логика — в src/api/telemetryBuffer.ts.
-    const { emit, resetSession } = useGameTelemetry(GAME_ID);
-
-    const startLevel = (index: number) => {
-        const level = BEAT_CHARTS[index];
-        resetSession(); // новая сессия на каждый заход
-        setActiveIndex(index);
-        emit([{ event_type: 'level_start', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }]);
-    };
+    // Прогресс, сессия телеметрии и переходы между уровнями — общие для
+    // всех внутренних игр, см. hooks/useGameLevels.
+    const {
+        progress, activeIndex, activeLevel, hasNextLevel,
+        startLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('tangent_beat', BEAT_CHARTS);
 
     const handleMove = () => {
         if (activeIndex === null) return;
-        const level = BEAT_CHARTS[activeIndex];
-        emit([{ event_type: 'move_made', payload: { level_id: level.level_id, op: 'mark' }, client_ts: new Date().toISOString() }]);
+        track('move_made', { op: 'mark' });
     };
 
-    const handleComplete = useCallback(async (result: {
+    const handleComplete = async (result: {
         stars: 0 | 1 | 2 | 3; hits: number; total: number; timeMs: number;
     }) => {
         if (activeIndex === null) return;
-        const level = BEAT_CHARTS[activeIndex];
         // Телеметрию НЕ ждём: она best-effort, а рекорд — то, что игрок увидит.
-        emit(
-            [{
-                event_type: 'level_complete',
-                payload: {
-                    level_id: level.level_id, stars: result.stars,
-                    hits: result.hits, total: result.total, time_ms: result.timeMs,
-                },
-                client_ts: new Date().toISOString(),
-            }],
-            true,
-        );
-        try {
-            const misses = result.total - result.hits;
-            const saved = await upsertGameProgress(GAME_ID, level.level_id, result.stars, misses);
-            setProgress((prev) => ({ ...prev, [level.level_id]: saved }));
-        } catch {
-            /* прогресс не сохранился — рекорд просто не обновится */
-        }
-    }, [activeIndex, emit]);
-
-    const handleExit = (solved: boolean) => {
-        if (!solved && activeIndex !== null) {
-            const level = BEAT_CHARTS[activeIndex];
-            emit([{ event_type: 'level_abandon', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }], true);
-        }
-        resetSession();
-        setActiveIndex(null);
+        const misses = result.total - result.hits;
+        await finishLevel({
+            stars: result.stars,
+            metric: misses,
+            payload: { hits: result.hits, total: result.total, time_ms: result.timeMs },
+        });
     };
-
-    const handleNextLevel = () => {
-        if (activeIndex === null) return;
-        const next = activeIndex + 1;
-        if (next < BEAT_CHARTS.length) startLevel(next);
-        else setActiveIndex(null);
-    };
-
-    const activeLevel = activeIndex !== null ? BEAT_CHARTS[activeIndex] : null;
 
     return (
         <div className="min-h-screen bg-white dark:bg-gray-900 transition-colors">
@@ -107,11 +48,11 @@ const TangentBeatGamePage = () => {
                         level={activeLevel}
                         bestMetric={progress[activeLevel.level_id]?.best_metric}
                         bestStars={progress[activeLevel.level_id]?.best_stars}
-                        hasNextLevel={activeIndex! < BEAT_CHARTS.length - 1}
+                        hasNextLevel={hasNextLevel}
                         onMove={handleMove}
                         onComplete={handleComplete}
-                        onExit={handleExit}
-                        onNextLevel={handleNextLevel}
+                        onExit={exitLevel}
+                        onNextLevel={nextLevel}
                     />
                 ) : (
                     <>

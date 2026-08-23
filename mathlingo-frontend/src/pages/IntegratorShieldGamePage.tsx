@@ -6,67 +6,24 @@
 // Одна сессия телеметрии на заход: level_start открывает сессию (сервер
 // возвращает session_id), tiles_placed идут в неё, завершение закрывает сессию.
 // Всё через общий api-инстанс — CSRF проставляется сам.
-import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import IntegratorShieldGame, { type ShieldRunResult } from '../components/games/IntegratorShieldGame';
 import { INTEGRATOR_SHIELD_LEVELS } from '../games/integratorShield/levels';
-import {
-    getGameProgress, upsertGameProgress,
-    type GameProgress,
-} from '../api/studentApi';
-import { useGameTelemetry } from '../hooks/useGameTelemetry';
-
-const GAME_ID = 'integrator_shield' as const;
-
-const now = () => new Date().toISOString();
+import { useGameLevels } from '../hooks/useGameLevels';
 
 const IntegratorShieldGamePage = () => {
     const navigate = useNavigate();
 
-    const [progress, setProgress] = useState<Record<string, GameProgress>>({});
-    const [activeIndex, setActiveIndex] = useState<number | null>(null);
-
-    const loadProgress = useCallback(async () => {
-        try {
-            const rows = await getGameProgress(GAME_ID);
-            setProgress(Object.fromEntries(rows.map((p) => [p.level_id, p])));
-        } catch {
-            // Прогресс не критичен для игры — молча продолжаем без рекордов.
-        }
-    }, []);
-
-    useEffect(() => {
-        loadProgress();
-    }, [loadProgress]);
-
-    // Телеметрия пакетами: частые события копятся, границы уровня уходят
-    // сразу. Логика — в src/api/telemetryBuffer.ts.
-    const { emit, resetSession } = useGameTelemetry(GAME_ID);
-
-    const startLevel = (index: number) => {
-        const level = INTEGRATOR_SHIELD_LEVELS[index];
-        resetSession(); // новая сессия на каждый заход
-        setActiveIndex(index);
-        emit([{
-            event_type: 'level_start',
-            payload: {
-                level_id: level.level_id, tier: level.tier,
-                minutes: level.minutes, hits: level.hits.length,
-                capacity: level.capacity, par: level.par,
-            },
-            client_ts: now(),
-        }]);
-    };
-
-    const activeLevel = activeIndex !== null ? INTEGRATOR_SHIELD_LEVELS[activeIndex] : null;
+    // Прогресс, сессия телеметрии и переходы между уровнями — общие для
+    // всех внутренних игр, см. hooks/useGameLevels.
+    const {
+        progress, activeIndex, activeLevel, hasNextLevel,
+        startLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('integrator_shield', INTEGRATOR_SHIELD_LEVELS, { startPayload: (level) => ({ tier: level.tier, minutes: level.minutes, hits: level.hits.length, capacity: level.capacity, par: level.par }) });
 
     const handlePlace = (minute: number, count: number) => {
         if (!activeLevel) return;
-        emit([{
-            event_type: 'tiles_placed',
-            payload: { level_id: activeLevel.level_id, minute, count },
-            client_ts: now(),
-        }]);
+        track('tiles_placed', { minute, count });
     };
 
     const handleComplete = async (result: ShieldRunResult) => {
@@ -74,51 +31,16 @@ const IntegratorShieldGamePage = () => {
         // Телеметрию НЕ ждём: она best-effort, а рекорд — то, что игрок увидит.
         // Пока здесь стоял await, запрос прогресса вставал в очередь за ответом
         // телеметрии, и перезагрузка сразу после хода теряла рекорд целиком.
-        emit(
-            [{
-                event_type: 'level_complete',
-                payload: {
-                    level_id: activeLevel.level_id,
-                    stars: result.stars,
-                    used: result.used,
-                    par: result.par,
-                    overflow: result.overflow,
-                    time_ms: result.timeMs,
-                },
-                client_ts: now(),
-            }],
-            true,
-        );
-        try {
-            // Метрика уровня — число потраченных плиток: «меньше лучше», как ходы
-            // в остальных играх, поэтому апсерт рекорда работает без изменений.
-            const saved = await upsertGameProgress(
-                GAME_ID, activeLevel.level_id, result.stars, result.used,
-            );
-            setProgress((prev) => ({ ...prev, [activeLevel.level_id]: saved }));
-        } catch {
-            /* прогресс не сохранился — рекорд просто не обновится */
-        }
+        await finishLevel({
+            stars: result.stars,
+            metric: result.used,
+            payload: { used: result.used, par: result.par, overflow: result.overflow, time_ms: result.timeMs },
+        });
     };
 
     const handleRestart = () => {
         if (!activeLevel) return;
-        emit([{ event_type: 'level_restart', payload: { level_id: activeLevel.level_id }, client_ts: now() }]);
-    };
-
-    const handleExit = (finished: boolean) => {
-        if (!finished && activeLevel) {
-            emit([{ event_type: 'level_abandon', payload: { level_id: activeLevel.level_id }, client_ts: now() }], true);
-        }
-        resetSession();
-        setActiveIndex(null);
-    };
-
-    const handleNextLevel = () => {
-        if (activeIndex === null) return;
-        const next = activeIndex + 1;
-        if (next < INTEGRATOR_SHIELD_LEVELS.length) startLevel(next);
-        else setActiveIndex(null);
+        track('level_restart');
     };
 
     return (
@@ -128,7 +50,7 @@ const IntegratorShieldGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => handleExit(false)}
+                            onClick={() => exitLevel(false)}
                             className="mb-3 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand transition-colors"
                         >
                             ← Ко всем волнам
@@ -137,12 +59,12 @@ const IntegratorShieldGamePage = () => {
                             key={`${activeLevel.level_id}-${activeIndex}`}
                             level={activeLevel}
                             bestStars={progress[activeLevel.level_id]?.best_stars}
-                            hasNextLevel={activeIndex! < INTEGRATOR_SHIELD_LEVELS.length - 1}
+                            hasNextLevel={hasNextLevel}
                             onPlace={handlePlace}
                             onComplete={handleComplete}
                             onRestart={handleRestart}
-                            onExit={handleExit}
-                            onNextLevel={handleNextLevel}
+                            onExit={exitLevel}
+                            onNextLevel={nextLevel}
                         />
                     </>
                 ) : (

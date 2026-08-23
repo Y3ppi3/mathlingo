@@ -5,102 +5,39 @@
 //
 // game_id = 'limit_reach'; метрика рекорда — число шагов, за которое взята
 // цель (меньше лучше). Если генератор не дотянулся, метрику не шлём вовсе.
-import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import LimitReachGame from '../components/games/LimitReachGame';
 import { REACH_LEVELS } from '../games/limitReach/levels';
 import { formatNumber, stepsPhrase } from '../games/limitReach/generator';
-import {
-    getGameProgress, upsertGameProgress,
-    type GameProgress,
-} from '../api/studentApi';
-import { useGameTelemetry } from '../hooks/useGameTelemetry';
-
-const GAME_ID = 'limit_reach' as const;
+import { useGameLevels } from '../hooks/useGameLevels';
 
 const LimitReachGamePage = () => {
     const navigate = useNavigate();
 
-    const [progress, setProgress] = useState<Record<string, GameProgress>>({});
-    const [activeIndex, setActiveIndex] = useState<number | null>(null);
-
-    const loadProgress = useCallback(async () => {
-        try {
-            const rows = await getGameProgress(GAME_ID);
-            setProgress(Object.fromEntries(rows.map((p) => [p.level_id, p])));
-        } catch {
-            // Прогресс не критичен для игры — молча продолжаем без рекордов.
-        }
-    }, []);
-
-    useEffect(() => {
-        loadProgress();
-    }, [loadProgress]);
-
-    // Телеметрия пакетами: частые события копятся, границы уровня уходят
-    // сразу. Логика — в src/api/telemetryBuffer.ts.
-    const { emit, resetSession } = useGameTelemetry(GAME_ID);
-
-    const startLevel = (index: number) => {
-        const level = REACH_LEVELS[index];
-        resetSession(); // новая сессия на каждый заход
-        setActiveIndex(index);
-        emit([{ event_type: 'level_start', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }]);
-    };
+    // Прогресс, сессия телеметрии и переходы между уровнями — общие для
+    // всех внутренних игр, см. hooks/useGameLevels.
+    const {
+        progress, activeIndex, activeLevel, hasNextLevel,
+        startLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('limit_reach', REACH_LEVELS);
 
     const handlePick = (label: string) => {
         if (activeIndex === null) return;
-        const level = REACH_LEVELS[activeIndex];
-        emit([{
-            event_type: 'move_made',
-            payload: { level_id: level.level_id, op: 'pick', label },
-            client_ts: new Date().toISOString(),
-        }]);
+        track('move_made', { op: 'pick', label });
     };
 
-    const handleComplete = useCallback(async (result: {
+    const handleComplete = async (result: {
         stars: 0 | 1 | 2 | 3; label: string; steps: number | null; timeMs: number;
     }) => {
         if (activeIndex === null) return;
-        const level = REACH_LEVELS[activeIndex];
         // Телеметрию НЕ ждём: она best-effort, а рекорд — то, что игрок увидит.
-        emit(
-            [{
-                event_type: 'level_complete',
-                payload: {
-                    level_id: level.level_id, stars: result.stars,
-                    label: result.label, steps: result.steps, time_ms: result.timeMs,
-                },
-                client_ts: new Date().toISOString(),
-            }],
-            true,
-        );
-        try {
-            const metric = result.steps ?? undefined;
-            const saved = await upsertGameProgress(GAME_ID, level.level_id, result.stars, metric);
-            setProgress((prev) => ({ ...prev, [level.level_id]: saved }));
-        } catch {
-            /* прогресс не сохранился — рекорд просто не обновится */
-        }
-    }, [activeIndex, emit]);
-
-    const handleExit = (solved: boolean) => {
-        if (!solved && activeIndex !== null) {
-            const level = REACH_LEVELS[activeIndex];
-            emit([{ event_type: 'level_abandon', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }], true);
-        }
-        resetSession();
-        setActiveIndex(null);
+        const metric = result.steps ?? undefined;
+        await finishLevel({
+            stars: result.stars,
+            metric: metric,
+            payload: { label: result.label, steps: result.steps, time_ms: result.timeMs },
+        });
     };
-
-    const handleNextLevel = () => {
-        if (activeIndex === null) return;
-        const next = activeIndex + 1;
-        if (next < REACH_LEVELS.length) startLevel(next);
-        else setActiveIndex(null);
-    };
-
-    const activeLevel = activeIndex !== null ? REACH_LEVELS[activeIndex] : null;
 
     return (
         <div className="min-h-screen bg-white dark:bg-gray-900 transition-colors">
@@ -111,11 +48,11 @@ const LimitReachGamePage = () => {
                         level={activeLevel}
                         bestMetric={progress[activeLevel.level_id]?.best_metric}
                         bestStars={progress[activeLevel.level_id]?.best_stars}
-                        hasNextLevel={activeIndex! < REACH_LEVELS.length - 1}
+                        hasNextLevel={hasNextLevel}
                         onPick={handlePick}
                         onComplete={handleComplete}
-                        onExit={handleExit}
-                        onNextLevel={handleNextLevel}
+                        onExit={exitLevel}
+                        onNextLevel={nextLevel}
                     />
                 ) : (
                     <>

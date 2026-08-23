@@ -5,97 +5,38 @@
 //
 // game_id = 'wind_throw'; метрика рекорда — промах в удвоенных единицах
 // (меньше лучше, 0 = точно в цель).
-import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import WindThrowGame from '../components/games/WindThrowGame';
 import { WIND_LEVELS } from '../games/windThrow/levels';
 import { formatDrift } from '../games/windThrow/wind';
-import {
-    getGameProgress, upsertGameProgress,
-    type GameProgress,
-} from '../api/studentApi';
-import { useGameTelemetry } from '../hooks/useGameTelemetry';
-
-const GAME_ID = 'wind_throw' as const;
+import { useGameLevels } from '../hooks/useGameLevels';
 
 const WindThrowGamePage = () => {
     const navigate = useNavigate();
 
-    const [progress, setProgress] = useState<Record<string, GameProgress>>({});
-    const [activeIndex, setActiveIndex] = useState<number | null>(null);
-
-    const loadProgress = useCallback(async () => {
-        try {
-            const rows = await getGameProgress(GAME_ID);
-            setProgress(Object.fromEntries(rows.map((p) => [p.level_id, p])));
-        } catch {
-            // Прогресс не критичен для игры — молча продолжаем без рекордов.
-        }
-    }, []);
-
-    useEffect(() => {
-        loadProgress();
-    }, [loadProgress]);
-
-    // Телеметрия пакетами: частые события копятся, границы уровня уходят
-    // сразу. Логика — в src/api/telemetryBuffer.ts.
-    const { emit, resetSession } = useGameTelemetry(GAME_ID);
-
-    const startLevel = (index: number) => {
-        const level = WIND_LEVELS[index];
-        resetSession(); // новая сессия на каждый заход
-        setActiveIndex(index);
-        emit([{ event_type: 'level_start', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }]);
-    };
+    // Прогресс, сессия телеметрии и переходы между уровнями — общие для
+    // всех внутренних игр, см. hooks/useGameLevels.
+    const {
+        progress, activeIndex, activeLevel, hasNextLevel,
+        startLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('wind_throw', WIND_LEVELS);
 
     const handleMove = () => {
         if (activeIndex === null) return;
-        const level = WIND_LEVELS[activeIndex];
-        emit([{ event_type: 'move_made', payload: { level_id: level.level_id, op: 'aim' }, client_ts: new Date().toISOString() }]);
+        track('move_made', { op: 'aim' });
     };
 
     const handleComplete = async (result: {
         stars: 0 | 1 | 2 | 3; miss2: number; drift2: number; launch: number; timeMs: number;
     }) => {
         if (activeIndex === null) return;
-        const level = WIND_LEVELS[activeIndex];
         // Телеметрию НЕ ждём: она best-effort, а рекорд — то, что игрок увидит.
-        emit(
-            [{
-                event_type: 'level_complete',
-                payload: {
-                    level_id: level.level_id, stars: result.stars, miss2: result.miss2,
-                    drift2: result.drift2, launch: result.launch, time_ms: result.timeMs,
-                },
-                client_ts: new Date().toISOString(),
-            }],
-            true,
-        );
-        try {
-            const saved = await upsertGameProgress(GAME_ID, level.level_id, result.stars, result.miss2);
-            setProgress((prev) => ({ ...prev, [level.level_id]: saved }));
-        } catch {
-            /* прогресс не сохранился — рекорд просто не обновится */
-        }
+        await finishLevel({
+            stars: result.stars,
+            metric: result.miss2,
+            payload: { miss2: result.miss2, drift2: result.drift2, launch: result.launch, time_ms: result.timeMs },
+        });
     };
-
-    const handleExit = (solved: boolean) => {
-        if (!solved && activeIndex !== null) {
-            const level = WIND_LEVELS[activeIndex];
-            emit([{ event_type: 'level_abandon', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }], true);
-        }
-        resetSession();
-        setActiveIndex(null);
-    };
-
-    const handleNextLevel = () => {
-        if (activeIndex === null) return;
-        const next = activeIndex + 1;
-        if (next < WIND_LEVELS.length) startLevel(next);
-        else setActiveIndex(null);
-    };
-
-    const activeLevel = activeIndex !== null ? WIND_LEVELS[activeIndex] : null;
 
     return (
         <div className="min-h-screen bg-white dark:bg-gray-900 transition-colors">
@@ -106,11 +47,11 @@ const WindThrowGamePage = () => {
                         level={activeLevel}
                         bestMetric={progress[activeLevel.level_id]?.best_metric}
                         bestStars={progress[activeLevel.level_id]?.best_stars}
-                        hasNextLevel={activeIndex! < WIND_LEVELS.length - 1}
+                        hasNextLevel={hasNextLevel}
                         onMove={handleMove}
                         onComplete={handleComplete}
-                        onExit={handleExit}
-                        onNextLevel={handleNextLevel}
+                        onExit={exitLevel}
+                        onNextLevel={nextLevel}
                     />
                 ) : (
                     <>

@@ -7,63 +7,24 @@
 // возвращает session_id), ingredient_picked/level_complete идут в неё,
 // завершение закрывает сессию. Всё через общий api-инстанс — CSRF
 // проставляется автоматически.
-import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import RankRecipeGame, { type RecipeRunResult } from '../components/games/RankRecipeGame';
 import { RANK_RECIPE_LEVELS } from '../games/rankRecipe/levels';
-import {
-    getGameProgress, upsertGameProgress,
-    type GameProgress,
-} from '../api/studentApi';
-import { useGameTelemetry } from '../hooks/useGameTelemetry';
-
-const GAME_ID = 'rank_recipe' as const;
-
-const now = () => new Date().toISOString();
+import { useGameLevels } from '../hooks/useGameLevels';
 
 const RankRecipeGamePage = () => {
     const navigate = useNavigate();
 
-    const [progress, setProgress] = useState<Record<string, GameProgress>>({});
-    const [activeIndex, setActiveIndex] = useState<number | null>(null);
-
-    const loadProgress = useCallback(async () => {
-        try {
-            const rows = await getGameProgress(GAME_ID);
-            setProgress(Object.fromEntries(rows.map((p) => [p.level_id, p])));
-        } catch {
-            // Прогресс не критичен для игры — молча продолжаем без рекордов.
-        }
-    }, []);
-
-    useEffect(() => {
-        loadProgress();
-    }, [loadProgress]);
-
-    // Телеметрия пакетами: частые события копятся, границы уровня уходят
-    // сразу. Логика — в src/api/telemetryBuffer.ts.
-    const { emit, resetSession } = useGameTelemetry(GAME_ID);
-
-    const startLevel = (index: number) => {
-        const level = RANK_RECIPE_LEVELS[index];
-        resetSession(); // новая сессия на каждый заход
-        setActiveIndex(index);
-        emit([{
-            event_type: 'level_start',
-            payload: { level_id: level.level_id, tier: level.tier, dimension: level.dimension },
-            client_ts: now(),
-        }]);
-    };
-
-    const activeLevel = activeIndex !== null ? RANK_RECIPE_LEVELS[activeIndex] : null;
+    // Прогресс, сессия телеметрии и переходы между уровнями — общие для
+    // всех внутренних игр, см. hooks/useGameLevels.
+    const {
+        progress, activeIndex, activeLevel, hasNextLevel,
+        startLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('rank_recipe', RANK_RECIPE_LEVELS, { startPayload: (level) => ({ tier: level.tier, dimension: level.dimension }) });
 
     const handlePick = (accepted: boolean) => {
         if (!activeLevel) return;
-        emit([{
-            event_type: 'ingredient_picked',
-            payload: { level_id: activeLevel.level_id, accepted },
-            client_ts: now(),
-        }]);
+        track('ingredient_picked', { accepted });
     };
 
     const handleComplete = async (result: RecipeRunResult) => {
@@ -71,48 +32,16 @@ const RankRecipeGamePage = () => {
         // Телеметрию НЕ ждём: она best-effort, а рекорд — то, что игрок увидит.
         // Пока здесь стоял await, запрос прогресса вставал в очередь за ответом
         // телеметрии, и перезагрузка сразу после хода теряла рекорд целиком.
-        emit(
-            [{
-                event_type: 'level_complete',
-                payload: {
-                    level_id: activeLevel.level_id,
-                    stars: result.stars,
-                    misses: result.misses,
-                    picks: result.picks,
-                    time_ms: result.timeMs,
-                },
-                client_ts: now(),
-            }],
-            true,
-        );
-        try {
-            // Метрика уровня — число осечек: «меньше = лучше», как ходы в
-            // остальных играх, поэтому апсерт рекорда работает без изменений.
-            const saved = await upsertGameProgress(GAME_ID, activeLevel.level_id, result.stars, result.misses);
-            setProgress((prev) => ({ ...prev, [activeLevel.level_id]: saved }));
-        } catch {
-            /* прогресс не сохранился — рекорд просто не обновится */
-        }
+        await finishLevel({
+            stars: result.stars,
+            metric: result.misses,
+            payload: { misses: result.misses, picks: result.picks, time_ms: result.timeMs },
+        });
     };
 
     const handleRestart = () => {
         if (!activeLevel) return;
-        emit([{ event_type: 'level_restart', payload: { level_id: activeLevel.level_id }, client_ts: now() }]);
-    };
-
-    const handleExit = (finished: boolean) => {
-        if (!finished && activeLevel) {
-            emit([{ event_type: 'level_abandon', payload: { level_id: activeLevel.level_id }, client_ts: now() }], true);
-        }
-        resetSession();
-        setActiveIndex(null);
-    };
-
-    const handleNextLevel = () => {
-        if (activeIndex === null) return;
-        const next = activeIndex + 1;
-        if (next < RANK_RECIPE_LEVELS.length) startLevel(next);
-        else setActiveIndex(null);
+        track('level_restart');
     };
 
     return (
@@ -123,12 +52,12 @@ const RankRecipeGamePage = () => {
                         key={`${activeLevel.level_id}-${activeIndex}`}
                         level={activeLevel}
                         bestStars={progress[activeLevel.level_id]?.best_stars}
-                        hasNextLevel={activeIndex! < RANK_RECIPE_LEVELS.length - 1}
+                        hasNextLevel={hasNextLevel}
                         onPick={handlePick}
                         onComplete={handleComplete}
                         onRestart={handleRestart}
-                        onExit={handleExit}
-                        onNextLevel={handleNextLevel}
+                        onExit={exitLevel}
+                        onNextLevel={nextLevel}
                     />
                 ) : (
                     <>

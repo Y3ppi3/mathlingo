@@ -11,117 +11,44 @@
 // звёзды — от набранного счёта.
 //
 // Navbar здесь не рендерим: App.tsx ставит его глобально.
-import { useCallback, useEffect, useRef, useState } from 'react';
+
 import { useNavigate } from 'react-router-dom';
 import SpeedMathGame from '../components/games/SpeedMathGame';
 import { SPEED_MATH_LEVELS } from '../games/speedMath/levels';
 import { type SpeedTask } from '../games/speedMath/engine';
-import {
-    getGameProgress, upsertGameProgress,
-    type GameEvent, type GameProgress,
-} from '../api/studentApi';
-import { useGameTelemetry } from '../hooks/useGameTelemetry';
-
-const GAME_ID = 'speed-math' as const;
+import { useGameLevels } from '../hooks/useGameLevels';
 
 const SpeedMathGamePage = () => {
     const navigate = useNavigate();
 
-    const [progress, setProgress] = useState<Record<string, GameProgress>>({});
-    const [activeIndex, setActiveIndex] = useState<number | null>(null);
-    // Копим ответы забега и отправляем одним батчем на финише.
-    const pendingRef = useRef<GameEvent[]>([]);
-
-    const loadProgress = useCallback(async () => {
-        try {
-            const rows = await getGameProgress(GAME_ID);
-            setProgress(Object.fromEntries(rows.map((p) => [p.level_id, p])));
-        } catch {
-            // Прогресс не критичен для игры — молча продолжаем без рекордов.
-        }
-    }, []);
-
-    useEffect(() => {
-        loadProgress();
-    }, [loadProgress]);
-
-    // Телеметрия пакетами: частые события копятся, границы уровня уходят
-    // сразу. Логика — в src/api/telemetryBuffer.ts.
-    const { emit, resetSession } = useGameTelemetry(GAME_ID);
-
-    const startLevel = (index: number) => {
-        const level = SPEED_MATH_LEVELS[index];
-        resetSession(); // новая сессия на каждый заход
-        pendingRef.current = [];
-        setActiveIndex(index);
-        emit([{ event_type: 'level_start', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }]);
-    };
+    // Прогресс, сессия телеметрии и переходы между уровнями — общие для
+    // всех внутренних игр, см. hooks/useGameLevels.
+    //
+    // Собственный буфер ответов (pendingRef) убран: ровно это уже делает
+    // telemetryBuffer — копит частые события и отправляет их вместе с
+    // ближайшим событием жизненного уровня. Своя копилка вдобавок теряла
+    // весь забег, если игрок закрывал вкладку посередине.
+    const {
+        progress, activeLevel, hasNextLevel,
+        startLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('speed-math', SPEED_MATH_LEVELS);
 
     // По разбору ответов видно, на чём именно спотыкаются: какие примеры чаще
     // всего берут неверный вариант (admin/games-analytics).
-    const handleAnswer = (task: SpeedTask, chosen: number, correct: boolean) => {
-        if (activeIndex === null) return;
-        const level = SPEED_MATH_LEVELS[activeIndex];
-        pendingRef.current.push({
-            event_type: 'move_made',
-            payload: { level_id: level.level_id, prompt: task.prompt, chosen, answer: task.answer, correct },
-            client_ts: new Date().toISOString(),
-        });
-    };
+    const handleAnswer = (task: SpeedTask, chosen: number, correct: boolean) =>
+        track('move_made', { prompt: task.prompt, chosen, answer: task.answer, correct });
 
-    const handleComplete = async (result: {
+    const handleComplete = (result: {
         score: number; stars: 1 | 2 | 3; wrong: number; bestStreak: number; timeMs: number;
-    }) => {
-        if (activeIndex === null) return;
-        const level = SPEED_MATH_LEVELS[activeIndex];
-        const events = [...pendingRef.current, {
-            event_type: 'level_complete',
+    }) =>
+        finishLevel({
+            stars: result.stars,
+            metric: result.wrong,
             payload: {
-                level_id: level.level_id, score: result.score, stars: result.stars,
-                wrong: result.wrong, best_streak: result.bestStreak, time_ms: result.timeMs,
+                score: result.score, wrong: result.wrong,
+                best_streak: result.bestStreak, time_ms: result.timeMs,
             },
-            client_ts: new Date().toISOString(),
-        }];
-        pendingRef.current = [];
-        // Телеметрию НЕ ждём: она best-effort, а рекорд — то, что игрок увидит.
-        // Пока здесь стоял await, запрос прогресса вставал в очередь за ответом
-        // телеметрии, и перезагрузка сразу после хода теряла рекорд целиком.
-        emit(events, true);
-        try {
-            const saved = await upsertGameProgress(GAME_ID, level.level_id, result.stars, result.wrong);
-            setProgress((prev) => ({ ...prev, [level.level_id]: saved }));
-        } catch {
-            /* прогресс не сохранился — рекорд просто не обновится */
-        }
-    };
-
-    const handleExit = (finished: boolean) => {
-        if (!finished && activeIndex !== null) {
-            const level = SPEED_MATH_LEVELS[activeIndex];
-            // Бросил забег на середине — ответы всё равно донесём, они
-            // рассказывают о сложности не меньше завершённых.
-            emit([...pendingRef.current, {
-                event_type: 'level_abandon',
-                payload: { level_id: level.level_id },
-                client_ts: new Date().toISOString(),
-            }], true);
-        }
-        pendingRef.current = [];
-        resetSession();
-        setActiveIndex(null);
-    };
-
-    const handleNextLevel = () => {
-        if (activeIndex === null) return;
-        const next = activeIndex + 1;
-        if (next < SPEED_MATH_LEVELS.length) {
-            startLevel(next);
-        } else {
-            setActiveIndex(null);
-        }
-    };
-
-    const activeLevel = activeIndex !== null ? SPEED_MATH_LEVELS[activeIndex] : null;
+        });
 
     return (
         <div className="min-h-screen bg-white dark:bg-gray-900 transition-colors">
@@ -132,11 +59,11 @@ const SpeedMathGamePage = () => {
                         level={activeLevel}
                         bestStars={progress[activeLevel.level_id]?.best_stars}
                         bestMetric={progress[activeLevel.level_id]?.best_metric}
-                        hasNextLevel={activeIndex! < SPEED_MATH_LEVELS.length - 1}
+                        hasNextLevel={hasNextLevel}
                         onAnswer={handleAnswer}
                         onComplete={handleComplete}
-                        onExit={handleExit}
-                        onNextLevel={handleNextLevel}
+                        onExit={exitLevel}
+                        onNextLevel={nextLevel}
                     />
                 ) : (
                     <>

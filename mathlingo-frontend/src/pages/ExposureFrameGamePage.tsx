@@ -9,103 +9,41 @@
 //
 // game_id = 'exposure_frame'; метрика рекорда — длина выдержки в минутах
 // (меньше лучше), она же считается паром уровня.
-import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ExposureFrameGame from '../components/games/ExposureFrameGame';
 import { EXPOSURE_LEVELS } from '../games/exposureFrame/levels';
 import { formatUnits } from '../games/exposureFrame/frame';
-import {
-    getGameProgress, upsertGameProgress,
-    type GameProgress,
-} from '../api/studentApi';
-import { useGameTelemetry } from '../hooks/useGameTelemetry';
-
-const GAME_ID = 'exposure_frame' as const;
+import { useGameLevels } from '../hooks/useGameLevels';
 
 const ExposureFrameGamePage = () => {
     const navigate = useNavigate();
 
-    const [progress, setProgress] = useState<Record<string, GameProgress>>({});
-    const [activeIndex, setActiveIndex] = useState<number | null>(null);
-
-    const loadProgress = useCallback(async () => {
-        try {
-            const rows = await getGameProgress(GAME_ID);
-            setProgress(Object.fromEntries(rows.map((p) => [p.level_id, p])));
-        } catch {
-            // Прогресс не критичен для игры — молча продолжаем без рекордов.
-        }
-    }, []);
-
-    useEffect(() => {
-        loadProgress();
-    }, [loadProgress]);
-
-    // Телеметрия пакетами: частые события копятся, границы уровня уходят
-    // сразу. Логика — в src/api/telemetryBuffer.ts.
-    const { emit, resetSession } = useGameTelemetry(GAME_ID);
-
-    const startLevel = (index: number) => {
-        const level = EXPOSURE_LEVELS[index];
-        resetSession(); // новая сессия на каждый заход
-        setActiveIndex(index);
-        emit([{ event_type: 'level_start', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }]);
-    };
+    // Прогресс, сессия телеметрии и переходы между уровнями — общие для
+    // всех внутренних игр, см. hooks/useGameLevels.
+    const {
+        progress, activeIndex, activeLevel, hasNextLevel,
+        startLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('exposure_frame', EXPOSURE_LEVELS);
 
     const handleMove = () => {
         if (activeIndex === null) return;
-        const level = EXPOSURE_LEVELS[activeIndex];
-        emit([{ event_type: 'move_made', payload: { level_id: level.level_id, op: 'edge' }, client_ts: new Date().toISOString() }]);
+        track('move_made', { op: 'edge' });
     };
 
     const handleComplete = async (result: {
         stars: 0 | 1 | 2 | 3; length: number; exposure2: number; inBand: boolean; timeMs: number;
     }) => {
         if (activeIndex === null) return;
-        const level = EXPOSURE_LEVELS[activeIndex];
         // Телеметрию НЕ ждём: она best-effort, а рекорд — то, что игрок увидит.
         // Пока здесь стоял await, запрос прогресса вставал в очередь за ответом
         // телеметрии, и перезагрузка сразу после хода теряла рекорд целиком.
-        emit(
-            [{
-                event_type: 'level_complete',
-                payload: {
-                    level_id: level.level_id, stars: result.stars, length: result.length,
-                    exposure2: result.exposure2, in_band: result.inBand, time_ms: result.timeMs,
-                },
-                client_ts: new Date().toISOString(),
-            }],
-            true,
-        );
-        try {
-            // Метрика рекорда — длина выдержки (меньше = лучше). За испорченный
-            // кадр метрику не шлём вовсе: «рекорд 10 мин» у того, кто ни разу
-            // не попал в диапазон, — это не рекорд, а путаница.
-            const metric = result.inBand ? result.length : undefined;
-            const saved = await upsertGameProgress(GAME_ID, level.level_id, result.stars, metric);
-            setProgress((prev) => ({ ...prev, [level.level_id]: saved }));
-        } catch {
-            /* прогресс не сохранился — рекорд просто не обновится */
-        }
+        const metric = result.inBand ? result.length : undefined;
+        await finishLevel({
+            stars: result.stars,
+            metric: metric,
+            payload: { length: result.length, exposure2: result.exposure2, in_band: result.inBand, time_ms: result.timeMs },
+        });
     };
-
-    const handleExit = (solved: boolean) => {
-        if (!solved && activeIndex !== null) {
-            const level = EXPOSURE_LEVELS[activeIndex];
-            emit([{ event_type: 'level_abandon', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }], true);
-        }
-        resetSession();
-        setActiveIndex(null);
-    };
-
-    const handleNextLevel = () => {
-        if (activeIndex === null) return;
-        const next = activeIndex + 1;
-        if (next < EXPOSURE_LEVELS.length) startLevel(next);
-        else setActiveIndex(null);
-    };
-
-    const activeLevel = activeIndex !== null ? EXPOSURE_LEVELS[activeIndex] : null;
 
     return (
         <div className="min-h-screen bg-white dark:bg-gray-900 transition-colors">
@@ -116,11 +54,11 @@ const ExposureFrameGamePage = () => {
                         level={activeLevel}
                         bestMetric={progress[activeLevel.level_id]?.best_metric}
                         bestStars={progress[activeLevel.level_id]?.best_stars}
-                        hasNextLevel={activeIndex! < EXPOSURE_LEVELS.length - 1}
+                        hasNextLevel={hasNextLevel}
                         onMove={handleMove}
                         onComplete={handleComplete}
-                        onExit={handleExit}
-                        onNextLevel={handleNextLevel}
+                        onExit={exitLevel}
+                        onNextLevel={nextLevel}
                     />
                 ) : (
                     <>

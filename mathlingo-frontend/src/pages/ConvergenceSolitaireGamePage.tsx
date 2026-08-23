@@ -6,67 +6,24 @@
 // Одна сессия телеметрии на заход: level_start открывает сессию (сервер
 // возвращает session_id), deal_answered идут в неё, завершение закрывает
 // сессию. Всё через общий api-инстанс — CSRF проставляется сам.
-import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ConvergenceSolitaireGame, { type SolitaireRunResult } from '../components/games/ConvergenceSolitaireGame';
 import { CONVERGENCE_SOLITAIRE_LEVELS } from '../games/convergenceSolitaire/levels';
-import {
-    getGameProgress, upsertGameProgress,
-    type GameProgress,
-} from '../api/studentApi';
-import { useGameTelemetry } from '../hooks/useGameTelemetry';
-
-const GAME_ID = 'convergence_solitaire' as const;
-
-const now = () => new Date().toISOString();
+import { useGameLevels } from '../hooks/useGameLevels';
 
 const ConvergenceSolitaireGamePage = () => {
     const navigate = useNavigate();
 
-    const [progress, setProgress] = useState<Record<string, GameProgress>>({});
-    const [activeIndex, setActiveIndex] = useState<number | null>(null);
-
-    const loadProgress = useCallback(async () => {
-        try {
-            const rows = await getGameProgress(GAME_ID);
-            setProgress(Object.fromEntries(rows.map((p) => [p.level_id, p])));
-        } catch {
-            // Прогресс не критичен для игры — молча продолжаем без рекордов.
-        }
-    }, []);
-
-    useEffect(() => {
-        loadProgress();
-    }, [loadProgress]);
-
-    // Телеметрия пакетами: частые события копятся, границы уровня уходят
-    // сразу. Логика — в src/api/telemetryBuffer.ts.
-    const { emit, resetSession } = useGameTelemetry(GAME_ID);
-
-    const startLevel = (index: number) => {
-        const level = CONVERGENCE_SOLITAIRE_LEVELS[index];
-        resetSession(); // новая сессия на каждый заход
-        setActiveIndex(index);
-        emit([{
-            event_type: 'level_start',
-            payload: {
-                level_id: level.level_id, tier: level.tier,
-                deals: level.deals.length,
-                pars: level.deals.map((deal) => deal.par),
-            },
-            client_ts: now(),
-        }]);
-    };
-
-    const activeLevel = activeIndex !== null ? CONVERGENCE_SOLITAIRE_LEVELS[activeIndex] : null;
+    // Прогресс, сессия телеметрии и переходы между уровнями — общие для
+    // всех внутренних игр, см. hooks/useGameLevels.
+    const {
+        progress, activeIndex, activeLevel, hasNextLevel,
+        startLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('convergence_solitaire', CONVERGENCE_SOLITAIRE_LEVELS, { startPayload: (level) => ({ tier: level.tier, deals: level.deals.length, pars: level.deals.map((deal) => deal.par) }) });
 
     const handleAnswer = (deckId: string, verdict: string, opened: number) => {
         if (!activeLevel) return;
-        emit([{
-            event_type: 'deal_answered',
-            payload: { level_id: activeLevel.level_id, deck: deckId, verdict, opened },
-            client_ts: now(),
-        }]);
+        track('deal_answered', { deck: deckId, verdict, opened });
     };
 
     const handleComplete = async (result: SolitaireRunResult) => {
@@ -74,50 +31,16 @@ const ConvergenceSolitaireGamePage = () => {
         // Телеметрию НЕ ждём: она best-effort, а рекорд — то, что игрок увидит.
         // Пока здесь стоял await, запрос прогресса вставал в очередь за ответом
         // телеметрии, и перезагрузка сразу после хода теряла рекорд целиком.
-        emit(
-            [{
-                event_type: 'level_complete',
-                payload: {
-                    level_id: activeLevel.level_id,
-                    stars: result.stars,
-                    deviation: result.deviation,
-                    deals: result.deals,
-                    time_ms: result.timeMs,
-                },
-                client_ts: now(),
-            }],
-            true,
-        );
-        try {
-            // Метрика уровня — суммарный промах мимо момента определённости:
-            // «меньше лучше», как ходы в остальных играх.
-            const saved = await upsertGameProgress(
-                GAME_ID, activeLevel.level_id, result.stars, result.deviation,
-            );
-            setProgress((prev) => ({ ...prev, [activeLevel.level_id]: saved }));
-        } catch {
-            /* прогресс не сохранился — рекорд просто не обновится */
-        }
+        await finishLevel({
+            stars: result.stars,
+            metric: result.deviation,
+            payload: { deviation: result.deviation, deals: result.deals, time_ms: result.timeMs },
+        });
     };
 
     const handleRestart = () => {
         if (!activeLevel) return;
-        emit([{ event_type: 'level_restart', payload: { level_id: activeLevel.level_id }, client_ts: now() }]);
-    };
-
-    const handleExit = (finished: boolean) => {
-        if (!finished && activeLevel) {
-            emit([{ event_type: 'level_abandon', payload: { level_id: activeLevel.level_id }, client_ts: now() }], true);
-        }
-        resetSession();
-        setActiveIndex(null);
-    };
-
-    const handleNextLevel = () => {
-        if (activeIndex === null) return;
-        const next = activeIndex + 1;
-        if (next < CONVERGENCE_SOLITAIRE_LEVELS.length) startLevel(next);
-        else setActiveIndex(null);
+        track('level_restart');
     };
 
     return (
@@ -127,7 +50,7 @@ const ConvergenceSolitaireGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => handleExit(false)}
+                            onClick={() => exitLevel(false)}
                             className="mb-3 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand transition-colors"
                         >
                             ← Ко всем раскладкам
@@ -136,12 +59,12 @@ const ConvergenceSolitaireGamePage = () => {
                             key={`${activeLevel.level_id}-${activeIndex}`}
                             level={activeLevel}
                             bestStars={progress[activeLevel.level_id]?.best_stars}
-                            hasNextLevel={activeIndex! < CONVERGENCE_SOLITAIRE_LEVELS.length - 1}
+                            hasNextLevel={hasNextLevel}
                             onAnswer={handleAnswer}
                             onComplete={handleComplete}
                             onRestart={handleRestart}
-                            onExit={handleExit}
-                            onNextLevel={handleNextLevel}
+                            onExit={exitLevel}
+                            onNextLevel={nextLevel}
                         />
                     </>
                 ) : (

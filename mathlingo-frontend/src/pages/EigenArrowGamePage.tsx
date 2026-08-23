@@ -17,131 +17,50 @@
 // различаются вопрос игроку, компонент и смысл метрики: у ef-* рекорд — промах
 // уточнения в градусах. Метрика хранится на (пользователь, игра, уровень),
 // поэтому разный смысл по уровням ничего не смешивает.
-import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import EigenArrowGame from '../components/games/EigenArrowGame';
 import EigenFateGame from '../components/games/EigenFateGame';
 import { EIGEN_ARROW_LEVELS } from '../games/eigenArrow/levels';
 import { EIGEN_FATE_LEVELS } from '../games/eigenArrow/fateLevels';
-import {
-    getGameProgress, upsertGameProgress,
-    type GameProgress,
-} from '../api/studentApi';
-import { useGameTelemetry } from '../hooks/useGameTelemetry';
-
-const GAME_ID = 'eigen_arrow' as const;
+import { useGameLevels } from '../hooks/useGameLevels';
 
 // Сквозной список: индекс активного уровня один на оба режима, поэтому
 // «следующий уровень» перетекает из «Прицела» в «Приговор» без развилок.
+// Хук работает с ним как с обычным списком — ему нужен только level_id.
 const AIM_COUNT = EIGEN_ARROW_LEVELS.length;
-const TOTAL = AIM_COUNT + EIGEN_FATE_LEVELS.length;
-const levelIdAt = (index: number): string =>
-    index < AIM_COUNT
-        ? EIGEN_ARROW_LEVELS[index].level_id
-        : EIGEN_FATE_LEVELS[index - AIM_COUNT].level_id;
+const ALL_LEVELS = [...EIGEN_ARROW_LEVELS, ...EIGEN_FATE_LEVELS];
 
 const EigenArrowGamePage = () => {
     const navigate = useNavigate();
 
-    const [progress, setProgress] = useState<Record<string, GameProgress>>({});
-    const [activeIndex, setActiveIndex] = useState<number | null>(null);
+    // Прогресс, сессия телеметрии и переходы между уровнями — общие для
+    // всех внутренних игр, см. hooks/useGameLevels.
+    const {
+        progress, activeIndex, hasNextLevel,
+        startLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('eigen_arrow', ALL_LEVELS);
 
-    const loadProgress = useCallback(async () => {
-        try {
-            const rows = await getGameProgress(GAME_ID);
-            setProgress(Object.fromEntries(rows.map((p) => [p.level_id, p])));
-        } catch {
-            // Прогресс не критичен для игры — молча продолжаем без рекордов.
-        }
-    }, []);
+    const handleTick = () => track('move_made', { op: 'tick' });
 
-    useEffect(() => {
-        loadProgress();
-    }, [loadProgress]);
-
-    // Телеметрия пакетами: частые события копятся, границы уровня уходят
-    // сразу. Логика — в src/api/telemetryBuffer.ts.
-    const { emit, resetSession } = useGameTelemetry(GAME_ID);
-
-    const startLevel = (index: number) => {
-        resetSession(); // новая сессия на каждый заход
-        setActiveIndex(index);
-        emit([{ event_type: 'level_start', payload: { level_id: levelIdAt(index) }, client_ts: new Date().toISOString() }]);
-    };
-
-    const handleTick = () => {
-        if (activeIndex === null) return;
-        emit([{ event_type: 'move_made', payload: { level_id: levelIdAt(activeIndex), op: 'tick' }, client_ts: new Date().toISOString() }]);
-    };
-
-    // Завершение общее для обоих режимов: разница только в полезной нагрузке
-    // события и в смысле метрики, а сохранение прогресса одинаковое.
-    const finishLevel = async (
-        levelId: string, stars: number, metric: number, payload: Record<string, unknown>,
-    ) => {
-        // Телеметрию НЕ ждём: она best-effort, а рекорд — то, что игрок увидит.
-        // Пока здесь стоял await, запрос прогресса вставал в очередь за ответом
-        // телеметрии, и перезагрузка сразу после хода теряла рекорд целиком.
-        emit(
-            [{
-                event_type: 'level_complete',
-                payload: { level_id: levelId, stars, ...payload },
-                client_ts: new Date().toISOString(),
-            }],
-            true,
-        );
-        try {
-            const saved = await upsertGameProgress(GAME_ID, levelId, stars, metric);
-            setProgress((prev) => ({ ...prev, [levelId]: saved }));
-        } catch {
-            /* прогресс не сохранился — рекорд просто не обновится */
-        }
-    };
-
-    const handleComplete = async (result: { ticks: number; stars: 1 | 2 | 3; errorDeg: number; timeMs: number }) => {
-        if (activeIndex === null) return;
+    const handleComplete = (result: { ticks: number; stars: 1 | 2 | 3; errorDeg: number; timeMs: number }) =>
         // Метрика рекорда — число подсмотренных тиков (меньше = лучше).
-        await finishLevel(levelIdAt(activeIndex), result.stars, result.ticks, {
-            ticks: result.ticks, error_deg: result.errorDeg, time_ms: result.timeMs,
+        finishLevel({
+            stars: result.stars,
+            metric: result.ticks,
+            payload: { ticks: result.ticks, error_deg: result.errorDeg, time_ms: result.timeMs },
         });
-    };
 
-    const handleVerdict = (kind: string) => {
-        if (activeIndex === null) return;
-        emit([{
-            event_type: 'move_made',
-            payload: { level_id: levelIdAt(activeIndex), op: 'verdict', kind },
-            client_ts: new Date().toISOString(),
-        }]);
-    };
+    const handleVerdict = (kind: string) => track('move_made', { op: 'verdict', kind });
 
-    const handleFateComplete = async (
+    const handleFateComplete = (
         result: { stars: 0 | 1 | 2 | 3; errorDeg: number; correct: boolean; timeMs: number },
-    ) => {
-        if (activeIndex === null) return;
+    ) =>
         // Метрика рекорда — промах уточнения в градусах (меньше = лучше).
-        await finishLevel(levelIdAt(activeIndex), result.stars, Math.round(result.errorDeg), {
-            error_deg: result.errorDeg, verdict_correct: result.correct, time_ms: result.timeMs,
+        finishLevel({
+            stars: result.stars,
+            metric: Math.round(result.errorDeg),
+            payload: { error_deg: result.errorDeg, verdict_correct: result.correct, time_ms: result.timeMs },
         });
-    };
-
-    const handleExit = (solved: boolean) => {
-        if (!solved && activeIndex !== null) {
-            emit([{ event_type: 'level_abandon', payload: { level_id: levelIdAt(activeIndex) }, client_ts: new Date().toISOString() }], true);
-        }
-        resetSession();
-        setActiveIndex(null);
-    };
-
-    const handleNextLevel = () => {
-        if (activeIndex === null) return;
-        const next = activeIndex + 1;
-        if (next < TOTAL) {
-            startLevel(next);
-        } else {
-            setActiveIndex(null);
-        }
-    };
 
     const aimLevel = activeIndex !== null && activeIndex < AIM_COUNT
         ? EIGEN_ARROW_LEVELS[activeIndex] : null;
@@ -157,22 +76,22 @@ const EigenArrowGamePage = () => {
                         level={aimLevel}
                         bestStars={progress[aimLevel.level_id]?.best_stars}
                         bestMetric={progress[aimLevel.level_id]?.best_metric}
-                        hasNextLevel={activeIndex! < TOTAL - 1}
+                        hasNextLevel={hasNextLevel}
                         onTick={handleTick}
                         onComplete={handleComplete}
-                        onExit={handleExit}
-                        onNextLevel={handleNextLevel}
+                        onExit={exitLevel}
+                        onNextLevel={nextLevel}
                     />
                 ) : fateLevel ? (
                     <EigenFateGame
                         key={fateLevel.level_id}
                         level={fateLevel}
                         bestMetric={progress[fateLevel.level_id]?.best_metric}
-                        hasNextLevel={activeIndex! < TOTAL - 1}
+                        hasNextLevel={hasNextLevel}
                         onVerdict={handleVerdict}
                         onComplete={handleFateComplete}
-                        onExit={handleExit}
-                        onNextLevel={handleNextLevel}
+                        onExit={exitLevel}
+                        onNextLevel={nextLevel}
                     />
                 ) : (
                     <>

@@ -12,113 +12,35 @@
 // (меньше лучше), как у «Стрелки Судьбы» метрика — число подсмотренных тиков.
 //
 // Navbar здесь не рендерим: App.tsx ставит его глобально.
-import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import BalanceScalesGame from '../components/games/BalanceScalesGame';
 import { BALANCE_LEVELS } from '../games/balanceScales/levels';
 import { opLabel, type Op } from '../games/balanceScales/engine';
-import {
-    getGameProgress, upsertGameProgress,
-    type GameProgress,
-} from '../api/studentApi';
-import { useGameTelemetry } from '../hooks/useGameTelemetry';
-
-const GAME_ID = 'balance-scales' as const;
+import { useGameLevels } from '../hooks/useGameLevels';
 
 const BalanceScalesGamePage = () => {
     const navigate = useNavigate();
 
-    const [progress, setProgress] = useState<Record<string, GameProgress>>({});
-    const [activeIndex, setActiveIndex] = useState<number | null>(null);
-
-    const loadProgress = useCallback(async () => {
-        try {
-            const rows = await getGameProgress(GAME_ID);
-            setProgress(Object.fromEntries(rows.map((p) => [p.level_id, p])));
-        } catch {
-            // Прогресс не критичен для игры — молча продолжаем без рекордов.
-        }
-    }, []);
-
-    useEffect(() => {
-        loadProgress();
-    }, [loadProgress]);
-
-    // Телеметрия пакетами: частые события копятся, границы уровня уходят
-    // сразу. Логика — в src/api/telemetryBuffer.ts.
-    const { emit, resetSession } = useGameTelemetry(GAME_ID);
-
-    const startLevel = (index: number) => {
-        const level = BALANCE_LEVELS[index];
-        resetSession(); // новая сессия на каждый заход
-        setActiveIndex(index);
-        emit([{ event_type: 'level_start', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }]);
-    };
+    // Прогресс, сессия телеметрии и переходы между уровнями — общие для всех
+    // внутренних игр, см. hooks/useGameLevels.
+    const {
+        best, activeLevel, hasNextLevel,
+        startLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('balance-scales', BALANCE_LEVELS);
 
     // Пишем и полезные ходы, и промахи: по разбору промахов видно, какие
     // операции школьники путают чаще всего (аналитика игр, admin/games-analytics).
-    const handleMove = (op: Op, helpful: boolean) => {
-        if (activeIndex === null) return;
-        const level = BALANCE_LEVELS[activeIndex];
-        emit([{
-            event_type: 'move_made',
-            payload: { level_id: level.level_id, op: opLabel(op), helpful },
-            client_ts: new Date().toISOString(),
-        }]);
-    };
+    const handleMove = (op: Op, helpful: boolean) =>
+        track('move_made', { op: opLabel(op), helpful });
 
-    const handleHint = () => {
-        if (activeIndex === null) return;
-        const level = BALANCE_LEVELS[activeIndex];
-        emit([{ event_type: 'hint_used', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }]);
-    };
+    const handleHint = () => track('hint_used');
 
-    const handleComplete = async (result: { mistakes: number; hints: number; stars: 1 | 2 | 3; timeMs: number }) => {
-        if (activeIndex === null) return;
-        const level = BALANCE_LEVELS[activeIndex];
-        const metric = result.mistakes + result.hints;
-        // Телеметрию НЕ ждём: она best-effort, а рекорд — то, что игрок увидит.
-        // Пока здесь стоял await, запрос прогресса вставал в очередь за ответом
-        // телеметрии, и перезагрузка сразу после хода теряла рекорд целиком.
-        emit(
-            [{
-                event_type: 'level_complete',
-                payload: {
-                    level_id: level.level_id, mistakes: result.mistakes,
-                    hints: result.hints, stars: result.stars, time_ms: result.timeMs,
-                },
-                client_ts: new Date().toISOString(),
-            }],
-            true,
-        );
-        try {
-            const saved = await upsertGameProgress(GAME_ID, level.level_id, result.stars, metric);
-            setProgress((prev) => ({ ...prev, [level.level_id]: saved }));
-        } catch {
-            /* прогресс не сохранился — рекорд просто не обновится */
-        }
-    };
-
-    const handleExit = (solved: boolean) => {
-        if (!solved && activeIndex !== null) {
-            const level = BALANCE_LEVELS[activeIndex];
-            emit([{ event_type: 'level_abandon', payload: { level_id: level.level_id }, client_ts: new Date().toISOString() }], true);
-        }
-        resetSession();
-        setActiveIndex(null);
-    };
-
-    const handleNextLevel = () => {
-        if (activeIndex === null) return;
-        const next = activeIndex + 1;
-        if (next < BALANCE_LEVELS.length) {
-            startLevel(next);
-        } else {
-            setActiveIndex(null);
-        }
-    };
-
-    const activeLevel = activeIndex !== null ? BALANCE_LEVELS[activeIndex] : null;
+    const handleComplete = (result: { mistakes: number; hints: number; stars: 1 | 2 | 3; timeMs: number }) =>
+        finishLevel({
+            stars: result.stars,
+            metric: result.mistakes + result.hints,
+            payload: { mistakes: result.mistakes, hints: result.hints, time_ms: result.timeMs },
+        });
 
     return (
         <div className="min-h-screen bg-white dark:bg-gray-900 transition-colors">
@@ -127,14 +49,14 @@ const BalanceScalesGamePage = () => {
                     <BalanceScalesGame
                         key={activeLevel.level_id}
                         level={activeLevel}
-                        bestStars={progress[activeLevel.level_id]?.best_stars}
-                        bestMetric={progress[activeLevel.level_id]?.best_metric}
-                        hasNextLevel={activeIndex! < BALANCE_LEVELS.length - 1}
+                        bestStars={best(activeLevel.level_id)?.best_stars}
+                        bestMetric={best(activeLevel.level_id)?.best_metric}
+                        hasNextLevel={hasNextLevel}
                         onMove={handleMove}
                         onHint={handleHint}
                         onComplete={handleComplete}
-                        onExit={handleExit}
-                        onNextLevel={handleNextLevel}
+                        onExit={exitLevel}
+                        onNextLevel={nextLevel}
                     />
                 ) : (
                     <>
@@ -153,7 +75,7 @@ const BalanceScalesGamePage = () => {
 
                         <ul className="mt-6 space-y-3">
                             {BALANCE_LEVELS.map((level, index) => {
-                                const best = progress[level.level_id];
+                                const record = best(level.level_id);
                                 return (
                                     <li key={level.level_id}>
                                         <button
@@ -169,8 +91,8 @@ const BalanceScalesGamePage = () => {
                                                 </div>
                                             </div>
                                             <div className="text-amber-500 text-sm shrink-0">
-                                                {best && best.best_stars > 0
-                                                    ? `${'★'.repeat(best.best_stars)}${'☆'.repeat(3 - best.best_stars)}`
+                                                {record && record.best_stars > 0
+                                                    ? `${'★'.repeat(record.best_stars)}${'☆'.repeat(3 - record.best_stars)}`
                                                     : <span className="text-gray-300 dark:text-gray-600">☆☆☆</span>}
                                             </div>
                                         </button>
