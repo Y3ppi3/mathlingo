@@ -1,6 +1,6 @@
 // src/hooks/useUser.ts
 import { useState, useEffect, useCallback, useRef } from 'react';
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api/studentApi';
 // Импортируем функции из исправленного LocalUserStorage
@@ -15,6 +15,9 @@ interface User {
     username: string;
     email: string;
     avatarId?: number;
+    // Учебный уровень (User.LEVELS на бэкенде). GET /api/me отдавал его и
+    // раньше — в типе просто не было, поэтому страницы его не показывали.
+    level?: 'school' | 'student' | 'advanced';
 }
 
 // Вспомогательная функция для повторных попыток запроса — обёртка над
@@ -44,6 +47,29 @@ const requestWithRetry = async <T,>(fn: () => Promise<T>, maxRetries = 3): Promi
     }
 
     throw lastError || new Error('Все попытки запроса не удались');
+};
+
+// Общий «летящий» запрос /api/me на всё приложение.
+//
+// Хук вызывают сразу несколько компонентов одной страницы (навбар, сам
+// экран, карточка профиля), и до этого каждый заводил свой запрос: на
+// /dashboard уходило четыре GET /api/me, на /profile — три. Ответ у них
+// одинаковый, а серверу каждый стоит проверки токена, выборки пользователя и
+// перевыпуска CSRF-токена в Redis.
+//
+// Кешируем только НА ВРЕМЯ ПОЛЁТА, без TTL: /api/me заодно перевыпускает
+// CSRF-токен, и держать ответ дольше запроса означало бы тихо ломать
+// мутирующие вызовы. Как только запрос завершился, следующий вызов снова
+// пойдёт на сервер.
+let inFlightMe: Promise<unknown> | null = null;
+
+const fetchMeShared = (): Promise<unknown> => {
+    if (!inFlightMe) {
+        inFlightMe = requestWithRetry(() => api.get('/api/me'))
+            .then((response) => (response as { data: unknown }).data)
+            .finally(() => { inFlightMe = null; });
+    }
+    return inFlightMe;
 };
 
 export function useUser() {
@@ -84,19 +110,18 @@ export function useUser() {
                 return localUserData;
             }
 
-            // Создаем новый контроллер для запроса
-            const controller = new AbortController();
-            activeRequestRef.current = controller;
-
             try {
                 // Через общий axios-инстанс api (не raw fetch) — см. комментарий
-                // к requestWithRetry выше.
-                const response = await requestWithRetry(() => api.get('/api/me', { signal: controller.signal }));
+                // к requestWithRetry выше. Запрос общий на все копии хука
+                // (fetchMeShared), поэтому своего AbortController здесь нет:
+                // размонтирование одного компонента не должно обрывать
+                // загрузку у остальных. Результат ненужного потребителя
+                // отсекается проверкой isMountedRef ниже.
+                const userData = await fetchMeShared() as User;
 
                 // Проверяем, что компонент все еще смонтирован
                 if (!isMountedRef.current) return null;
 
-                const userData = response.data;
                 console.log('✅ Получены данные пользователя от сервера:', userData);
 
                 // Сохраняем полученные данные через updateLocalUserData
@@ -104,9 +129,9 @@ export function useUser() {
                 setUser(userData);
                 setError(null);
                 return userData;
-            } catch (err: any) {
+            } catch (err) {
                 // Если запрос был отменен, не обрабатываем ошибку
-                if (err.name === 'AbortError' || axios.isCancel(err)) {
+                if ((err as Error)?.name === 'AbortError' || axios.isCancel(err)) {
                     console.log('Запрос был отменен');
                     return null;
                 }
@@ -115,23 +140,14 @@ export function useUser() {
 
                 if (!isMountedRef.current) return null;
 
-                // Аналогично в случае ошибки в режиме разработки
-                if (process.env.NODE_ENV === 'development') {
-                    const testUser = {
-                        id: 1,
-                        username: "Тестовый пользователь",
-                        email: "test@example.com",
-                        avatarId: 1
-                    };
-                    updateLocalUserData(testUser);
-                    setUser(testUser);
-                    setError(null);
-                    return testUser;
-                } else {
-                    setUser(null);
-                    setError('Не удалось загрузить данные пользователя');
-                    return null;
-                }
+                // Здесь в режиме разработки подставлялся выдуманный
+                // «Тестовый пользователь» с id=1: сбой /api/me выглядел как
+                // успешный вход, и любая поломка авторизации пряталась до
+                // самого продакшна. В сборку он не попадал (Vite вырезал ветку
+                // по NODE_ENV), но в деве врал — поэтому убран.
+                setUser(null);
+                setError('Не удалось загрузить данные пользователя');
+                return null;
             }
         } finally {
             if (isMountedRef.current) {
@@ -193,15 +209,18 @@ export function useUser() {
                     setForceUpdate(prev => prev + 1);
 
                     resolve({ success: true, data: updatedUserData });
-                } catch (err: any) {
-                    if (err.name === 'AbortError' || axios.isCancel(err)) {
+                } catch (err) {
+                    if ((err as Error)?.name === 'AbortError' || axios.isCancel(err)) {
                         console.log('Запрос был отменен');
                         resolve({ success: false, canceled: true });
                         return;
                     }
 
                     console.error("❌ Ошибка при обновлении профиля:", err);
-                    const message = err.response?.data?.detail || err.message || "Не удалось обновить профиль";
+                    const axiosErr = err as AxiosError<{ detail?: string }>;
+                    const message = axiosErr.response?.data?.detail
+                        || axiosErr.message
+                        || "Не удалось обновить профиль";
                     reject(new Error(message));
                 } finally {
                     activeRequestRef.current = null;

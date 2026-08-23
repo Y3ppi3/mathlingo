@@ -1,10 +1,40 @@
+// src/pages/ProfilePage.tsx
+//
+// Профиль ученика. Статистика здесь раньше была захардкожена нулями
+// («Уровень 1», «Очки 0», «Точность 0%») — страница не запрашивала ничего,
+// кроме /api/me, и противоречила дашборду того же пользователя. Теперь обе
+// страницы берут числа из одного источника — /gamification/dashboard.
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import UserAvatar from '../components/ui/UserAvatar';
 import { useUser } from '../hooks/useUser';
-import { Settings, CheckCircle, Percent, Flame, Clock } from 'lucide-react';
+import { Settings, CheckCircle, Percent, Flame, Star, Gamepad2 } from 'lucide-react';
+import { fetchStudentDashboard, StudentDashboard } from '../api/studentApi';
+
+const LEVEL_LABEL: Record<string, string> = {
+    school: 'Школьная программа',
+    student: 'Студент',
+    advanced: 'Продвинутый',
+};
+
+const plural = (n: number, one: string, few: string, many: string): string => {
+    const mod100 = n % 100;
+    if (mod100 >= 11 && mod100 <= 14) return many;
+    const mod10 = n % 10;
+    if (mod10 === 1) return one;
+    if (mod10 >= 2 && mod10 <= 4) return few;
+    return many;
+};
 
 const ProfilePage = () => {
     const { user, loading, error } = useUser();
+    const [dashboard, setDashboard] = useState<StudentDashboard | null>(null);
+
+    useEffect(() => {
+        // Статистика не критична для профиля: если не приехала, показываем
+        // карточку пользователя без цифр, а не ошибку на всю страницу.
+        fetchStudentDashboard().then(setDashboard).catch(() => setDashboard(null));
+    }, []);
 
     if (loading) {
         return (
@@ -39,11 +69,30 @@ const ProfilePage = () => {
         );
     }
 
+    const a = dashboard?.activity;
+    const dash = '—';
     const stats = [
-        { label: 'Уровень',    value: '1',   icon: <Flame       className="w-4 h-4" />, color: 'from-orange-500 to-red-500'    },
-        { label: 'Очки',       value: '0',   icon: <Clock       className="w-4 h-4" />, color: 'from-emerald-500 to-teal-500'  },
-        { label: 'Завершено',  value: '0',   icon: <CheckCircle className="w-4 h-4" />, color: 'from-indigo-500 to-blue-500'   },
-        { label: 'Точность',   value: '0%',  icon: <Percent     className="w-4 h-4" />, color: 'from-violet-500 to-purple-500' },
+        {
+            label: 'Звёзд в играх',
+            value: a ? String(a.game_stars) : dash,
+            icon: <Star className="w-4 h-4" />, color: 'from-amber-500 to-orange-500',
+        },
+        {
+            label: 'Уровней пройдено',
+            value: a ? String(a.game_levels_done) : dash,
+            icon: <Gamepad2 className="w-4 h-4" />, color: 'from-emerald-500 to-teal-500',
+        },
+        {
+            label: 'Решено заданий',
+            value: a ? String(a.total_attempts) : dash,
+            icon: <CheckCircle className="w-4 h-4" />, color: 'from-indigo-500 to-blue-500',
+        },
+        {
+            // Ноль процентов означал бы «всё неверно», а не «ещё не решал».
+            label: 'Точность',
+            value: a && a.total_attempts > 0 ? `${a.accuracy_pct}%` : dash,
+            icon: <Percent className="w-4 h-4" />, color: 'from-violet-500 to-purple-500',
+        },
     ];
 
     return (
@@ -86,10 +135,27 @@ const ProfilePage = () => {
                                 <p className="text-gray-400 dark:text-slate-400 mt-1 transition-colors">
                                     {user.email}
                                 </p>
-                                <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20 rounded-full transition-colors">
-                                    <span className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
-                                        Уровень 1
-                                    </span>
+                                {/* Раньше здесь стояло «Уровень 1» — число, не
+                                    отражавшее ничего. Показываем учебный уровень
+                                    (school/student/advanced), который ученик выбрал
+                                    сам, очки и серию дней. */}
+                                <div className="mt-3 flex flex-wrap items-center gap-2">
+                                    {user.level && (
+                                        <span className="inline-flex items-center px-3 py-1 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20 rounded-full text-xs font-medium text-indigo-600 dark:text-indigo-400 transition-colors">
+                                            {LEVEL_LABEL[user.level] ?? user.level}
+                                        </span>
+                                    )}
+                                    {a && (
+                                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-amber-50 dark:bg-amber-500/10 border border-amber-100 dark:border-amber-500/20 rounded-full text-xs font-medium text-amber-600 dark:text-amber-400 transition-colors">
+                                            {a.total_points} {plural(a.total_points, 'очко', 'очка', 'очков')}
+                                        </span>
+                                    )}
+                                    {a && a.streak_days > 0 && (
+                                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-orange-50 dark:bg-orange-500/10 border border-orange-100 dark:border-orange-500/20 rounded-full text-xs font-medium text-orange-600 dark:text-orange-400 transition-colors">
+                                            <Flame className="w-3 h-3" />
+                                            {a.streak_days} {plural(a.streak_days, 'день', 'дня', 'дней')} подряд
+                                        </span>
+                                    )}
                                 </div>
                             </div>
                         </div>

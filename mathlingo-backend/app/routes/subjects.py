@@ -26,7 +26,17 @@ def get_subjects(
     if cached is not None:
         return cached
 
-    subjects = db.query(Subject).filter(Subject.is_active == True).offset(skip).limit(limit).all()
+    # Без order_by порядок карточек на /dashboard задавала СУБД и он менялся
+    # между запросами. Сортируем по полю order (его и редактирует админка),
+    # id — тай-брейк, чтобы при равных order выдача была устойчивой.
+    subjects = (
+        db.query(Subject)
+        .filter(Subject.is_active == True)  # noqa: E712
+        .order_by(Subject.order.asc(), Subject.id.asc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
     result = [SubjectResponse.model_validate(s, from_attributes=True).model_dump(mode="json") for s in subjects]
     cache.set_json(cache_key, result, ttl=SUBJECTS_LIST_CACHE_TTL)
     return result

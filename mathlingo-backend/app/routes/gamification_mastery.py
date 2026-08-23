@@ -34,6 +34,7 @@ def get_student_dashboard(
         activity=student_dashboard.activity_stats(db, current_user.id),
         recent_activity=student_dashboard.recent_activity(db, current_user.id),
         topics_progress=student_dashboard.topics_progress(db, current_user.id),
+        games_progress=student_dashboard.games_progress(db, current_user.id),
     )
 
 

@@ -101,6 +101,10 @@ class UserResponse(UserBase):
     created_at: datetime
     avatarId: Optional[int] = None
     level: Optional[str] = None
+    # Статус профиля репетитора (draft|pending|approved|rejected) или None,
+    # если человек репетитором быть не собирался. Заполняется только в списке
+    # админки: там нужно видеть, к кому относится очередь заявок.
+    tutor_status: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -252,15 +256,27 @@ class StudentActivityStats(BaseModel):
     total_attempts: int
     accuracy_pct: int
     streak_days: int
-    total_time_hours: float
+    # Минуты, а не часы: у обычного ученика в часах выходило «0.1 ч».
+    total_time_minutes: int
     total_points: int
+    # Игры с внутренним маршрутом живут в user_game_progress, а не в
+    # attempts — без этих трёх чисел дашборд не показывал их вовсе.
+    games_played: int
+    game_levels_done: int
+    game_stars: int
 
 
 class StudentActivityItem(BaseModel):
     id: int
+    # task | exam | game | diagnostic — фронтенд по нему решает, показывать
+    # «верно/неверно» или звёзды.
+    kind: str
     title: str
     topic: str
-    is_correct: bool
+    icon: Optional[str] = None
+    # None у игрового уровня: там результат измеряется звёздами.
+    is_correct: Optional[bool] = None
+    stars: Optional[int] = None
     time_spent_ms: Optional[int] = None
     created_at: datetime
 
@@ -273,10 +289,19 @@ class StudentTopicProgress(BaseModel):
     done: int
 
 
+class StudentGamesProgress(BaseModel):
+    category: str
+    games: int
+    levels: int
+    stars: int
+    max_stars: int
+
+
 class StudentDashboardResponse(BaseModel):
     activity: StudentActivityStats
     recent_activity: List[StudentActivityItem]
     topics_progress: List[StudentTopicProgress]
+    games_progress: List[StudentGamesProgress]
 
 
 # R2 task 4: рекомендация уровня с "причиной" + временный выбор соседнего

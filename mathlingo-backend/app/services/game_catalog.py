@@ -249,6 +249,19 @@ def get_catalog() -> list[dict]:
     return CATALOG
 
 
+def entry_of(game_id: str) -> dict | None:
+    """
+    Полная запись каталога по id: название, иконка, категория. Нужна там, где
+    игру показывают человеку целиком, а не одним названием — например, лента
+    активности на дашборде берёт отсюда и иконку, и категорию как «тему».
+    None на незнакомый id.
+    """
+    for game in CATALOG:
+        if game["id"] == game_id:
+            return game
+    return None
+
+
 def title_of(game_id: str) -> str | None:
     """
     Человеческое название игры по её id. Нужно аналитике: без него админка
