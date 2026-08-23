@@ -73,13 +73,25 @@ def recompute(db: Session, user_id: int, skill_id: int) -> Optional[MasteryState
     accuracy = sum(1 for a in attempts if a.is_correct) / sample_size
     hints_rate = sum(1 for a in attempts if a.hints_used > 0) / sample_size
 
+    # Нормативы времени тянем ОДНИМ запросом. Раньше здесь был запрос на каждую
+    # попытку окна, а пересчёт запускается после каждой решённой задачи — то
+    # есть до WINDOW_SIZE лишних round-trip'ов на один ответ ученика.
+    timed = [a for a in attempts if a.time_spent_ms is not None]
+    norms: dict[int, int] = {}
+    if timed:
+        norms = {
+            task_id: seconds
+            for task_id, seconds in db.query(Task.id, Task.estimated_time_seconds)
+            .filter(Task.id.in_({a.content_id for a in timed}))
+            .all()
+            if seconds
+        }
+
     time_ratios = []
-    for a in attempts:
-        if a.time_spent_ms is None:
-            continue
-        task = db.query(Task).filter(Task.id == a.content_id).first()
-        if task and task.estimated_time_seconds:
-            time_ratios.append((a.time_spent_ms / 1000) / task.estimated_time_seconds)
+    for a in timed:
+        norm = norms.get(a.content_id)
+        if norm:
+            time_ratios.append((a.time_spent_ms / 1000) / norm)
     avg_time_ratio = sum(time_ratios) / len(time_ratios) if time_ratios else None
 
     level = _determine_level(accuracy, avg_time_ratio, hints_rate)

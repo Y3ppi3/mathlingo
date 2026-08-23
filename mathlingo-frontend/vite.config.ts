@@ -13,6 +13,14 @@ export default defineConfig({
     host: true,
     port: 5173,
   },
+  // В продакшен-сборке вырезаем отладочный вывод. В исходниках его около
+  // сотни вызовов, и часть печатала в консоль браузера чувствительное —
+  // CSRF-токен, данные профиля, ответы API. Убираем именно log/debug/trace:
+  // console.warn и console.error остаются, на них держится ErrorBoundary и
+  // диагностика реальных сбоев.
+  esbuild: {
+    pure: ['console.log', 'console.debug', 'console.trace'],
+  },
   test: {
     environment: 'jsdom',
     clearMocks: true,

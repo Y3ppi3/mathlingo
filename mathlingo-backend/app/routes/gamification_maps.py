@@ -37,38 +37,25 @@ def get_any_user(request: Request, db: Session = Depends(get_db)):
         )
 
     try:
-        # Print the token for debugging (only first 20 chars for security)
-        token_preview = token[:20] + "..." if len(token) > 20 else token
-        print(f"🔍 Verifying token: {token_preview}", flush=True)
-
-        # Print SECRET_KEY for debugging (only first few chars)
-        key_preview = SECRET_KEY[:5] + "..." if len(SECRET_KEY) > 5 else SECRET_KEY
-        print(f"🔑 Using SECRET_KEY: {key_preview}", flush=True)
-
-        # Decode with more lenient options for debugging
-        payload = jwt.decode(
-            token,
-            SECRET_KEY,
-            algorithms=[ALGORITHM],
-            options={"verify_signature": True}  # Set to False temporarily to debug if needed
-        )
+        # Здесь раньше печатались в stdout префикс SECRET_KEY, сам токен и его
+        # payload, разобранный БЕЗ проверки подписи, — отладка, пережившая свою
+        # задачу. Разбор с проверкой подписи (по умолчанию) — единственный,
+        # который тут допустим.
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
 
         user_email = payload.get("sub")
         user_role = payload.get("role")
 
-        print(f"📋 Token payload: email={user_email}, role={user_role}", flush=True)
 
         # First try to authenticate as admin if role is specified
         if user_role == "admin":
             admin = db.query(Admin).filter(Admin.email == user_email).first()
             if admin:
-                print(f"✅ Authorized as admin: {admin.email} (ID {admin.id})", flush=True)
                 return admin
 
         # If not admin or admin not found, try as regular user
         user = db.query(User).filter(User.email == user_email).first()
         if user:
-            print(f"✅ Authorized as user: {user.email} (ID {user.id})", flush=True)
             return user
 
         # If no user found with the token's email
@@ -76,25 +63,12 @@ def get_any_user(request: Request, db: Session = Depends(get_db)):
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found"
         )
-    except (jwt.exceptions.InvalidSignatureError, jwt.exceptions.PyJWTError) as e:
-        # Better error handling with specific message
-        print(f"❌ Token verification failed: {str(e)}", flush=True)
-
-        # Add more detailed diagnostics
-        try:
-            # Try to decode without verification just to see payload
-            unverified_payload = jwt.decode(
-                token,
-                options={"verify_signature": False},
-                algorithms=[ALGORITHM]
-            )
-            print(f"⚠️ Unverified payload: {unverified_payload}", flush=True)
-        except Exception as inner_e:
-            print(f"⚠️ Could not decode token even without verification: {str(inner_e)}", flush=True)
-
+    except jwt.exceptions.PyJWTError:
+        # Причину наружу не отдаём: она подсказывает подбирающему токен,
+        # насколько он близок (истёк / не та подпись / битый формат).
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Invalid authentication token: {str(e)}"
+            detail="Invalid authentication token"
         )
 
 
@@ -145,9 +119,8 @@ def get_maps_by_subject(
             pass
 
     # If admin authentication succeeded, use admin user
-    if admin_user:
-        print(f"✅ Admin access for maps: {admin_user.email} (ID {admin_user.id})", flush=True)
-    else:
+    # Админ уже опознан по Bearer-токену; иначе пробуем куку пользователя.
+    if not admin_user:
         # Try regular user authentication with cookie
         try:
             token = request.cookies.get("token")
@@ -167,11 +140,10 @@ def get_maps_by_subject(
                     detail="User not found"
                 )
 
-            print(f"✅ User access for maps: {user.email} (ID {user.id})", flush=True)
-        except (jwt.exceptions.InvalidSignatureError, jwt.exceptions.PyJWTError) as e:
+        except jwt.exceptions.PyJWTError:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=f"Invalid authentication token: {str(e)}"
+                detail="Invalid authentication token"
             )
 
     # Fetch maps for the specified subject
@@ -222,11 +194,10 @@ def get_map_data(
             if role == "admin":
                 admin_user = db.query(Admin).filter(Admin.email == email).first()
                 if admin_user:
-                    print(f"✅ Admin access to map data: {admin_user.email} (ID {admin_user.id})", flush=True)
                     user = admin_user  # Use admin as the authenticated user
-        except Exception as e:
-            print(f"⚠️ Admin token verification failed: {str(e)}", flush=True)
+        except jwt.exceptions.PyJWTError:
             # Continue to cookie check if admin auth fails
+            pass
 
     # If admin authentication failed, try regular user authentication with cookie
     if not user:
@@ -248,12 +219,10 @@ def get_map_data(
                     detail="User not found"
                 )
 
-            print(f"✅ User access to map data: {user.email} (ID {user.id})", flush=True)
-        except (jwt.exceptions.InvalidSignatureError, jwt.exceptions.PyJWTError) as e:
-            print(f"❌ Cookie token verification failed: {str(e)}", flush=True)
+        except jwt.exceptions.PyJWTError:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=f"Invalid authentication token: {str(e)}"
+                detail="Invalid authentication token"
             )
 
     # Now that authentication is handled, proceed with the original function logic
@@ -312,16 +281,34 @@ def get_map_data(
             elif location.unlocked_by_location_id in completed_locations:
                 unlocked_locations.append(location.id)
 
-    # Get task groups for each location
+    # Группы и задания — два запроса на всю карту, а не по запросу на локацию и
+    # ещё по одному на группу. На карте из 10 локаций по 3 группы это было
+    # больше сорока round-trip'ов на одно открытие карты.
+    location_ids = [loc.id for loc in locations]
+    groups_by_location: dict[int, list] = {}
+    task_ids_by_group: dict[int, list] = {}
+    if location_ids:
+        all_groups = db.query(TaskGroup).filter(TaskGroup.location_id.in_(location_ids)).all()
+        for g in all_groups:
+            groups_by_location.setdefault(g.location_id, []).append(g)
+
+        group_ids = [g.id for g in all_groups]
+        if group_ids:
+            rows = (
+                db.query(Task.task_group_id, Task.id)
+                .filter(Task.task_group_id.in_(group_ids))
+                .all()
+            )
+            for group_id, task_id in rows:
+                task_ids_by_group.setdefault(group_id, []).append(task_id)
+
     location_data = []
     for location in locations:
-        task_groups = db.query(TaskGroup).filter(TaskGroup.location_id == location.id).all()
+        task_groups = groups_by_location.get(location.id, [])
 
-        # Get tasks for each group
         task_group_data = []
         for group in task_groups:
-            tasks = db.query(Task).filter(Task.task_group_id == group.id).all()
-            task_ids = [task.id for task in tasks]
+            task_ids = task_ids_by_group.get(group.id, [])
 
             task_group_data.append({
                 "id": group.id,

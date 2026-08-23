@@ -188,7 +188,6 @@ def delete_location(
         return {"status": "success", "detail": "Локация и все связанные данные успешно удалены"}
     except Exception as e:
         db.rollback()
-        print(f"Error deleting location: {str(e)}")
         raise HTTPException(
             status_code=500,
             detail=f"Ошибка при удалении локации: {str(e)}"
@@ -294,7 +293,6 @@ def delete_task_group(
         return {"status": "success", "detail": "Группа заданий успешно удалена"}
     except Exception as e:
         db.rollback()
-        print(f"Error deleting task group: {str(e)}")
         raise HTTPException(
             status_code=500,
             detail=f"Ошибка при удалении группы заданий: {str(e)}"
@@ -475,7 +473,6 @@ def delete_adventure_map(
 
     except Exception as e:
         db.rollback()
-        print(f"Error deleting adventure map: {str(e)}")
         raise HTTPException(
             status_code=500,
             detail=f"Ошибка при удалении карты: {str(e)}"

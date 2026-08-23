@@ -2,8 +2,22 @@
 import { getCurrentUser } from '../api/studentApi';
 import { API_BASE } from '../config/apiBase';
 
+// Ответ бэкенда на вход. Раньше стояло Promise<any>, и любая опечатка в поле
+// проходила молча до самого рантайма.
+export interface LoginResponse {
+    id: number;
+    username: string;
+    email: string;
+    [key: string]: unknown;
+}
+
+export interface AdminLoginResponse extends LoginResponse {
+    token: string;
+    role: AdminRole;
+}
+
 // Функции для обычных пользователей
-export const login = async (email: string, password: string): Promise<any> => {
+export const login = async (email: string, password: string): Promise<LoginResponse> => {
     try {
         const response = await fetch(`${API_BASE}/api/login/`, {
             method: "POST",
@@ -26,7 +40,7 @@ export const login = async (email: string, password: string): Promise<any> => {
     }
 };
 
-export const register = async (username: string, email: string, password: string): Promise<any> => {
+export const register = async (username: string, email: string, password: string): Promise<LoginResponse> => {
     try {
         const response = await fetch(`${API_BASE}/api/register/`, {
             method: "POST",
@@ -70,7 +84,7 @@ export const isAuthenticated = async (): Promise<boolean> => {
     try {
         await getCurrentUser();
         return true;
-    } catch (err) {
+    } catch {
         return false;
     }
 };
@@ -78,7 +92,7 @@ export const isAuthenticated = async (): Promise<boolean> => {
 // Функции для администраторов - переименованы, чтобы избежать конфликтов
 export type AdminRole = 'superadmin' | 'content_manager' | 'teacher';
 
-export const adminLogin = async (email: string, password: string): Promise<any> => {
+export const adminLogin = async (email: string, password: string): Promise<AdminLoginResponse> => {
     try {
         const response = await fetch(`${API_BASE}/admin/login`, {
             method: "POST",

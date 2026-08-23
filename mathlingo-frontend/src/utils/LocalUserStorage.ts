@@ -83,7 +83,7 @@ export const getDisplayUserData = () => {
     try {
         const data = sessionStorage.getItem('user_display_data');
         return data ? JSON.parse(data) : null;
-    } catch (e) {
+    } catch {
         return null;
     }
 };

@@ -144,7 +144,9 @@ const GamificationPanel = () => {
         try {
             const r = await deleteAdventureMap(mapId);
             if (r?.status === 'confirmation_required') {
-                const { locations_count, task_groups_count } = r.related_data;
+                // related_data может не прийти — раньше деструктуризация в этом
+                // случае падала и удаление молча обрывалось на ошибке.
+                const { locations_count = 0, task_groups_count = 0 } = r.related_data ?? {};
                 if (!confirm(`Будет удалено:\n— ${locations_count} локаций\n— ${task_groups_count} групп заданий\n\nПродолжить?`)) return;
                 await deleteAdventureMap(mapId, true);
             }

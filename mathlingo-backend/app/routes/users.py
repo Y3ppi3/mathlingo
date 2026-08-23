@@ -133,8 +133,6 @@ def update_user_profile(
     """Обновление данных профиля пользователя"""
     changes_made = False
 
-    print(f"Запрос на обновление профиля: {data.dict()}")
-    print(f"Текущий пользователь: {user.id}, {user.username}")
 
     # Проверка и обновление имени пользователя (только если оно указано в запросе)
     if hasattr(data, 'username') and data.username is not None:
@@ -145,7 +143,6 @@ def update_user_profile(
 
             user.username = data.username
             changes_made = True
-            print(f"Имя пользователя обновлено: {data.username}")
 
     # Обновление аватарки - только если поле явно присутствует в запросе
     if hasattr(data, 'avatarId'):
@@ -157,7 +154,6 @@ def update_user_profile(
                 if user.avatar_id != data.avatarId:
                     user.avatar_id = data.avatarId
                     avatar_changed = True
-                    print(f"Аватар обновлен: {data.avatarId}")
             else:
                 raise HTTPException(status_code=400, detail="Недопустимый ID аватарки")
         else:
@@ -165,7 +161,6 @@ def update_user_profile(
             if user.avatar_id is not None:
                 user.avatar_id = None
                 avatar_changed = True
-                print("Аватар удален")
 
         changes_made = changes_made or avatar_changed
 
@@ -173,11 +168,7 @@ def update_user_profile(
     if changes_made:
         db.commit()
         db.refresh(user)
-        print("Изменения сохранены в базе данных")
-    else:
-        print("Нет изменений для сохранения")
 
-    print(f"Обновлённые данные: username={user.username}, avatar_id={user.avatar_id}")
 
     # Возвращаем обновленные данные в формате, совместимом с /api/me
     return {

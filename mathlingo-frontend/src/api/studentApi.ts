@@ -172,37 +172,12 @@ export const confirmPasswordReset = async (token: string, newPassword: string): 
 
 // --- Функции для администраторов ---
 
-export const loginAdmin = async (email: string, password: string) => {
-    try {
-        const response = await api.post("/admin/login", { email, password });
-        return response.data;
-    } catch (error) {
-        console.error("Ошибка входа администратора:", error);
-        throw error;
-    }
-};
-
-export const registerAdmin = async (username: string, email: string, password: string) => {
-    try {
-        const response = await api.post("/admin/register", { username, email, password });
-        return response.data;
-    } catch (error) {
-        console.error("Ошибка регистрации администратора:", error);
-        throw error;
-    }
-};
+// Здесь жили loginAdmin/registerAdmin/fetchAllUsers/fetchAllTasks — обращения
+// к /admin/* через СТУДЕНЧЕСКИЙ инстанс, который не подставляет Bearer-токен
+// админа. Ими никто не пользовался (иначе бы сломалось), а рабочие версии
+// лежат в api/adminApi.ts. Убраны, чтобы не оказаться подхваченными по ошибке.
 
 // --- Функции для работы с заданиями ---
-
-export const fetchAllTasks = async () => {
-    try {
-        const response = await api.get("/admin/tasks");
-        return response.data;
-    } catch (error) {
-        console.error("Ошибка получения заданий:", error);
-        throw error;
-    }
-};
 
 export const fetchTaskById = async (taskId: number) => {
     try {
@@ -263,16 +238,6 @@ export const getUserTasks = async () => {
         return response.data;
     } catch (error) {
         console.error("Ошибка получения заданий пользователя:", error);
-        throw error;
-    }
-};
-
-export const fetchAllUsers = async () => {
-    try {
-        const response = await api.get("/admin/users");
-        return response.data;
-    } catch (error) {
-        console.error("Ошибка получения пользователей:", error);
         throw error;
     }
 };
@@ -652,15 +617,26 @@ export interface StudentActivityStats {
     total_attempts: number;
     accuracy_pct: number;
     streak_days: number;
-    total_time_hours: number;
+    // Минуты, а не часы: в часах у обычного ученика выходило «0.1 ч».
+    total_time_minutes: number;
     total_points: number;
+    // Игры с внутренним маршрутом лежат в user_game_progress, а не в attempts.
+    games_played: number;
+    game_levels_done: number;
+    game_stars: number;
 }
+
+export type ActivityKind = 'task' | 'exam' | 'game' | 'diagnostic';
 
 export interface StudentActivityItem {
     id: number;
+    kind: ActivityKind;
     title: string;
     topic: string;
-    is_correct: boolean;
+    icon: string | null;
+    // null у игрового уровня: там результат измеряется звёздами.
+    is_correct: boolean | null;
+    stars: number | null;
     time_spent_ms: number | null;
     created_at: string;
 }
@@ -673,10 +649,19 @@ export interface StudentTopicProgress {
     done: number;
 }
 
+export interface StudentGamesProgress {
+    category: string;
+    games: number;
+    levels: number;
+    stars: number;
+    max_stars: number;
+}
+
 export interface StudentDashboard {
     activity: StudentActivityStats;
     recent_activity: StudentActivityItem[];
     topics_progress: StudentTopicProgress[];
+    games_progress: StudentGamesProgress[];
 }
 
 export const fetchStudentDashboard = async (): Promise<StudentDashboard> => {

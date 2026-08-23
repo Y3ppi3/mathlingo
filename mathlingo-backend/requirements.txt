@@ -1,15 +1,20 @@
-fastapi
-uvicorn
-sqlalchemy
-psycopg2-binary
-alembic
-pydantic
-python-dotenv
+# Версии закреплены по тому, что реально стоит в рабочем образе и на чём
+# зелёные 454 теста. Без пинов `pip install -r` на чистой машине мог
+# поставить другой FastAPI/SQLAlchemy/Pydantic — мажорный скачок pydantic
+# или sqlalchemy ломает приложение молча, уже после сборки.
+# Обновлять осознанно: поднять версию здесь и прогнать тесты.
+fastapi==0.141.1
+uvicorn==0.52.1
+sqlalchemy==2.0.51
+psycopg2-binary==2.9.12
+alembic==1.19.1
+pydantic==2.13.4
+python-dotenv==1.2.2
 passlib[bcrypt]==1.7.4
-pyjwt
+pyjwt==2.13.0
 bcrypt==4.1.2
-pydantic[email]
-python-jose[cryptography]
-python-multipart
-bleach
-redis
+pydantic[email]==2.13.4
+python-jose[cryptography]==3.5.0
+python-multipart==0.0.32
+bleach==6.4.0
+redis==8.1.0

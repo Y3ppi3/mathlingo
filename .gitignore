@@ -46,3 +46,10 @@ logs/
 # OS
 .DS_Store
 Thumbs.db
+
+# Локальный конфиг панели управления: машинные пути, у каждой копии свои.
+config.json
+
+# Дамп и отладочный лог бэкенда: локальные артефакты, в репозитории им не место.
+mathlingo-backend/debug.log
+mathlingo-backend/backup.sql
