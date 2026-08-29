@@ -18,6 +18,7 @@ mathlingo-backend/.venv
 
 # Секреты и локальное состояние
 **/.env
+.env.prod
 config.json
 mathlingo-backend/logs
 mathlingo-backend/debug.log

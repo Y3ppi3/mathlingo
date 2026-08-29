@@ -3,6 +3,8 @@
 .env
 .env.local
 .env.*.local
+# Окружение демо-стенда (docker-compose.prod.yml) — пароли и SECRET_KEY.
+.env.prod
 
 # Python
 __pycache__/

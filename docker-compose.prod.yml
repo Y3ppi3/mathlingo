@@ -1,0 +1,98 @@
+# Демо-стенд целиком на своей машине: приложение, база и Redis.
+#
+# Зачем это существует, если есть render.yaml. Панели Render, Neon и Upstash
+# недоступны из некоторых сетей — вход в них просто не проходит. Здесь всё
+# крутится локально, а наружу смотрит туннель Cloudflare: публичный адрес с
+# HTTPS без аренды сервера и без открытия портов на роутере (домашний IP при
+# этом не светится — соединение туннель устанавливает сам, изнутри наружу).
+#
+# Плата за бесплатность: пока машина выключена, стенд недоступен.
+#
+#     cp .env.prod.example .env.prod   # и заполнить
+#     docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# Наружу — см. профили tunnel-quick и tunnel в конце файла.
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: mathlingo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD в .env.prod}
+      POSTGRES_DB: mathlingo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Приложение на старте накатывает миграции, поэтому ждать базу нужно не по
+    # факту запуска контейнера, а по готовности принимать соединения.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mathlingo -d mathlingo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    # Обёртка в app/services/cache.py запасного пути не имеет: без Redis падает
+    # не кэш, а запрос целиком — на нём же держится проверка CSRF.
+    volumes:
+      - redisdata:/data
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    environment:
+      # production: кука Secure + SameSite=strict. Снаружи страница отдаётся по
+      # HTTPS (сертификат терминируется на стороне Cloudflare), так что Secure
+      # браузер устраивает, а один origin снимает вопрос SameSite.
+      APP_ENV: production
+      SECRET_KEY: ${SECRET_KEY:?задайте SECRET_KEY в .env.prod}
+      DATABASE_URL: postgresql://mathlingo:${POSTGRES_PASSWORD}@db:5432/mathlingo
+      REDIS_URL: redis://redis:6379/0
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?задайте DEMO_PASSWORD в .env.prod}
+      DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-}
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+      DB_POOL_SIZE: 5
+      DB_MAX_OVERFLOW: 5
+    ports:
+      # Наружу порт не публикуется — только на локальный интерфейс. В интернет
+      # ведёт туннель, а не проброс порта.
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  # Быстрый туннель: случайный адрес вида https://<слова>.trycloudflare.com,
+  # аккаунт не нужен. Адрес меняется при каждом перезапуске — годится
+  # посмотреть и показать, не годится как постоянная ссылка.
+  #
+  #     docker compose -f docker-compose.prod.yml --env-file .env.prod \
+  #         --profile tunnel-quick up -d
+  #     docker compose -f docker-compose.prod.yml logs tunnel-quick
+  tunnel-quick:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel-quick"]
+    command: tunnel --no-autoupdate --url http://app:8000
+    depends_on: [app]
+    restart: unless-stopped
+
+  # Постоянный туннель на свой домен. Требует TUNNEL_TOKEN из панели Cloudflare
+  # (Zero Trust → Networks → Tunnels), домен при этом должен обслуживаться
+  # неймсерверами Cloudflare.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?задайте TUNNEL_TOKEN в .env.prod}
+    depends_on: [app]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
