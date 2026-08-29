@@ -1,20 +1,29 @@
 import os
+import re
 import sys
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from logging.config import fileConfig
-from sqlalchemy import engine_from_config, pool, create_engine
+from sqlalchemy import engine_from_config, pool
 from alembic import context
 from dotenv import load_dotenv
 from app.database import Base
-from app.models import User, Task
+import app.models  # noqa: F401 - импорт регистрирует модели в Base.metadata
 
 load_dotenv()
-print("DATABASE_URL:", os.getenv("DATABASE_URL"))
 
+DATABASE_URL = os.getenv("DATABASE_URL")
+if not DATABASE_URL:
+    raise SystemExit("DATABASE_URL не задан - накатывать миграции не на что")
+
+# Адрес базы в лог пишем без пароля. Логи деплоя видит каждый, у кого есть
+# доступ к панели хостинга, а хостинг их ещё и хранит; раньше здесь печаталась
+# строка подключения целиком, вместе с паролем. Хост и имя базы оставляем -
+# по ним видно, куда именно ушли миграции, и это самая частая ошибка в настройке.
+print("DATABASE_URL:", re.sub(r":[^:@/]*@", ":***@", DATABASE_URL, count=1), flush=True)
 
 config = context.config
-config.set_main_option("sqlalchemy.url", os.getenv("DATABASE_URL"))
+config.set_main_option("sqlalchemy.url", DATABASE_URL)
 
 target_metadata = Base.metadata
 
