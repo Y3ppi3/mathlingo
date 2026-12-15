@@ -1,158 +1,180 @@
-// src/context/AuthContext.tsx (улучшенный)
-import { createContext, useContext, useEffect, useState } from "react";
+// src/context/AuthContext.tsx
+//
+// Единственный источник правды о сессии студента И о его профиле.
+//
+// Раньше профиль жил в нескольких местах сразу: у каждой копии useUser был
+// свой useState, засеянный из кеша в localStorage, а AuthContext знал только
+// флаг isAuthenticated. Отсюда два бага:
+//   - BUG-002: после входа шапка показывала заглушку вместо аватара. login()
+//     не загружал профиль, в dev-режиме ещё и рассылал ответ /api/login/
+//     ({message: …}) как «данные пользователя», а кеш в localStorage
+//     переживал истёкшую сессию — после повторного входа (или входа в другой
+//     аккаунт) компоненты брали устаревший/чужой профиль и не перезапрашивали.
+//   - NAV-006: при наличии кеша в localStorage сессия сразу считалась
+//     действующей, до ответа сервера.
+// Теперь статус и профиль появляются только из ответа GET /api/me и
+// хранятся здесь, в памяти. Токен сессии — по-прежнему только httpOnly-кука.
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { clearLocalUserData, saveLocalUserData } from "../utils/LocalUserStorage";
+import { clearLocalUserData } from "../utils/LocalUserStorage";
 import { api } from "../api/studentApi";
 import { API_BASE } from "../config/apiBase";
+import { broadcastAuthChanged, onAuthChangedElsewhere, onSessionExpired } from "./authSignal";
 
-// Интерфейс для данных пользователя
-interface UserData {
+export interface AuthUser {
     id: number;
     username: string;
     email: string;
-    avatarId?: number;
+    // null — аватар снят; undefined — поле не пришло.
+    avatarId?: number | null;
+    // Учебный уровень (User.LEVELS на бэкенде).
+    level?: 'school' | 'student' | 'advanced';
 }
 
-// Интерфейс для контекста аутентификации
+export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
+
 interface AuthContextType {
+    status: AuthStatus;
+    // Совместимость со старым API: null — сессия ещё проверяется.
     isAuthenticated: boolean | null;
-    login: (userData?: UserData) => Promise<void>;
+    user: AuthUser | null;
+    // Вызывается после успешного POST /api/login/: подтягивает профиль.
+    // Возвращает false, если сессию подтвердить не удалось.
+    login: () => Promise<boolean>;
     logout: () => Promise<void>;
-    refreshAuth: () => Promise<boolean>;
+    // Перечитать сессию и профиль с сервера; возвращает профиль или null.
+    refreshAuth: () => Promise<AuthUser | null>;
+    // Положить свежий профиль (например, из ответа PUT /api/me/update).
+    setUser: (user: AuthUser) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Базовый URL API — единый резолвер (см. config/apiBase).
-const API_URL = API_BASE;
+// Ключ, который раньше ставился в dev-режиме ('dev_token') — подчищаем.
+const LEGACY_AUTH_TOKEN_KEY = 'mathlingo_auth_token';
 
-// Ключ для хранения токена в localStorage
-const AUTH_TOKEN_KEY = 'mathlingo_auth_token';
+// Старые версии клиента кешировали профиль (id, email, аватар) в
+// localStorage. Он больше не читается — удаляем, чтобы не оставлять
+// персональные данные в браузере после выхода/истечения сессии.
+// clearLocalUserData молча ничего не делает, если «занят» её lock-ключ, —
+// поэтому снимаем его заранее.
+function purgeLegacyProfileCache() {
+    try {
+        localStorage.removeItem('mathlingo_update_lock');
+        clearLocalUserData();
+        localStorage.removeItem(LEGACY_AUTH_TOKEN_KEY);
+        sessionStorage.removeItem('user_display_data');
+    } catch {
+        // storage может быть недоступен (приватный режим) — не критично.
+    }
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-    const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+    const [status, setStatus] = useState<AuthStatus>('loading');
+    const [user, setUserState] = useState<AuthUser | null>(null);
     const navigate = useNavigate();
 
-    useEffect(() => {
-        const checkAuth = async () => {
-            // Сначала проверяем localStorage на наличие данных пользователя
-            // для быстрого восстановления состояния
-            const hasUserData = localStorage.getItem('user_username') !== null &&
-                localStorage.getItem('user_id') !== null;
+    // Поколение сессии: увеличивается при выходе. Ответ /api/me, пришедший
+    // после logout (или от предыдущего входа), не должен «воскресить» профиль.
+    const generationRef = useRef(0);
+    // Один «летящий» /api/me на всё приложение (StrictMode, параллельные
+    // вызовы login/refresh).
+    const inFlightRef = useRef<Promise<AuthUser | null> | null>(null);
 
-            if (hasUserData) {
-                // Если есть данные пользователя, считаем его авторизованным
-                // без лишнего запроса к API
-                console.log("✅ Найдены локальные данные пользователя, устанавливаем isAuthenticated=true");
-                setIsAuthenticated(true);
-            }
-
-            // Всё равно запускаем полную проверку для синхронизации с сервером
-            const result = await refreshAuth();
-            console.log(`Проверка аутентификации: ${result ? 'авторизован' : 'не авторизован'}`);
-        };
-
-        checkAuth();
+    const refreshAuth = useCallback((): Promise<AuthUser | null> => {
+        if (inFlightRef.current) return inFlightRef.current;
+        const generation = generationRef.current;
+        // Через общий axios-инстанс: его перехватчик забирает X-CSRF-Token,
+        // который бэкенд выдаёт именно на GET /api/me.
+        const request = api.get<AuthUser>("/api/me")
+            .then((response) => {
+                if (generation !== generationRef.current) return null;
+                setUserState(response.data);
+                setStatus('authenticated');
+                return response.data;
+            })
+            .catch(() => {
+                // 401 (нет сессии / истекла / отозвана) и сетевые ошибки —
+                // пользователь не авторизован.
+                if (generation !== generationRef.current) return null;
+                setUserState(null);
+                setStatus('unauthenticated');
+                purgeLegacyProfileCache();
+                return null;
+            })
+            .finally(() => {
+                if (inFlightRef.current === request) inFlightRef.current = null;
+            });
+        inFlightRef.current = request;
+        return request;
     }, []);
 
-    // Функция обновления статуса аутентификации
-    // Изменить логику проверки авторизации и получения данных пользователя
+    useEffect(() => {
+        void refreshAuth();
+    }, [refreshAuth]);
 
-    const refreshAuth = async (): Promise<boolean> => {
+    // Вход/выход в другой вкладке: перечитываем сессию, отбрасывая
+    // «летящий» запрос старой сессии. Профиль в канал не передаётся.
+    useEffect(() => onAuthChangedElsewhere(() => {
+        generationRef.current += 1;
+        inFlightRef.current = null;
+        void refreshAuth();
+    }), [refreshAuth]);
+
+    // 401 на обычном API-запросе: сессия истекла посреди работы.
+    const statusRef = useRef(status);
+    useEffect(() => { statusRef.current = status; }, [status]);
+    useEffect(() => onSessionExpired(() => {
+        if (statusRef.current === 'authenticated') void refreshAuth();
+    }), [refreshAuth]);
+
+    const login = useCallback(async (): Promise<boolean> => {
+        // Кука уже выставлена ответом /api/login/; профиль прошлого аккаунта
+        // (если он почему-то остался) сбрасываем до загрузки нового.
+        generationRef.current += 1;
+        inFlightRef.current = null;
+        setUserState(null);
+        purgeLegacyProfileCache();
+        const profile = await refreshAuth();
+        if (profile) broadcastAuthChanged();
+        return profile !== null;
+    }, [refreshAuth]);
+
+    const logout = useCallback(async (): Promise<void> => {
+        generationRef.current += 1;
+        inFlightRef.current = null;
         try {
-            // Через общий axios-инстанс (не raw fetch) — его перехватчик в
-            // api/studentApi.ts читает заголовок X-CSRF-Token из ответа и
-            // сохраняет его для последующих мутирующих запросов (submit-
-            // answer, submit-attempt и т.д.). Raw fetch() этот заголовок
-            // просто отбрасывал: токен на сервере выпускался на каждый
-            // /api/me, но фронтенд его никогда не читал — из-за этого
-            // ПЕРВЫЙ мутирующий запрос в сессии (например, первая же
-            // сыгранная игра) молча падал с 403 "CSRF-токен отсутствует",
-            // проглоченным в .catch(console.error) вызывающих компонентов.
-            const response = await api.get("/api/me");
-            const userData = response.data;
-
-            setIsAuthenticated(true);
-            window.dispatchEvent(new CustomEvent('userDataUpdated', {
-                detail: userData
-            }));
-            return true;
-        } catch {
-            // 401 (не авторизован) и сетевые ошибки — тот же исход, что и
-            // раньше при response.ok === false: считаем пользователя не
-            // авторизованным.
-            setIsAuthenticated(false);
-            return false;
-        }
-    };
-
-    // Функция входа пользователя
-    const login = async (userData?: UserData): Promise<void> => {
-        // Login.tsx логинится через raw fetch (не через общий axios-инстанс
-        // api), а /api/login/ в любом случае не выдаёт CSRF-токен — это
-        // делает только GET /api/me. Без этого вызова токен подхватывался
-        // бы только на первом мутирующем запросе (submit-attempt) через
-        // retry в studentApi.ts — рабочий, но лишний лишний круг с 403 в
-        // логах сразу после входа.
-        api.get('/api/me').catch(() => {});
-
-        return new Promise<void>((resolve) => {
-            setIsAuthenticated(true);
-
-            // Если предоставлены данные пользователя, сохраняем их
-            if (userData && process.env.NODE_ENV === 'development') {
-                console.log('Сохранение данных пользователя при входе:', userData);
-                saveLocalUserData(userData);
-
-                // Сохраняем токен (временное решение для разработки)
-                localStorage.setItem(AUTH_TOKEN_KEY, 'dev_token');
-            }
-
-            // Используем setTimeout, чтобы дать состоянию обновиться перед навигацией
-            setTimeout(() => {
-                resolve();
-            }, 100);
-        });
-    };
-
-    // Функция выхода пользователя
-    const logout = async (): Promise<void> => {
-        try {
-            // Очищаем локальное хранилище
-            clearLocalUserData();
-            localStorage.removeItem(AUTH_TOKEN_KEY);
-
-            // Запрос на сервер обязателен в любом окружении — httpOnly
-            // cookie "token" может удалить только бэкенд (JS её не видит).
-            // Раньше в dev-режиме этот вызов пропускался, из-за чего
-            // реальная сессия на сервере не завершалась: после "выхода"
-            // куки оставались валидными, и следующая полная перезагрузка
-            // страницы снова аутентифицировала пользователя (найдено как
-            // баг — https://.../404 после logout вело в /profile).
-            await fetch(`${API_URL}/api/logout/`, {
+            // httpOnly-куку может удалить только бэкенд.
+            await fetch(`${API_BASE}/api/logout/`, {
                 method: "POST",
                 credentials: "include",
                 headers: { "Content-Type": "application/json" },
             });
-
-            setIsAuthenticated(false);
-            navigate("/login");
         } catch (error) {
             console.error("Ошибка при выходе:", error);
-
-            // Даже при ошибке, считаем пользователя вышедшим
-            clearLocalUserData();
-            localStorage.removeItem(AUTH_TOKEN_KEY);
-            setIsAuthenticated(false);
-            navigate("/login");
         }
-    };
+        setUserState(null);
+        setStatus('unauthenticated');
+        purgeLegacyProfileCache();
+        broadcastAuthChanged();
+        navigate("/login");
+    }, [navigate]);
 
-    return (
-        <AuthContext.Provider value={{ isAuthenticated, login, logout, refreshAuth }}>
-            {children}
-        </AuthContext.Provider>
-    );
+    const setUser = useCallback((next: AuthUser) => {
+        setUserState(next);
+    }, []);
+
+    const value = useMemo<AuthContextType>(() => ({
+        status,
+        isAuthenticated: status === 'loading' ? null : status === 'authenticated',
+        user,
+        login,
+        logout,
+        refreshAuth,
+        setUser,
+    }), [status, user, login, logout, refreshAuth, setUser]);
+
+    return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

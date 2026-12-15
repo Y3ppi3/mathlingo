@@ -8,7 +8,7 @@ import ThemeToggle from '../ui/ThemeToggle';
 interface UserMenuProps {
     username: string;
     email: string;
-    avatarId?: number;
+    avatarId?: number | null;
     onLogout: () => void;
     onClose: () => void;
     isOpen: boolean;

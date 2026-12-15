@@ -35,8 +35,12 @@ const Login = () => {
                 throw new Error(errorData.detail || "Неверный email или пароль");
             }
 
-            const userData = await response.json();
-            await login(userData);
+            // Ответ /api/login/ — только {message}; профиль (в т.ч. аватар)
+            // загружает login() через GET /api/me до перехода на /dashboard,
+            // чтобы шапка сразу показала актуальные данные.
+            if (!(await login())) {
+                throw new Error("Не удалось загрузить профиль. Попробуйте ещё раз.");
+            }
             navigate("/dashboard");
         } catch (err: unknown) {
             setError(err instanceof Error ? err.message : "Неизвестная ошибка");

@@ -43,7 +43,7 @@ const ProfileSettingsPage = () => {
 
     useEffect(() => {
         if (user) {
-            const userData = { username: user.username, avatarId: user.avatarId };
+            const userData = { username: user.username, avatarId: user.avatarId ?? undefined };
             setFormData(userData);
             setOriginalData(userData);
         }
@@ -87,7 +87,7 @@ const ProfileSettingsPage = () => {
 
             const freshUser = await refreshUserData();
             if (freshUser && isMounted.current) {
-                const freshData = { username: freshUser.username, avatarId: freshUser.avatarId };
+                const freshData = { username: freshUser.username, avatarId: freshUser.avatarId ?? undefined };
                 setFormData(freshData);
                 setOriginalData(freshData);
                 setFormKey(Date.now());

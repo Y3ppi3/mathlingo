@@ -1,6 +1,7 @@
 // src/api/studentApi.ts
 import axios from "axios";
 import { clearLocalUserData } from "../utils/LocalUserStorage";
+import { notifySessionExpired } from "../context/authSignal";
 import { API_BASE } from "../config/apiBase";
 import { fetchCsrfToken, installCsrf } from "./csrf";
 
@@ -35,6 +36,19 @@ api.interceptors.response.use(
         ) {
             clearLocalUserData();
             window.location.href = '/account-deactivated';
+        }
+
+        // Сессия истекла/отозвана посреди работы — просим AuthProvider
+        // перепроверить её (он сам запросит /api/me и станет «гостем»).
+        // /api/me исключён: это и есть проверка, иначе получится цикл;
+        // эндпоинты входа/регистрации отвечают 401 на неверный пароль.
+        const url: string = error.config?.url ?? '';
+        if (
+            error.response?.status === 401 &&
+            url !== '/api/me' &&
+            !/\/api\/(login|register|forgot-password|reset-password)/.test(url)
+        ) {
+            notifySessionExpired();
         }
 
         return Promise.reject(error);

@@ -44,6 +44,16 @@ TEST_REPORT, PRODUCTION_READINESS).
 * Tests no longer depend on the developer's `.env` (QA-001).
 * `HEAD` requests on the app shell return 200 instead of 405 (INFRA-006).
 
+* **BUG-001:** The header logo leads to `/dashboard` for a signed-in user and
+  to `/` for a guest. While the session is being checked, clicking it does
+  nothing.
+* **BUG-002:** The avatar shows right after login, with no reload. The
+  profile now lives in one place (`AuthContext`) and is loaded only from
+  `GET /api/me`. The profile cache in `localStorage` is gone (it outlived the
+  session and showed another account's data). A sign-in or sign-out in
+  another tab, or an expired session mid-use, makes the app re-check the
+  session. If the avatar image fails to load, the initial is shown instead.
+
 ### Dependencies
 
 * `pyjwt` 2.13.0 → 2.15.1; `argon2-cffi` added; unused `python-jose` removed.

@@ -7,10 +7,6 @@ import App from "./App";
 import { AuthProvider } from "./context/AuthContext";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./context/ThemeContext";
-import { initUserDataSync } from "./utils/LocalUserStorage";
-
-// Инициализируем синхронизацию данных пользователя между вкладками
-initUserDataSync();
 
 createRoot(document.getElementById("root")!).render(
     <StrictMode>

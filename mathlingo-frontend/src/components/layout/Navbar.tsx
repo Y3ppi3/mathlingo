@@ -19,8 +19,12 @@ const NAV_LINKS: { to: string; label: string; icon: JSX.Element }[] = [
 ];
 
 function Navbar() {
-    const { isAuthenticated, logout } = useAuth();
+    const { status, isAuthenticated, logout } = useAuth();
     const { user, loading } = useUser();
+    // Куда ведёт логотип: гостю — на лендинг, вошедшему — в кабинет (BUG-001).
+    // Пока сессия проверяется, цель неизвестна — клик ничего не делает,
+    // чтобы не увести на лендинг пользователя, который на самом деле вошёл.
+    const logoTo = status === 'authenticated' ? '/dashboard' : '/';
     const { pathname } = useLocation();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     // Отдельное состояние для мобильного меню-«бургера» (не путать с меню под аватаром).
@@ -65,7 +69,12 @@ function Navbar() {
                                 {isNavOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
                             </button>
                         )}
-                        <Link to="/" className="flex items-center gap-2.5 group">
+                        <Link
+                            to={logoTo}
+                            onClick={(e) => { if (status === 'loading') e.preventDefault(); }}
+                            aria-label={status === 'authenticated' ? 'MathLingo — личный кабинет' : 'MathLingo — на главную'}
+                            className="flex items-center gap-2.5 group"
+                        >
                             <img
                                 src={logo}
                                 alt="MathLingo"
@@ -102,7 +111,15 @@ function Navbar() {
 
                     {/* Правая часть: аватар или кнопки входа */}
                     <div className="relative">
-                        {isAuthenticated ? (
+                        {status === 'loading' ? (
+                            // Сессия ещё проверяется: ни кнопок входа (мелькали
+                            // у вошедшего пользователя), ни заглушки аватара.
+                            <div
+                                className="h-9 w-9 rounded-full bg-gray-200 dark:bg-gray-700 animate-pulse"
+                                role="status"
+                                aria-label="Загрузка профиля"
+                            />
+                        ) : isAuthenticated ? (
                             <>
                                 <button
                                     type="button"
