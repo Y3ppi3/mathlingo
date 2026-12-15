@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Query, APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
@@ -23,8 +23,8 @@ SKILLS_LIST_CACHE_TTL = 120
 @router.get("/", response_model=List[SkillResponse])
 def get_skills(
     subject_id: Optional[int] = None,
-    skip: int = 0,
-    limit: int = 100,
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=500),
     db: Session = Depends(get_db),
     current_admin: Admin = Depends(get_admin_current_user),
 ):

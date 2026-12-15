@@ -67,8 +67,6 @@ const GamificationPanel = () => {
     const [taskGroupForm, setTaskGroupForm] = useState({ name: '', description: '', difficulty: 1, reward_points: 10 });
     const [selectedTasks, setSelectedTasks] = useState<number[]>([]);
 
-    const token = () => localStorage.getItem('adminToken');
-    const authHeader = () => ({ 'Authorization': `Bearer ${token()}` });
 
     const showSuccess = (msg: string) => { setSuccess(msg); setTimeout(() => setSuccess(null), 3000); };
     const showError   = (msg: string) => { setError(msg);   setTimeout(() => setError(null),   5000); };
@@ -76,42 +74,42 @@ const GamificationPanel = () => {
     // ── Загрузка данных ───────────────────────────────────────────────────────
     const fetchSubjects = async () => {
         try {
-            const r = await api.get('/admin/subjects', { headers: authHeader() });
+            const r = await api.get('/admin/subjects');
             setSubjects(r.data);
         } catch { showError('Не удалось загрузить предметы'); }
     };
 
     const fetchMaps = async (subjectId: number) => {
         try {
-            const r = await api.get(`/gamification/maps/${subjectId}`, { headers: authHeader() });
+            const r = await api.get(`/gamification/maps/${subjectId}`);
             setMaps(r.data);
         } catch { setMaps([]); }
     };
 
     const fetchLocations = async (mapId: number) => {
         try {
-            const r = await api.get(`/admin/gamification/maps/${mapId}/locations`, { headers: authHeader() });
+            const r = await api.get(`/admin/gamification/maps/${mapId}/locations`);
             setLocations(r.data);
         } catch { setLocations([]); }
     };
 
     const fetchTaskGroups = async (locationId: number) => {
         try {
-            const r = await api.get(`/admin/gamification/locations/${locationId}/task-groups`, { headers: authHeader() });
+            const r = await api.get(`/admin/gamification/locations/${locationId}/task-groups`);
             setTaskGroups(r.data);
         } catch { setTaskGroups([]); }
     };
 
     const fetchTasks = async (subjectId: number) => {
         try {
-            const r = await api.get(`/admin/tasks?subject_id=${subjectId}`, { headers: authHeader() });
+            const r = await api.get(`/admin/tasks?subject_id=${subjectId}`);
             setTasks(r.data);
         } catch { setTasks([]); }
     };
 
     const fetchAssignedTasks = async (groupId: number) => {
         try {
-            const r = await api.get(`/admin/gamification/task-groups/${groupId}/tasks`, { headers: authHeader() });
+            const r = await api.get(`/admin/gamification/task-groups/${groupId}/tasks`);
             setAssignedTasks(r.data || []);
         } catch { setAssignedTasks([]); }
     };
@@ -158,11 +156,11 @@ const GamificationPanel = () => {
     const handleDeleteLocation = async (locationId: number) => {
         if (!confirm('Удалить эту локацию?')) return;
         try {
-            const r = await api.delete(`/admin/gamification/locations/${locationId}`, { headers: authHeader() });
+            const r = await api.delete(`/admin/gamification/locations/${locationId}`);
             if (r.data?.status === 'confirmation_required') {
                 const { dependent_locations_count, task_groups_count } = r.data.related_data;
                 if (!confirm(`Будет затронуто:\n— ${dependent_locations_count} зависимых локаций\n— ${task_groups_count} групп заданий\n\nПродолжить?`)) return;
-                await api.delete(`/admin/gamification/locations/${locationId}?force=true`, { headers: authHeader() });
+                await api.delete(`/admin/gamification/locations/${locationId}?force=true`);
             }
             if (selectedMap) fetchLocations(selectedMap);
             showSuccess('Локация удалена');
@@ -172,11 +170,11 @@ const GamificationPanel = () => {
     const handleDeleteTaskGroup = async (groupId: number) => {
         if (!confirm('Удалить эту группу заданий?')) return;
         try {
-            const r = await api.delete(`/admin/gamification/task-groups/${groupId}`, { headers: authHeader() });
+            const r = await api.delete(`/admin/gamification/task-groups/${groupId}`);
             if (r.data?.status === 'confirmation_required') {
                 const { tasks_count } = r.data.related_data;
                 if (!confirm(`В группе ${tasks_count} заданий — они будут отвязаны. Продолжить?`)) return;
-                await api.delete(`/admin/gamification/task-groups/${groupId}?force=true`, { headers: authHeader() });
+                await api.delete(`/admin/gamification/task-groups/${groupId}?force=true`);
             }
             if (selectedLocation) fetchTaskGroups(selectedLocation);
             showSuccess('Группа удалена');
@@ -188,7 +186,7 @@ const GamificationPanel = () => {
         e.preventDefault();
         if (!selectedSubject) return;
         try {
-            await api.post('/admin/gamification/maps', { ...mapForm, subject_id: selectedSubject }, { headers: authHeader() });
+            await api.post('/admin/gamification/maps', { ...mapForm, subject_id: selectedSubject });
             fetchMaps(selectedSubject);
             setShowMapForm(false);
             setMapForm({ name: '', description: '', background_image: '' });
@@ -200,7 +198,7 @@ const GamificationPanel = () => {
         e.preventDefault();
         if (!selectedMap) return;
         try {
-            await api.post('/admin/gamification/locations', { ...locationForm, adventure_map_id: selectedMap }, { headers: authHeader() });
+            await api.post('/admin/gamification/locations', { ...locationForm, adventure_map_id: selectedMap });
             fetchLocations(selectedMap);
             setShowLocationForm(false);
             setLocationForm({ name: '', description: '', position_x: 50, position_y: 50, icon_url: '', unlocked_by_location_id: null });
@@ -212,7 +210,7 @@ const GamificationPanel = () => {
         e.preventDefault();
         if (!selectedLocation) return;
         try {
-            await api.post('/admin/gamification/task-groups', { ...taskGroupForm, location_id: selectedLocation }, { headers: authHeader() });
+            await api.post('/admin/gamification/task-groups', { ...taskGroupForm, location_id: selectedLocation });
             fetchTaskGroups(selectedLocation);
             setShowTaskGroupForm(false);
             setTaskGroupForm({ name: '', description: '', difficulty: 1, reward_points: 10 });
@@ -225,7 +223,7 @@ const GamificationPanel = () => {
         if (!selectedTaskGroup || !selectedTasks.length) return;
         try {
             await api.post(`/admin/gamification/task-groups/${selectedTaskGroup}/assign-tasks`, selectedTasks, {
-                headers: { ...authHeader(), 'Content-Type': 'application/json' }
+                headers: { 'Content-Type': 'application/json' }
             });
             setShowAssignTasksForm(false);
             setSelectedTasks([]);

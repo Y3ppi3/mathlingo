@@ -1,6 +1,8 @@
 // Updated adminApi.ts with improved error handling
 import axios, { AxiosError } from "axios";
 import { API_BASE } from "../config/apiBase";
+import { installCsrf } from "./csrf";
+import { clearAdminSession } from "../utils/adminSession";
 
 const ACCOUNT_DEACTIVATED_DETAIL = "Аккаунт деактивирован";
 
@@ -16,17 +18,12 @@ export const adminApi = axios.create({
     withCredentials: true,
 });
 
-// Add token to requests
-adminApi.interceptors.request.use((config) => {
-    const token = localStorage.getItem('adminToken');
-    if (token) {
-        config.headers['Authorization'] = `Bearer ${token}`;
-    }
-    return config;
-}, (error) => {
-    console.error("Request error:", error);
-    return Promise.reject(error);
-});
+// Сессия администратора — httpOnly-кука admin_token (выставляет /admin/login).
+// Токен больше не лежит в localStorage и не подставляется в Authorization:
+// любой XSS мог его прочитать и унести (SEC-004). CSRF-заголовок добавляет
+// общий модуль; ставится ДО интерцептора ниже, который превращает ошибки
+// в обычные ответы, — повтор после протухшего CSRF-токена должен увидеть 403.
+installCsrf(adminApi);
 
 // Add response interceptor for better error handling
 adminApi.interceptors.response.use(
@@ -47,8 +44,20 @@ adminApi.interceptors.response.use(
             error.response.data?.detail === ACCOUNT_DEACTIVATED_DETAIL &&
             window.location.pathname !== '/account-deactivated'
         ) {
-            localStorage.removeItem('adminToken');
+            clearAdminSession();
             window.location.href = '/account-deactivated';
+            return Promise.reject(error);
+        }
+
+        // Сессия истекла или отозвана: подсказки UI больше не соответствуют
+        // действительности — на страницу входа.
+        if (
+            error.response?.status === 401 &&
+            window.location.pathname.startsWith('/admin') &&
+            window.location.pathname !== '/admin/login'
+        ) {
+            clearAdminSession();
+            window.location.href = '/admin/login';
             return Promise.reject(error);
         }
 

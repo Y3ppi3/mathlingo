@@ -2,103 +2,28 @@
 import axios from "axios";
 import { clearLocalUserData } from "../utils/LocalUserStorage";
 import { API_BASE } from "../config/apiBase";
+import { fetchCsrfToken, installCsrf } from "./csrf";
 
 const API_URL = API_BASE;
-
-// Хранение CSRF-токена
-let csrfToken: string | null = null;
 
 // Создаем экземпляр API
 export const api = axios.create({
     baseURL: API_URL,
-    withCredentials: true, // Для передачи cookies
+    withCredentials: true, // Сессия — httpOnly-кука, JS её не видит и не хранит
     headers: {
         "Content-Type": "application/json",
     },
 });
 
-// Интерцептор для добавления токенов и CSRF
-api.interceptors.request.use(async (config) => {
-    // Добавляем авторизационные токены
-    const adminToken = localStorage.getItem('adminToken');
-    const userToken = localStorage.getItem('token');
+// CSRF для мутирующих запросов (и повтор после протухшего токена) — общий
+// модуль для студенческой и админской сессий, см. src/api/csrf.ts. Раньше
+// здесь же в заголовок Authorization подставлялись токены из localStorage:
+// админский Bearer-токен, доступный любому XSS (SEC-004).
+installCsrf(api);
 
-    if (config.url?.startsWith('/admin') && adminToken) {
-        config.headers['Authorization'] = `Bearer ${adminToken}`;
-    } else if (userToken) {
-        config.headers['Authorization'] = `Bearer ${userToken}`;
-    }
-
-    // Добавляем CSRF-токен для методов, изменяющих данные. Админские
-    // эндпоинты аутентифицируются Bearer-токеном, а не cookie-сессией, и
-    // backend их из CSRF-проверки исключает (main.py) — им это не нужно.
-    const isMutating = ['POST', 'PUT', 'DELETE', 'PATCH'].includes(config.method?.toUpperCase() || '');
-    const isAdminRequest = config.url?.startsWith('/admin');
-    if (isMutating && !isAdminRequest) {
-        // Токена ещё нет (например, самая первая мутация за сессию, пока
-        // AuthContext/login ещё не успели дёрнуть /api/me) — получаем его
-        // ДО отправки запроса, а не постфактум через retry в
-        // response-интерцепторе. Раньше это означало гарантированный первый
-        // 403 (самовосстанавливающийся, но видимый в консоли браузера как
-        // красная ошибка сети независимо от того, что JS его обработал).
-        if (!csrfToken) {
-            try {
-                await api.get('/api/me');
-            } catch {
-                // не авторизован/нет сети — отправляем как есть, дальше
-                // сработает обычная обработка 403 в response-интерцепторе.
-            }
-        }
-        if (csrfToken) {
-            config.headers['X-CSRF-Token'] = csrfToken;
-            console.log('Отправляем CSRF-токен:', csrfToken);
-        } else {
-            console.warn('CSRF-токен отсутствует для запроса:', config.url);
-        }
-    }
-
-    return config;
-});
-
-// Перехватчик для извлечения CSRF-токена из ответов
 api.interceptors.response.use(
-    (response) => {
-        // Получаем CSRF-токен из заголовка
-        const newCsrfToken = response.headers['x-csrf-token'];
-        if (newCsrfToken) {
-            csrfToken = newCsrfToken;
-            console.log('Получен новый CSRF-токен:', newCsrfToken);
-        }
-        return response;
-    },
+    (response) => response,
     async (error) => {
-        // Для 403 ошибок, связанных с CSRF — токен в памяти протух (Redis TTL
-        // 3600с при более долгой сессии) либо отсутствовал (гонка на старте).
-        // Раньше здесь только "тихо" освежали токен на будущее, а исходный
-        // запрос (например, отправка результата только что сыгранной игры)
-        // считался окончательно проваленным — результат терялся безвозвратно
-        // (см. отчёт "прошёл DerivFall на 120/120, очки не засчитало", 403 в
-        // логах на submit-attempt). Теперь повторяем исходный запрос один раз
-        // со свежим токеном вместо того, чтобы просто готовиться к следующему.
-        const originalRequest = error.config;
-        if (
-            error.response && error.response.status === 403 &&
-            error.response.data?.detail?.includes('CSRF') &&
-            originalRequest && !originalRequest._csrfRetry
-        ) {
-            originalRequest._csrfRetry = true;
-            try {
-                const meResponse = await api.get('/api/me');
-                const freshToken = meResponse.headers['x-csrf-token'];
-                if (freshToken) {
-                    originalRequest.headers['X-CSRF-Token'] = freshToken;
-                    return api.request(originalRequest);
-                }
-            } catch {
-                // Не авторизован либо сеть недоступна — падаем в обычную обработку ниже.
-            }
-        }
-
         // Аккаунт деактивирован администратором уже ПОСЛЕ выдачи токена
         // (см. app/auth.py get_current_user) — токен ещё формально валиден,
         // но доступ закрыт. Раньше пользователь просто видел обрыв
@@ -117,15 +42,7 @@ api.interceptors.response.use(
 );
 
 // Функция для принудительного обновления CSRF-токена
-export const refreshCsrfToken = async () => {
-    try {
-        await api.get('/api/me');
-        return true;
-    } catch (error) {
-        console.error('Не удалось обновить CSRF-токен:', error);
-        return false;
-    }
-};
+export const refreshCsrfToken = async () => (await fetchCsrfToken('user')) !== null;
 
 // --- Функции для обычных пользователей ---
 

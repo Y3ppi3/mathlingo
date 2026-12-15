@@ -24,22 +24,17 @@ describe('api client', () => {
     };
   });
 
-  it('sends credentials and user authorization for regular requests', async () => {
-    localStorage.setItem('token', 'user-token');
-
-    await api.get('/api/tasks/');
-
-    expect(requests[0].withCredentials).toBe(true);
-    expect(requests[0].headers?.Authorization).toBe('Bearer user-token');
-  });
-
-  it('uses the admin token for admin routes', async () => {
+  it('relies on the session cookie and never sends tokens from localStorage', async () => {
+    // Pre-audit versions put tokens into localStorage; leftovers must be ignored.
     localStorage.setItem('token', 'user-token');
     localStorage.setItem('adminToken', 'admin-token');
 
+    await api.get('/api/tasks/');
     await api.get('/admin/users');
 
-    expect(requests[0].headers?.Authorization).toBe('Bearer admin-token');
+    expect(requests[0].withCredentials).toBe(true);
+    expect(requests[0].headers?.Authorization).toBeUndefined();
+    expect(requests[1].headers?.Authorization).toBeUndefined();
   });
 
   it('adds the issued CSRF token to later mutations', async () => {

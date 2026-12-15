@@ -21,6 +21,9 @@ class Admin(Base):
     role = Column(String, nullable=False)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    # Tokens issued before this moment are rejected (password change/reset,
+    # forced logout). NULL means no invalidation has happened yet.
+    token_valid_after = Column(DateTime, nullable=True)
 
 
 # Модель обычного пользователя
@@ -40,6 +43,8 @@ class User(Base):
     avatar_id = Column(Integer, nullable=True)
     level = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    # See Admin.token_valid_after.
+    token_valid_after = Column(DateTime, nullable=True)
 
     # Связь с заданиями
     tasks = relationship("Task", back_populates="owner")

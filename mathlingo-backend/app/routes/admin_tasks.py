@@ -8,7 +8,7 @@ import csv
 import io
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import Query, APIRouter, Depends, File, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -88,8 +88,8 @@ def _apply_task_transition(
 # Получение списка всех заданий (только для админа)
 @router.get("/tasks", response_model=List[TaskResponse])
 def get_all_tasks(
-        skip: int = 0,
-        limit: int = 100,
+        skip: int = Query(default=0, ge=0),
+        limit: int = Query(default=100, ge=1, le=500),
         skill_id: Optional[int] = None,
         status_filter: Optional[str] = None,
         db: Session = Depends(get_db),
@@ -380,18 +380,32 @@ def import_tasks_json(
     return TaskImportResult(created=created, failed=failed)
 
 
+MAX_IMPORT_BYTES = 2 * 1024 * 1024
+MAX_IMPORT_ROWS = 2000
+
+
 @router.post("/tasks/import-csv", response_model=TaskImportResult)
 async def import_tasks_csv(
         file: UploadFile = File(...),
         db: Session = Depends(get_db),
         current_admin: Admin = Depends(CAN_MANAGE_CONTENT),
 ):
-    raw = (await file.read()).decode("utf-8-sig")
+    # Ограничения на входной файл (SEC-016): раньше файл читался целиком без
+    # лимита, а не-UTF-8 содержимое роняло запрос в 500.
+    data = await file.read(MAX_IMPORT_BYTES + 1)
+    if len(data) > MAX_IMPORT_BYTES:
+        raise HTTPException(status_code=413, detail=f"Файл больше {MAX_IMPORT_BYTES // 1024} КБ")
+    try:
+        raw = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="Файл должен быть в кодировке UTF-8")
     reader = csv.DictReader(io.StringIO(raw))
 
     created: List[int] = []
     failed: List[TaskImportRowFailure] = []
     for index, raw_row in enumerate(reader):
+        if index >= MAX_IMPORT_ROWS:
+            raise HTTPException(status_code=400, detail=f"Не больше {MAX_IMPORT_ROWS} строк за один импорт")
         # Пустая ячейка CSV -> "" -> невалидно для Optional[int] полей
         # (skill_id/owner_id) в Pydantic; приводим "" к None перед валидацией.
         row = {k: (v if v not in (None, "") else None) for k, v in raw_row.items()}

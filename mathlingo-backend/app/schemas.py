@@ -1,14 +1,24 @@
 import json
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from datetime import datetime
-from typing import Any, Dict, List, Literal, Optional
+from typing import Annotated, Any, Dict, List, Literal, Optional
 
 # Каталог игр — источник допустимых game_id (см. GameId ниже). Модуль ничего
 # не импортирует, поэтому цикла здесь нет.
 from app.services.game_catalog import catalog_ids
 
 AdminRole = Literal["superadmin", "content_manager", "teacher"]
+
+# Password bounds (SEC-008). The maximum only stops multi-megabyte inputs from
+# being hashed; Argon2id does not truncate, so long passphrases work in full.
+PASSWORD_MIN = 8
+PASSWORD_MAX = 1024
+NewPassword = Annotated[str, Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)]
+# Login accepts whatever was set earlier (old accounts may predate the minimum)
+# but still bounds the size of what gets hashed.
+LoginPassword = Annotated[str, Field(min_length=1, max_length=PASSWORD_MAX)]
+Username = Annotated[str, Field(min_length=2, max_length=50, pattern=r"^[^\x00-\x1f<>]+$")]
 
 
 # Схемы для администратора
@@ -17,16 +27,22 @@ class AdminBase(BaseModel):
     email: EmailStr
 
 
-class AdminCreate(AdminBase):
-    password: str
+class AdminCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: Username
+    email: EmailStr
+    password: NewPassword
     # Игнорируется при бутстрапе первого админа (тот всегда становится
     # superadmin). После бутстрапа обязателен — см. register_admin().
     role: Optional[AdminRole] = None
 
 
 class AdminLogin(BaseModel):
-    email: str
-    password: str
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(max_length=320)
+    password: LoginPassword
 
 
 class AdminResponse(AdminBase):
@@ -34,7 +50,6 @@ class AdminResponse(AdminBase):
     role: AdminRole
     is_active: bool
     created_at: datetime
-    token: str
 
     class Config:
         from_attributes = True
@@ -75,8 +90,10 @@ class UserBase(BaseModel):
 
 
 class UserLogin(BaseModel):
-    email: str
-    password: str
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(max_length=320)
+    password: LoginPassword
     # "Запомнить меня" (R4) — влияет на срок жизни cookie/JWT, см.
     # app/routes/users.py login_user.
     remember_me: bool = False
@@ -90,8 +107,12 @@ class UserLoginResponse(BaseModel):
 
 
 # Схема для создания пользователя (входные данные)
-class UserCreate(UserBase):
-    password: str
+class UserCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: Username
+    email: EmailStr
+    password: NewPassword
 
 
 # Схема для ответа пользователю (без пароля)
@@ -120,8 +141,9 @@ class PasswordResetRequest(BaseModel):
 
 
 class PasswordResetConfirm(BaseModel):
-    token: str
-    new_password: str
+    token: str = Field(min_length=1, max_length=256)
+    # Length is checked in the route to keep its specific error message.
+    new_password: str = Field(max_length=PASSWORD_MAX)
 
 
 class UserRegisterResponse(UserResponse):

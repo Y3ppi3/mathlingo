@@ -10,7 +10,9 @@ export default {
       colors: {
         // Идентичность MathLingo — фирменный indigo/violet-градиент.
         brand: {
-          DEFAULT: '#6366F1', // indigo-500
+          // Чуть темнее indigo-500 (#6366F1): белый текст на нём давал 4.46:1,
+          // ниже порога WCAG AA 4.5:1 для обычного текста (UI-04, a11y).
+          DEFAULT: '#5D5FEF',
           light: '#818CF8',   // indigo-400
           dark: '#4F46E5',    // indigo-600 (hover)
           deep: '#4338CA',    // indigo-700 (нижняя «губа» 3D-кнопки)

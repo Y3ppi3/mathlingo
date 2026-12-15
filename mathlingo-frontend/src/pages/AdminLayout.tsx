@@ -154,8 +154,8 @@ const AdminLayout = () => {
         return () => window.removeEventListener(TUTOR_QUEUE_CHANGED, refresh);
     }, [showsTutors, pathname]);
 
-    const handleLogout = () => {
-        adminLogout();
+    const handleLogout = async () => {
+        await adminLogout();
         navigate('/admin/login');
     };
 

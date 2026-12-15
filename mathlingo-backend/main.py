@@ -1,6 +1,6 @@
 
+import logging
 import os
-import secrets
 from contextlib import asynccontextmanager
 
 from anyio import to_thread
@@ -16,13 +16,14 @@ from app.database import get_db, MAX_DB_CONNECTIONS
 from app.models import AuditLog
 from app.auth import get_admin_current_user_optional
 from app.services import cache
-from app.static_site import mount_frontend
+from app.static_site import make_admin_navigation_middleware, mount_frontend
+from app.security import make_csrf_middleware, make_security_headers_middleware
 from app.routes import (
     users, tasks, admin, admin_tasks, admin_ai, admin_content_quality,
     gamification_maps, gamification_tasks, gamification_mastery,
     subjects, subject_operations, skills, game_scenarios, dashboard, password_reset,
     games, admin_games_analytics, assessment, exam, admin_exam,
-    tutors, admin_tutors,
+    tutors, admin_tutors, payments,
 )
 from app.routes.admin_gamification import router as admin_gamification_router
 
@@ -43,76 +44,28 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="MathLingo API", lifespan=lifespan)
+# Interactive API docs only outside production: the schema lists every admin
+# endpoint and parameter, which is a ready map for an attacker (SEC-011).
+_docs_enabled = IS_LOCAL or os.getenv("API_DOCS_ENABLED", "").strip().lower() in {"1", "true", "yes"}
+app = FastAPI(
+    title="MathLingo API",
+    lifespan=lifespan,
+    docs_url="/docs" if _docs_enabled else None,
+    redoc_url="/redoc" if _docs_enabled else None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
+)
 
-CSRF_TOKEN_EXPIRY = 3600
+if not logging.getLogger().handlers:
+    # Structured enough to grep, never with secrets: see app/security.py and
+    # app/services/rate_limit.py for what is logged.
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 
-def _csrf_key(auth_token: str) -> str:
-    return f"csrf:{auth_token}"
-
-
-@app.middleware("http")
-async def csrf_protection(request: Request, call_next):
-    # Пути, которые не требуют CSRF-защиты. Password-reset сюда попадает
-    # явно (не только "нет auth-cookie" по умолчанию) — сценарий нарочно
-    # рассчитан на анонимного пользователя, но стейл-cookie от истёкшей
-    # сессии не должна ломать этот флоу требованием CSRF-токена.
-    exempt_paths = [
-        "/api/login/", "/api/register/", "/api/logout/",
-        "/api/password-reset/request", "/api/password-reset/confirm",
-    ]
-
-    # Админка использует Bearer-токен в заголовке Authorization, а не cookie-сессию,
-    # поэтому она не подвержена CSRF (браузер не может подставить этот заголовок сам)
-    # и должна быть исключена из проверки независимо от посторонней cookie "token".
-    is_admin_path = request.url.path.startswith("/admin")
-
-    # Пропускаем проверку CSRF для исключенных путей, админки или для безопасных методов
-    if is_admin_path or request.url.path in exempt_paths or request.method in ["GET", "HEAD", "OPTIONS"]:
-        response = await call_next(request)
-
-        # Для запросов, которые возвращают информацию о пользователе, устанавливаем новый CSRF-токен
-        if request.url.path == "/api/me" and request.method == "GET":
-            auth_token = request.cookies.get("token")
-            if auth_token:
-                csrf_token = secrets.token_hex(16)
-                # SETEX сам обрабатывает истечение — раньше это был dict в
-                # памяти процесса uvicorn: токен, выданный одним worker'ом,
-                # не проходил проверку в другом, а рестарт ронял все сессии
-                # разом. Redis убирает оба случая (R4).
-                cache.get_client().setex(_csrf_key(auth_token), CSRF_TOKEN_EXPIRY, csrf_token)
-                response.headers["X-CSRF-Token"] = csrf_token
-
-        return response
-
-    # Для методов, изменяющих данные, проверяем CSRF-токен
-    if request.method in ["POST", "PUT", "DELETE", "PATCH"]:
-        auth_token = request.cookies.get("token")
-
-        # Если пользователь не аутентифицирован, пропускаем проверку CSRF
-        if not auth_token:
-            return await call_next(request)
-
-        # Получаем CSRF-токен из заголовка
-        csrf_token = request.headers.get("X-CSRF-Token")
-
-        # Проверяем наличие CSRF-токена
-        if not csrf_token:
-            return JSONResponse(
-                content={"detail": "CSRF-токен отсутствует"},
-                status_code=403
-            )
-
-        # Проверяем валидность CSRF-токена (отсутствие в Redis = не найден
-        # или уже истёк — TTL уже отработал, отдельная проверка не нужна).
-        stored_token = cache.get_client().get(_csrf_key(auth_token))
-        if not stored_token or stored_token != csrf_token:
-            return JSONResponse(
-                content={"detail": "Недействительный CSRF-токен"},
-                status_code=403
-            )
-    return await call_next(request)
+@app.exception_handler(Exception)
+async def unhandled_exception(request: Request, exc: Exception):
+    """No stack traces, SQL or file paths in responses; details go to the log."""
+    logging.getLogger("mathlingo.errors").exception("unhandled_error path=%s", request.url.path)
+    return JSONResponse({"detail": "Внутренняя ошибка сервера"}, status_code=500)
 
 
 AUDIT_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
@@ -153,6 +106,12 @@ def _parse_admin_audit_path(path: str):
     elif len(segments) >= 2:
         action = segments[1]
     return entity_type, entity_id, action
+
+
+# В продакшене (Dockerfile.prod) собранный фронт лежит рядом и отдаётся этим же
+# приложением (см. mount_frontend в конце файла).
+FRONTEND_DIST = Path(os.getenv("FRONTEND_DIST", "/app/frontend")).resolve()
+app.middleware("http")(make_admin_navigation_middleware(FRONTEND_DIST))
 
 
 @app.middleware("http")
@@ -231,8 +190,11 @@ DEV_ORIGINS = [
 ]
 
 origins = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
-if IS_LOCAL or not origins:
+if IS_LOCAL:
     origins = list(dict.fromkeys(origins + DEV_ORIGINS))
+# In production an empty CORS_ORIGINS means "same origin only". Previously it
+# fell back to the localhost list, which then received credentialed CORS
+# responses in production (SEC-010).
 
 # R4: сжимает тела ответов от 1KB — в первую очередь dashboard/overview и
 # списки (subjects/skills/tasks), самые крупные JSON-ответы в проекте.
@@ -247,21 +209,27 @@ lan_origin_regex = (
     if IS_LOCAL else None
 )
 
+# CSRF is registered before CORS so that it runs inside it: its 403 responses
+# still carry CORS headers and stay readable for a cross-origin dev frontend
+# (studentApi.ts retries once after refreshing the token).
+app.middleware("http")(make_csrf_middleware(origins, lan_origin_regex))
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_origin_regex=lan_origin_regex,
     allow_credentials=True,  # Важно для передачи куки
-    allow_methods=["*"],     # Разрешаем все методы
-    allow_headers=["*"],     # Разрешаем все заголовки
-    # X-CSRF-Token обязателен здесь: фронтенд (5173) и бэкенд (8000) — разные
-    # origin, а без явного expose_headers браузер скрывает от JS ЛЮБОЙ
-    # нестандартный заголовок ответа независимо от того, fetch это или axios.
-    # Без этой строки response.headers['x-csrf-token'] на клиенте всегда
-    # undefined — токен в Redis выпускается исправно, но JS его не видит.
-    expose_headers=["Content-Type", "Authorization", "X-CSRF-Token"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "X-CSRF-Token", "X-Admin-Bootstrap-Token"],
+    # X-CSRF-Token обязателен здесь: при разных origin браузер скрывает от JS
+    # любой нестандартный заголовок ответа без явного expose_headers.
+    expose_headers=["X-CSRF-Token", "Retry-After"],
     max_age=86400,           # Кэширование preflight запросов на 24 часа
 )
+
+# Registered last, so it is the outermost layer and decorates every response,
+# CORS and CSRF rejections included.
+app.middleware("http")(make_security_headers_middleware())
 
 # Regular routes
 app.include_router(admin.router)
@@ -288,6 +256,7 @@ app.include_router(admin_games_analytics.router)
 app.include_router(admin_exam.router)
 app.include_router(dashboard.router)
 app.include_router(tutors.router, prefix="/api", tags=["tutors"])
+app.include_router(payments.router)
 
 
 # --- Фронтенд ---
@@ -296,7 +265,6 @@ app.include_router(tutors.router, prefix="/api", tags=["tutors"])
 # приложением: один origin — значит кука SameSite=strict доходит и CORS не
 # нужен. В разработке каталога сборки нет, фронт поднимает Vite, и здесь
 # остаётся обычный JSON-ответ.
-FRONTEND_DIST = Path(os.getenv("FRONTEND_DIST", "/app/frontend")).resolve()
 
 
 @app.get("/healthz", include_in_schema=False)

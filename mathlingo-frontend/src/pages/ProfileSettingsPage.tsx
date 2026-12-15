@@ -192,7 +192,7 @@ const ProfileSettingsPage = () => {
                             <User className="w-5 h-5 text-brand dark:text-brand-light" />
                             Основная информация
                         </h2>
-                        <label className="block text-xs font-medium text-gray-400 dark:text-slate-400 mb-1.5 uppercase tracking-wider transition-colors">
+                        <label htmlFor="username-field" className="block text-xs font-medium text-gray-500 dark:text-slate-400 mb-1.5 uppercase tracking-wider transition-colors">
                             Имя пользователя
                         </label>
                         <Input

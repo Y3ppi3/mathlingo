@@ -145,7 +145,7 @@
 - **PostgreSQL + SQLAlchemy + Alembic** — данные и миграции
 - **Redis** — кеш горячих эндпоинтов и хранилище CSRF-токенов
 - **Pydantic** — валидация схем
-- **JWT в httponly-cookie + CSRF** (double-submit) — аутентификация
+- **JWT в httponly-cookie + CSRF** (synchronizer-токен в Redis) — аутентификация; у админки своя кука `admin_token`
 - **bleach** — санитизация пользовательского и AI-контента
 - **Docker Compose** — локальный запуск всего стека
 
@@ -197,8 +197,8 @@ npm run dev                   # http://localhost:5173
 ## ✅ Тесты
 
 ```bash
-cd mathlingo-backend  && pytest -q        # 454 теста
-cd mathlingo-frontend && npm test         # 1052 теста
+cd mathlingo-backend  && pytest -q        # 492 теста
+cd mathlingo-frontend && npm test         # 1054 теста
 cd mathlingo-frontend && npx tsc -b       # проверка типов
 ```
 
@@ -332,6 +332,10 @@ React; `src/components/games/` — экран; `src/pages/` — сеть и те
 4. Отправьте ветку и создайте Pull Request
 
 Перед отправкой прогоните `pytest -q`, `npm test` и `npx tsc -b`.
+
+Результаты аудита безопасности, доступности и готовности к продакшену — в
+[`docs/audit/`](docs/audit/); переменные окружения и блокеры релиза — в
+[`PRODUCTION_READINESS.md`](docs/audit/PRODUCTION_READINESS.md).
 
 ---
 

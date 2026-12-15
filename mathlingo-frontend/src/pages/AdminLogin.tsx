@@ -102,7 +102,7 @@ const AdminLogin = () => {
                 </div>
 
                 {/* Подпись */}
-                <p className="text-center text-xs text-gray-400 dark:text-gray-600 mt-6 transition-colors">
+                <p className="text-center text-xs text-gray-500 dark:text-gray-400 mt-6 transition-colors">
                     Только для авторизованных сотрудников
                 </p>
             </div>

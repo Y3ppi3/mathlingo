@@ -135,12 +135,12 @@ def test_login_without_remember_me_uses_default_session_length(client, user):
     assert response.status_code == 200
     assert _cookie_max_age(response.headers["set-cookie"]) == 86400
 
-    # Без remember_me expires_delta не передаётся — действует
-    # ACCESS_TOKEN_EXPIRE_MINUTES по умолчанию (7 дней), не 30.
+    # Срок жизни JWT совпадает со сроком куки (1 день). Раньше токен жил
+    # 7 дней при куке на 1 день: скопированный токен переживал сессию (SEC-006).
     token = _cookie_token(response.headers["set-cookie"])
     payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
     remaining_days = (payload["exp"] - time.time()) / 86400
-    assert 6 < remaining_days < 8
+    assert 0.9 < remaining_days <= 1
 
 
 def test_login_with_remember_me_extends_session_to_30_days(client, user):

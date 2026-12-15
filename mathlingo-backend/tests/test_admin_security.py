@@ -1,11 +1,22 @@
+import pytest
+
 from app.auth import create_access_token
 
 from tests.conftest import authorization_header
 
+BOOTSTRAP_SECRET = "bootstrap-secret-for-tests-0123456789"
 
-def test_first_admin_can_be_registered_without_authentication(client):
+
+@pytest.fixture
+def bootstrap_env(monkeypatch):
+    monkeypatch.setenv("ADMIN_BOOTSTRAP_TOKEN", BOOTSTRAP_SECRET)
+    return {"X-Admin-Bootstrap-Token": BOOTSTRAP_SECRET}
+
+
+def test_first_admin_can_be_registered_with_bootstrap_secret(client, bootstrap_env):
     response = client.post(
         "/admin/register",
+        headers=bootstrap_env,
         json={
             "username": "first-admin",
             "email": "admin@example.com",
@@ -15,7 +26,8 @@ def test_first_admin_can_be_registered_without_authentication(client):
 
     assert response.status_code == 200
     assert response.json()["email"] == "admin@example.com"
-    assert response.json()["token"]
+    # Токен больше не отдаётся в теле ответа (сессия только в httpOnly-куке).
+    assert "token" not in response.json()
 
 
 def test_admin_registration_requires_existing_admin(client, admin):
@@ -77,9 +89,10 @@ def test_non_superadmin_cannot_register_new_admin(client, content_manager_admin)
     assert response.status_code == 403
 
 
-def test_first_admin_is_always_superadmin_regardless_of_requested_role(client):
+def test_first_admin_is_always_superadmin_regardless_of_requested_role(client, bootstrap_env):
     response = client.post(
         "/admin/register",
+        headers=bootstrap_env,
         json={
             "username": "first-admin",
             "email": "admin@example.com",

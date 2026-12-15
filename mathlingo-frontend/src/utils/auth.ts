@@ -1,6 +1,7 @@
 // src/utils/auth.ts (исправленный)
 import { getCurrentUser } from '../api/studentApi';
 import { API_BASE } from '../config/apiBase';
+import { clearAdminSession, hasAdminSession, saveAdminSession } from './adminSession';
 
 // Ответ бэкенда на вход. Раньше стояло Promise<any>, и любая опечатка в поле
 // проходила молча до самого рантайма.
@@ -12,7 +13,6 @@ export interface LoginResponse {
 }
 
 export interface AdminLoginResponse extends LoginResponse {
-    token: string;
     role: AdminRole;
 }
 
@@ -93,39 +93,39 @@ export const isAuthenticated = async (): Promise<boolean> => {
 export type AdminRole = 'superadmin' | 'content_manager' | 'teacher';
 
 export const adminLogin = async (email: string, password: string): Promise<AdminLoginResponse> => {
+    // credentials: 'include' — сервер ставит httpOnly-куку admin_token; в теле
+    // ответа токена больше нет.
+    const response = await fetch(`${API_BASE}/admin/login`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password })
+    });
+
+    if (response.status === 429) {
+        throw new Error("Слишком много попыток входа. Попробуйте позже.");
+    }
+    if (!response.ok) {
+        throw new Error("Неверные учетные данные администратора");
+    }
+
+    const adminData = await response.json();
+    saveAdminSession({ id: adminData.id, username: adminData.username, role: adminData.role });
+    return adminData;
+};
+
+export const adminLogout = async (): Promise<void> => {
     try {
-        const response = await fetch(`${API_BASE}/admin/login`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, password })
-        });
-
-        if (!response.ok) {
-            throw new Error("Неверные учетные данные администратора");
-        }
-
-        const adminData = await response.json();
-        localStorage.setItem('adminToken', adminData.token);
-        localStorage.setItem('adminId', adminData.id.toString());
-        localStorage.setItem('adminUsername', adminData.username);
-        localStorage.setItem('adminRole', adminData.role);
-        return adminData;
-    } catch (err) {
-        console.error("Ошибка входа администратора:", err);
-        throw err;
+        // Отзыв токена на сервере: копия куки после выхода не работает.
+        await fetch(`${API_BASE}/admin/logout`, { method: "POST", credentials: "include" });
+    } catch {
+        // Сеть недоступна — локальное состояние всё равно сбрасываем.
+    } finally {
+        clearAdminSession();
     }
 };
 
-export const adminLogout = (): void => {
-    localStorage.removeItem('adminToken');
-    localStorage.removeItem('adminId');
-    localStorage.removeItem('adminUsername');
-    localStorage.removeItem('adminRole');
-};
-
-export const isAdminAuthenticated = (): boolean => {
-    return !!localStorage.getItem('adminToken');
-};
+export const isAdminAuthenticated = (): boolean => hasAdminSession();
 
 export const getAdminRole = (): AdminRole | null => {
     return (localStorage.getItem('adminRole') as AdminRole | null);

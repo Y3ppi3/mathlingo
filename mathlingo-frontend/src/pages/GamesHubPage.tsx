@@ -215,7 +215,7 @@ const GamesHubPage = () => {
                     <div className="space-y-8">
                         {grouped.map(([category, games]) => (
                             <section key={category}>
-                                <h2 className="mb-3 text-sm font-extrabold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+                                <h2 className="mb-3 text-sm font-extrabold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                                     {category}
                                 </h2>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -247,7 +247,7 @@ const GamesHubPage = () => {
                         ))}
 
                         {hiddenByLevel && (
-                            <p className="text-center text-xs text-gray-400 dark:text-gray-500">
+                            <p className="text-center text-xs text-gray-500 dark:text-gray-400">
                                 Часть игр скрыта под твой уровень.{' '}
                                 <button type="button" onClick={() => setShowAll(true)} className="text-indigo-600 dark:text-indigo-400 hover:underline">
                                     Показать все

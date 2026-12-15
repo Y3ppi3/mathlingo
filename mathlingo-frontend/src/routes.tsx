@@ -11,6 +11,7 @@ import ProfilePage from "./pages/ProfilePage";
 import ProfileSettingsPage from "./pages/ProfileSettingsPage";
 import NotFound from "./pages/NotFound";
 import ProtectedRoute from "./components/ProtectedRoute";
+import { hasAdminSession } from "./utils/adminSession";
 
 // Низкочастотные экраны (R4) — тоже не нужны в основном бандле.
 const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage"));
@@ -94,7 +95,8 @@ const RouteFallback = () => (
 
 // Компонент для защиты маршрутов админа
 function AdminProtectedRoute({ children }: { children: JSX.Element }) {
-    const isAdmin = localStorage.getItem('adminToken');
+    // Только UX-подсказка: настоящая проверка — сессия admin_token на сервере.
+    const isAdmin = hasAdminSession();
 
     if (!isAdmin) {
         return <Navigate to="/admin/login" />;

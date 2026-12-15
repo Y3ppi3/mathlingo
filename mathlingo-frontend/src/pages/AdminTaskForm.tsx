@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { createTask, fetchTaskById, updateTask } from '../api/studentApi';
+import { hasAdminSession } from '../utils/adminSession';
 
 const AdminTaskForm = () => {
     const { taskId } = useParams<{ taskId: string }>();
@@ -18,7 +19,7 @@ const AdminTaskForm = () => {
     const navigate = useNavigate();
 
     useEffect(() => {
-        if (!localStorage.getItem('adminToken')) {
+        if (!hasAdminSession()) {
             navigate('/admin/login');
             return;
         }

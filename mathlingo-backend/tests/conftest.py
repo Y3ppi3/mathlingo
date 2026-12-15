@@ -1,5 +1,9 @@
 import os
 
+# Tests always run against the production configuration. Without this the
+# developer's .env (APP_ENV=local) leaked in through load_dotenv and relaxed
+# cookie flags, which made test_auth fail on such machines (QA-001).
+os.environ["APP_ENV"] = "production"
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["SECRET_KEY"] = "test-secret-key-with-at-least-thirty-two-characters"
 
@@ -144,7 +148,6 @@ def subject(db):
 
 
 def authorization_header(admin):
-    from app.auth import create_access_token
+    from app.auth import create_admin_token
 
-    token = create_access_token({"sub": admin.email, "role": "admin"})
-    return {"Authorization": f"Bearer {token}"}
+    return {"Authorization": f"Bearer {create_admin_token(admin)}"}

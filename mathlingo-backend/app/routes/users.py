@@ -1,60 +1,77 @@
+import logging
 from datetime import datetime, timedelta
-from fastapi import APIRouter, Depends, HTTPException, Response, Body
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 from typing import Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.database import get_db
 from app.models import User
 from app.schemas import UserLogin, UserCreate, UserLevelUpdate
-from app.auth import verify_password, hash_password, create_access_token, get_current_user
+from app.auth import (
+    USER_COOKIE, create_access_token, get_current_user, hash_password, revoke_token,
+    verify_and_update,
+)
 from app.config import auth_cookie_kwargs, COOKIE_SECURE, COOKIE_SAMESITE
+from app.services import cache, rate_limit
 
 router = APIRouter()
+security_log = logging.getLogger("mathlingo.security")
 
-# Обычная сессия — 1 день (как было раньше). "Запомнить меня" продлевает
-# и cookie, и сам JWT до 30 дней — если продлить только cookie, запросы
-# всё равно начали бы падать через 7 дней (ACCESS_TOKEN_EXPIRE_MINUTES в
-# app/auth.py), а пользователь не понимал бы, почему его разлогинило.
+# Обычная сессия — 1 день. "Запомнить меня" продлевает и cookie, и сам JWT
+# до 30 дней: срок жизни токена и куки всегда совпадают.
 DEFAULT_SESSION_SECONDS = 86400
 REMEMBER_ME_SECONDS = 60 * 60 * 24 * 30
 
 
+def _set_session_cookie(response: Response, user: User, max_age: int) -> None:
+    access_token = create_access_token({"sub": user.email}, expires_delta=timedelta(seconds=max_age))
+    response.set_cookie(key=USER_COOKIE, value=access_token, max_age=max_age, **auth_cookie_kwargs())
+
+
 @router.post("/login/")
-def login_user(user: UserLogin, response: Response, db: Session = Depends(get_db)):
+def login_user(user: UserLogin, request: Request, response: Response, db: Session = Depends(get_db)):
+    ip = rate_limit.client_ip(request)
+    rate_limit.check(request, [
+        (rate_limit.LOGIN_PER_ACCOUNT, user.email),
+        (rate_limit.LOGIN_PER_IP, ip),
+    ])
+
     db_user = db.query(User).filter(User.email == user.email).first()
-    if not db_user or not verify_password(user.password, db_user.hashed_password):
+    ok, new_hash = verify_and_update(user.password, db_user.hashed_password if db_user else None)
+    if not ok:
+        security_log.info("login_failed kind=user ip=%r", ip)
+        # Одинаковый ответ для "нет такого email" и "неверный пароль".
         raise HTTPException(status_code=400, detail="Неверный email или пароль")
+    if new_hash:
+        # Прозрачная миграция старого bcrypt-хеша на Argon2id.
+        db_user.hashed_password = new_hash
+        db.commit()
 
+    rate_limit.reset(rate_limit.LOGIN_PER_ACCOUNT, user.email)
     max_age = REMEMBER_ME_SECONDS if user.remember_me else DEFAULT_SESSION_SECONDS
-    access_token = create_access_token(
-        {"sub": db_user.email},
-        expires_delta=timedelta(seconds=max_age) if user.remember_me else None,
-    )
-
-    # Устанавливаем куку на переданном объекте response.
-    # Атрибуты secure/samesite берём из config (в local ослаблены — иначе
-    # кука не уходит по HTTP в локальной сети).
-    response.set_cookie(
-        key="token",
-        value=access_token,
-        max_age=max_age,
-        **auth_cookie_kwargs(),
-    )
-
+    _set_session_cookie(response, db_user, max_age)
+    security_log.info("login_succeeded kind=user user_id=%s", db_user.id)
     return {"message": "Успешный вход"}
 
+
 @router.post("/register/")
-def register_user(user: UserCreate, response: Response, db: Session = Depends(get_db)):
+def register_user(user: UserCreate, request: Request, response: Response, db: Session = Depends(get_db)):
+    rate_limit.check(request, [(rate_limit.REGISTER_PER_IP, rate_limit.client_ip(request))])
+
     existing_user = db.query(User).filter(User.email == user.email).first()
     if existing_user:
+        # Раскрывает факт регистрации email. Осознанный компромисс: без
+        # подтверждения почты иначе нельзя объяснить пользователю отказ;
+        # перебор ограничен rate-limit по IP (см. SECURITY_AUDIT.md, SEC-012).
         raise HTTPException(status_code=400, detail="Email уже используется")
+    if db.query(User).filter(User.username == user.username).first():
+        raise HTTPException(status_code=400, detail="Имя пользователя уже занято")
 
-    hashed_password = hash_password(user.password)
     new_user = User(
         username=user.username,
         email=user.email,
-        hashed_password=hashed_password,
+        hashed_password=hash_password(user.password),
         is_active=True,
         created_at=datetime.utcnow()
     )
@@ -62,23 +79,21 @@ def register_user(user: UserCreate, response: Response, db: Session = Depends(ge
     db.commit()
     db.refresh(new_user)
 
-    access_token = create_access_token({"sub": new_user.email})
-
-    response.set_cookie(
-        key="token",
-        value=access_token,
-        max_age=86400,
-        **auth_cookie_kwargs(),
-    )
-
+    _set_session_cookie(response, new_user, DEFAULT_SESSION_SECONDS)
     return {"message": "Регистрация успешна"}
 
+
 @router.post("/logout/")
-def logout_user(response: Response):
+def logout_user(request: Request, response: Response):
+    # Токен отзывается на сервере: копия куки после выхода больше не работает.
+    token = request.cookies.get(USER_COOKIE)
+    if token:
+        revoke_token(token)
+        cache.delete(f"csrf:{token}")
     # Атрибуты должны совпадать с set_cookie, иначе браузер не сматчит куку
     # для удаления.
     response.delete_cookie(
-        key="token",
+        key=USER_COOKIE,
         path="/",
         secure=COOKIE_SECURE,
         samesite=COOKIE_SAMESITE,
@@ -114,14 +129,12 @@ def set_my_level(
 
 
 class UserProfileUpdate(BaseModel):
-    username: Optional[str] = None
-    avatarId: Optional[int] = None
+    # Явный список изменяемых полей; лишние поля (email, is_active, ...)
+    # отклоняются, а не игнорируются молча.
+    model_config = ConfigDict(extra="forbid")
 
-    class Config:
-        from_attributes = True
-        field_customization = {
-            "avatarId": "avatar_id"  # Имя в JSON: имя в БД
-        }
+    username: Optional[str] = Field(default=None, min_length=2, max_length=50, pattern=r"^[^\x00-\x1f<>]+$")
+    avatarId: Optional[int] = None
 
 
 @router.put("/me/update")
@@ -145,7 +158,7 @@ def update_user_profile(
             changes_made = True
 
     # Обновление аватарки - только если поле явно присутствует в запросе
-    if hasattr(data, 'avatarId'):
+    if 'avatarId' in data.model_fields_set:
         avatar_changed = False
 
         if data.avatarId is not None:

@@ -65,12 +65,18 @@ def main() -> int:
             ))
             created.append(f"user {demo_email}")
 
+        # The demo student's password is meant to be handed out; the admin
+        # used to reuse it, so whoever got the demo login also got superadmin
+        # (SEC-013). The admin now needs its own, longer password.
         admin_email = os.getenv("DEMO_ADMIN_EMAIL", "").strip()
-        if admin_email and not db.query(Admin).filter(Admin.email == admin_email).first():
+        admin_password = os.getenv("DEMO_ADMIN_PASSWORD", "").strip()
+        if admin_email and (len(admin_password) < 12 or admin_password == password):
+            print("DEMO_ADMIN_PASSWORD missing, shorter than 12 or equal to DEMO_PASSWORD: admin not created", flush=True)
+        elif admin_email and not db.query(Admin).filter(Admin.email == admin_email).first():
             db.add(Admin(
                 username=os.getenv("DEMO_ADMIN_USERNAME", "admin").strip(),
                 email=admin_email,
-                hashed_password=hash_password(password),
+                hashed_password=hash_password(admin_password),
                 role="superadmin",
             ))
             created.append(f"admin {admin_email}")

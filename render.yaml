@@ -40,6 +40,13 @@ services:
         sync: false
       - key: DEMO_PASSWORD
         sync: false
+      # Render ставит перед сервисом свой прокси и дописывает адрес клиента
+      # в X-Forwarded-For последним: по нему считаются лимиты на вход.
+      - key: TRUSTED_CLIENT_IP_HEADER
+        value: X-Forwarded-For
+      # HTTPS на Render включён всегда: HSTS безопасен (без includeSubDomains).
+      - key: HSTS_ENABLED
+        value: "true"
       # Один воркер: бесплатный тариф даёт мало памяти, а каждый воркер держит
       # собственный пул соединений к базе (см. комментарий в Dockerfile).
       - key: WEB_CONCURRENCY

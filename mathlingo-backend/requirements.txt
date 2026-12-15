@@ -11,10 +11,10 @@ alembic==1.19.1
 pydantic==2.13.4
 python-dotenv==1.2.2
 passlib[bcrypt]==1.7.4
-pyjwt==2.13.0
+argon2-cffi==25.1.0
+pyjwt==2.15.1
 bcrypt==4.1.2
 pydantic[email]==2.13.4
-python-jose[cryptography]==3.5.0
 python-multipart==0.0.32
 bleach==6.4.0
 redis==8.1.0

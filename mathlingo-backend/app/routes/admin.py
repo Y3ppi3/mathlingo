@@ -1,5 +1,10 @@
 
-from fastapi import APIRouter, Depends, HTTPException, status
+import hmac
+from datetime import datetime
+import logging
+import os
+
+from fastapi import Query, APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -14,13 +19,19 @@ from app.schemas import (
     AdminAccountResponse, AdminCreate, AdminResponse, AuditLogResponse,
     DiagnosticCreate, DiagnosticResponse, DiagnosticUpdate,
     UserBulkStatusUpdate, UserResponse, UserLevelUpdate, SubjectCreate, SubjectUpdate, SubjectResponse, AdminLogin)
-from app.auth import get_admin_current_user, get_admin_current_user_optional, create_access_token, hash_password, verify_password, require_role
+from app.auth import (
+    ADMIN_COOKIE, ADMIN_SESSION_SECONDS, create_admin_token, get_admin_current_user,
+    get_admin_current_user_optional, hash_password, invalidate_all_sessions, require_role,
+    revoke_token, verify_and_update,
+)
+from app.config import COOKIE_SAMESITE, COOKIE_SECURE, auth_cookie_kwargs
 from app.routes._admin_rbac import CAN_MANAGE_CONTENT
 from app.routes.subjects import SUBJECTS_LIST_CACHE_PREFIX
-from app.services import cache
+from app.services import cache, rate_limit
 from typing import Optional
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+security_log = logging.getLogger("mathlingo.security")
 
 
 class UserStatusUpdate(BaseModel):
@@ -28,22 +39,56 @@ class UserStatusUpdate(BaseModel):
 
 
 # Регистрация администратора.
-# Разрешена БЕЗ авторизации только пока в БД нет ни одного админа (bootstrap
-# первого администратора при первом деплое). Как только хотя бы один админ
-# существует, создавать новых админов может только уже авторизованный админ.
+#
+# Первый администратор (пока в БД нет ни одного) раньше заводился вообще без
+# авторизации: на свежем публичном стенде любой, кто первым дошёл до
+# /admin/register, становился superadmin (SEC-002). Теперь бутстрап требует
+# секрет из переменной окружения ADMIN_BOOTSTRAP_TOKEN в заголовке
+# X-Admin-Bootstrap-Token. Без переменной бутстрап через HTTP закрыт; первого
+# админа можно завести и скриптом scripts/create_admin.py.
+BOOTSTRAP_HEADER = "X-Admin-Bootstrap-Token"
+
+
+def _bootstrap_allowed(request: Request) -> bool:
+    expected = os.getenv("ADMIN_BOOTSTRAP_TOKEN", "")
+    if len(expected) < 16:
+        return False
+    supplied = request.headers.get(BOOTSTRAP_HEADER, "")
+    return hmac.compare_digest(supplied.encode(), expected.encode())
+
+
+def _admin_payload(admin: Admin) -> dict:
+    return {"id": admin.id, "username": admin.username, "email": admin.email, "role": admin.role,
+            "is_active": admin.is_active, "created_at": admin.created_at}
+
+
+def _set_admin_cookie(response: Response, admin: Admin) -> None:
+    response.set_cookie(
+        key=ADMIN_COOKIE,
+        value=create_admin_token(admin),
+        max_age=ADMIN_SESSION_SECONDS,
+        **auth_cookie_kwargs(),
+    )
+
+
 @router.post("/register", response_model=AdminResponse)
 def register_admin(
     admin: AdminCreate,
+    request: Request,
     db: Session = Depends(get_db),
     current_admin: Optional[Admin] = Depends(get_admin_current_user_optional),
 ):
     admins_exist = db.query(Admin).first() is not None
 
     if not admins_exist:
+        if not _bootstrap_allowed(request):
+            security_log.warning("admin_bootstrap_denied ip=%r", rate_limit.client_ip(request))
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Создание первого администратора закрыто",
+            )
         # Бутстрап первого админа: всегда superadmin, роль из запроса
-        # игнорируется — иначе первый же вызов мог бы создать учётку с
-        # заниженными правами или (хуже) кто-то мог бы претендовать на
-        # произвольную роль до появления хоть одного проверяющего.
+        # игнорируется.
         role = "superadmin"
     else:
         if current_admin is None:
@@ -63,54 +108,80 @@ def register_admin(
             )
         role = admin.role
 
-    # Проверка существования пользователя
-    db_admin = db.query(Admin).filter(Admin.email == admin.email).first()
-    if db_admin:
+    if db.query(Admin).filter(Admin.email == admin.email).first():
         raise HTTPException(status_code=400, detail="Email already registered")
 
-    # Создаем нового админа
-    hashed_password = hash_password(admin.password)
     db_admin = Admin(
         username=admin.username,
         email=admin.email,
-        hashed_password=hashed_password,
+        hashed_password=hash_password(admin.password),
         role=role,
     )
     db.add(db_admin)
     db.commit()
     db.refresh(db_admin)
-
-    # Генерируем токен. "role": "admin" — служебный claim, по которому
-    # get_admin_current_user отличает admin-токен от user-токена, НЕ путать
-    # с RBAC-ролью — та передаётся отдельным полем admin_role и в любом
-    # случае перепроверяется на сервере по Admin.role, а не по токену.
-    token = create_access_token(data={"sub": db_admin.email, "role": "admin", "admin_role": db_admin.role})
-
-    return {"id": db_admin.id, "username": db_admin.username, "email": db_admin.email, "role": db_admin.role,
-            "token": token, "is_active": db_admin.is_active, "created_at": db_admin.created_at}
+    security_log.info(
+        "admin_created admin_id=%s role=%s by=%s",
+        db_admin.id, role, current_admin.id if current_admin else "bootstrap",
+    )
+    # Токен в теле больше не возвращается: сессия живёт только в httpOnly-куке
+    # входа (/admin/login), JS её не видит.
+    return _admin_payload(db_admin)
 
 
 # Вход администратора
 @router.post("/login", response_model=AdminResponse)
-def login_admin(admin_data: AdminLogin, db: Session = Depends(get_db)):
+def login_admin(admin_data: AdminLogin, request: Request, response: Response, db: Session = Depends(get_db)):
+    ip = rate_limit.client_ip(request)
+    rate_limit.check(request, [
+        (rate_limit.ADMIN_LOGIN_PER_ACCOUNT, admin_data.email),
+        (rate_limit.ADMIN_LOGIN_PER_IP, ip),
+    ])
+
     admin = db.query(Admin).filter(Admin.email == admin_data.email).first()
-    if not admin or not verify_password(admin_data.password, admin.hashed_password):
+    ok, new_hash = verify_and_update(admin_data.password, admin.hashed_password if admin else None)
+    if not ok:
+        security_log.warning("login_failed kind=admin ip=%r", ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    if not admin.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Аккаунт деактивирован")
+    if new_hash:
+        admin.hashed_password = new_hash
+        db.commit()
 
-    token = create_access_token(data={"sub": admin.email, "role": "admin", "admin_role": admin.role})
-    return {"id": admin.id, "username": admin.username, "email": admin.email, "role": admin.role,
-            "token": token, "is_active": admin.is_active, "created_at": admin.created_at}
+    rate_limit.reset(rate_limit.ADMIN_LOGIN_PER_ACCOUNT, admin_data.email)
+    _set_admin_cookie(response, admin)
+    security_log.info("login_succeeded kind=admin admin_id=%s", admin.id)
+    return _admin_payload(admin)
+
+
+@router.post("/logout")
+def logout_admin(request: Request, response: Response):
+    token = request.cookies.get(ADMIN_COOKIE)
+    if token:
+        revoke_token(token)
+        cache.delete(f"csrf:{token}")
+    response.delete_cookie(
+        key=ADMIN_COOKIE, path="/", secure=COOKIE_SECURE, samesite=COOKIE_SAMESITE, httponly=True,
+    )
+    return {"message": "Вы вышли из системы"}
+
+
+@router.get("/me", response_model=AdminAccountResponse)
+def admin_me(current_admin: Admin = Depends(get_admin_current_user)):
+    """Текущий staff-аккаунт. Заодно выдаёт CSRF-токен админской сессии (main.py)."""
+    return current_admin
 
 
 # Получение списка всех пользователей (для админа)
 @router.get("/users", response_model=List[UserResponse])
 def get_all_users(
-        skip: int = 0,
-        limit: int = 100,
+        skip: int = Query(default=0, ge=0),
+        limit: int = Query(default=100, ge=1, le=500),
         db: Session = Depends(get_db),
         current_admin: Admin = Depends(get_admin_current_user)
 ):
@@ -135,8 +206,8 @@ def get_all_users(
 
 @router.get("/subjects", response_model=List[SubjectResponse])
 def get_all_subjects(
-    skip: int = 0,
-    limit: int = 100,
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=500),
     db: Session = Depends(get_db),
     current_admin: Admin = Depends(get_admin_current_user)
 ):
@@ -287,6 +358,9 @@ def update_user_status(
         raise HTTPException(status_code=404, detail="Пользователь не найден")
 
     user.is_active = status_update.is_active  # Используем is_active из модели
+    if not status_update.is_active:
+        # Повторная активация не должна оживлять старые токены.
+        invalidate_all_sessions(user)
     db.commit()
     return {"message": f"Пользователь {'активирован' if status_update.is_active else 'деактивирован'} успешно"}
 
@@ -319,7 +393,12 @@ def bulk_update_user_status(
     updated = (
         db.query(User)
         .filter(User.id.in_(body.ids))
-        .update({"is_active": body.is_active}, synchronize_session=False)
+        .update(
+            {"is_active": body.is_active}
+            if body.is_active
+            else {"is_active": False, "token_valid_after": datetime.utcnow().replace(microsecond=0)},
+            synchronize_session=False,
+        )
     )
     db.commit()
     return {"updated_count": updated}
@@ -359,8 +438,8 @@ def list_admins(
 # R1 §5 — "Просмотр аудита | ✅ | частично (свои действия) | ❌").
 @router.get("/audit-log", response_model=List[AuditLogResponse])
 def list_audit_log(
-        skip: int = 0,
-        limit: int = 100,
+        skip: int = Query(default=0, ge=0),
+        limit: int = Query(default=100, ge=1, le=500),
         entity_type: Optional[str] = None,
         actor_admin_id: Optional[int] = None,
         db: Session = Depends(get_db),

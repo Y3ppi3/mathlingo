@@ -53,9 +53,19 @@ services:
       REDIS_URL: redis://redis:6379/0
       DEMO_PASSWORD: ${DEMO_PASSWORD:?задайте DEMO_PASSWORD в .env.prod}
       DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-}
+      # Отдельный пароль администратора (не DEMO_PASSWORD, см. SEC-013).
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-}
+      # Перед приложением стоит Cloudflare: настоящий IP посетителя — в этом
+      # заголовке, без него лимиты на вход считались бы по адресу туннеля.
+      TRUSTED_CLIENT_IP_HEADER: CF-Connecting-IP
+      HSTS_ENABLED: ${HSTS_ENABLED:-false}
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
       DB_POOL_SIZE: 5
       DB_MAX_OVERFLOW: 5
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 1g
     ports:
       # Наружу порт не публикуется — только на локальный интерфейс. В интернет
       # ведёт туннель, а не проброс порта.

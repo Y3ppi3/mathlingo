@@ -7,6 +7,7 @@ decision.md как прецедент оформления такого реше
 работает только через этот интерфейс, поэтому подключение реального
 провайдера — новый класс здесь, а не переписывание бизнес-логики.
 """
+import logging
 from abc import ABC, abstractmethod
 
 
@@ -28,3 +29,25 @@ class MockEmailProvider(EmailProvider):
 
     def send(self, to: str, subject: str, body: str) -> None:
         print(f"📧 MockEmailProvider: to={to} subject={subject}\n{body}", flush=True)
+
+
+class UnconfiguredEmailProvider(EmailProvider):
+    """
+    Production stand-in until a real provider is chosen (SEC-007).
+
+    The mock above prints the whole letter, reset link included, and the
+    production image used to run it: anyone with access to the hosting logs
+    could reset any user's password. Here nothing is sent and the body never
+    reaches the logs, only the fact that a letter was dropped.
+    """
+
+    def send(self, to: str, subject: str, body: str) -> None:
+        logging.getLogger("mathlingo.security").warning(
+            "email_not_sent reason=no_provider_configured subject=%r", subject,
+        )
+
+
+def default_provider() -> EmailProvider:
+    from app.config import IS_LOCAL
+
+    return MockEmailProvider() if IS_LOCAL else UnconfiguredEmailProvider()
