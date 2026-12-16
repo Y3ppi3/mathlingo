@@ -3,7 +3,10 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useUser } from '../hooks/useUser';
 import AvatarSelector from '../components/ui/AvatarSelector';
 import Input from '../components/ui/Input';
-import { ArrowLeft, Save, User, Image, Mail, Lock, Bell, Trash2 } from 'lucide-react';
+import { ArrowLeft, Save, User, Image, Mail, Lock, Bell, Trash2, Lightbulb } from 'lucide-react';
+import { readAssistantPrefs, writeAssistantPrefs } from '../features/assistant/prefs';
+import { useTranslation } from 'react-i18next';
+import MascotSettings from '../features/mascot/MascotSettings';
 
 type NotificationKey = 'email' | 'browser' | 'weekly' | 'achievements';
 
@@ -16,6 +19,7 @@ interface NotificationSettings {
 
 const ProfileSettingsPage = () => {
     const { user, loading, error, refreshUserData, updateUserProfile } = useUser();
+    const { t } = useTranslation('profile');
     const navigate = useNavigate();
     const isMounted = useRef(true);
 
@@ -62,7 +66,7 @@ const ProfileSettingsPage = () => {
         e.preventDefault();
 
         if (!hasFormChanges()) {
-            setSuccessMessage('Нет изменений для сохранения.');
+            setSuccessMessage(t('settingsPage.noChanges'));
             return;
         }
 
@@ -83,7 +87,7 @@ const ProfileSettingsPage = () => {
             const result = await updateUserProfile(updateData) as { success: boolean; canceled?: boolean };
             if (result.canceled) return;
 
-            setSuccessMessage('Профиль успешно обновлён!');
+            setSuccessMessage(t('settingsPage.saved'));
 
             const freshUser = await refreshUserData();
             if (freshUser && isMounted.current) {
@@ -93,22 +97,31 @@ const ProfileSettingsPage = () => {
                 setFormKey(Date.now());
             }
         } catch (err) {
-            setFormError(`Не удалось сохранить: ${err instanceof Error ? err.message : 'Неизвестная ошибка'}`);
+            setFormError(t('settingsPage.saveFailed', { message: err instanceof Error ? err.message : t('unknown', { ns: 'errors' }) }));
         } finally {
             if (isMounted.current) setIsSaving(false);
         }
+    };
+
+    // Настройка помощника хранится на устройстве (mathlingo.assistant) —
+    // та же, что переключатель в самом помощнике.
+    const [assistantPrefs, setAssistantPrefs] = useState(readAssistantPrefs);
+    const toggleAssistantProactive = () => {
+        const next = { ...assistantPrefs, proactive: !assistantPrefs.proactive };
+        setAssistantPrefs(next);
+        writeAssistantPrefs(next);
     };
 
     const toggleNotification = (key: NotificationKey) => {
         setNotifications(prev => ({ ...prev, [key]: !prev[key] }));
     };
 
-    const notificationItems: { key: NotificationKey; label: string; desc: string }[] = [
-        { key: 'email',        label: 'Email-уведомления',    desc: 'Получать уведомления на почту'    },
-        { key: 'browser',      label: 'Уведомления браузера', desc: 'Push-уведомления в браузере'      },
-        { key: 'weekly',       label: 'Еженедельный отчёт',   desc: 'Сводка прогресса за неделю'       },
-        { key: 'achievements', label: 'Достижения',           desc: 'Уведомления о новых достижениях'  },
-    ];
+    const notificationItems: { key: NotificationKey; label: string; desc: string }[] =
+        (['email', 'browser', 'weekly', 'achievements'] as const).map((key) => ({
+            key,
+            label: t(`settingsPage.notif.${key}.label`),
+            desc: t(`settingsPage.notif.${key}.desc`),
+        }));
 
     // — Loading —
     if (loading) {
@@ -117,7 +130,7 @@ const ProfileSettingsPage = () => {
                 <div className="container mx-auto px-4 mt-16 flex justify-center items-center h-96">
                     <div className="flex items-center gap-3 text-gray-400 dark:text-slate-400">
                         <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin" />
-                        Загрузка...
+                        {t('loading', { ns: 'common' })}
                     </div>
                 </div>
             </div>
@@ -131,13 +144,13 @@ const ProfileSettingsPage = () => {
                 <div className="container mx-auto px-4 mt-16 py-8">
                     <div className="card-soft p-8 text-center">
                         <p className="text-cardinal dark:text-red-400 text-lg mb-4">
-                            {error || 'Не удалось загрузить профиль'}
+                            {error || t('loadFailed')}
                         </p>
                         <Link
                             to="/dashboard"
                             className="btn-3d bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm px-5 py-2.5 focus-visible:ring-brand-light"
                         >
-                            Вернуться на главную
+                            {t('backHome', { ns: 'common' })}
                         </Link>
                     </div>
                 </div>
@@ -157,16 +170,16 @@ const ProfileSettingsPage = () => {
                         onClick={() => navigate('/profile')}
                         style={{padding: 0}} // глобальный button { padding: 0.6em 1.2em } из index.css ломает w-10 h-10
                         className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border-2 border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:text-brand dark:hover:text-brand-light hover:border-brand/40 dark:hover:border-brand/40 transition-all"
-                        aria-label="Назад к профилю"
+                        aria-label={t('settingsPage.backToProfile')}
                     >
                         <ArrowLeft className="w-5 h-5"/>
                     </button>
-                    <div>
-                        <h1 className="text-3xl font-extrabold text-gray-900 dark:text-white transition-colors">
-                            Настройки профиля
+                    <div className="min-w-0">
+                        <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white transition-colors break-words hyphens-auto">
+                            {t('settingsPage.title')}
                         </h1>
                         <p className="text-gray-400 dark:text-slate-400 mt-0.5 text-sm transition-colors">
-                            Управление аккаунтом и предпочтениями
+                            {t('settingsPage.subtitle')}
                         </p>
                     </div>
                 </div>
@@ -190,10 +203,10 @@ const ProfileSettingsPage = () => {
                     <div className="card-soft p-6">
                         <h2 className="text-lg font-extrabold text-gray-900 dark:text-white mb-5 flex items-center gap-2 transition-colors">
                             <User className="w-5 h-5 text-brand dark:text-brand-light" />
-                            Основная информация
+                            {t('settingsPage.basic')}
                         </h2>
                         <label htmlFor="username-field" className="block text-xs font-medium text-gray-500 dark:text-slate-400 mb-1.5 uppercase tracking-wider transition-colors">
-                            Имя пользователя
+                            {t('settingsPage.username')}
                         </label>
                         <Input
                             id="username-field"
@@ -214,7 +227,7 @@ const ProfileSettingsPage = () => {
                                 }`}
                             >
                                 <Save className="w-4 h-4" />
-                                {isSaving ? 'Сохранение...' : 'Сохранить'}
+                                {isSaving ? t('saving', { ns: 'common' }) : t('save', { ns: 'common' })}
                             </button>
                         </div>
                     </div>
@@ -223,14 +236,14 @@ const ProfileSettingsPage = () => {
                     <div className="card-soft p-6">
                         <h2 className="text-lg font-extrabold text-gray-900 dark:text-white mb-5 flex items-center gap-2 transition-colors">
                             <Image className="w-5 h-5 text-brand dark:text-brand-light" />
-                            Аватар
+                            {t('settingsPage.avatar')}
                         </h2>
                         <AvatarSelector
                             selectedAvatar={formData.avatarId}
                             onSelect={id => setFormData(prev => ({ ...prev, avatarId: id }))}
                         />
                         <p className="text-xs text-gray-400 dark:text-slate-500 mt-3 transition-colors">
-                            Выберите аватар из галереи — он будет отображаться в профиле и меню.
+                            {t('settingsPage.avatarHint')}
                         </p>
                     </div>
 
@@ -246,7 +259,7 @@ const ProfileSettingsPage = () => {
                             </p>
                         </div>
                         <p className="text-xs text-gray-400 dark:text-slate-500 mt-2 transition-colors">
-                            Email нельзя изменить после регистрации.
+                            {t('settingsPage.emailLocked')}
                         </p>
                     </div>
 
@@ -256,13 +269,13 @@ const ProfileSettingsPage = () => {
                 <div className="mt-6 card-soft p-6">
                     <h2 className="text-lg font-extrabold text-gray-900 dark:text-white mb-5 flex items-center gap-2 transition-colors">
                         <Lock className="w-5 h-5 text-brand dark:text-brand-light" />
-                        Смена пароля
+                        {t('settingsPage.password')}
                     </h2>
                     <div className="grid sm:grid-cols-3 gap-4">
                         {(['current', 'next', 'confirm'] as const).map((key, i) => (
                             <div key={key}>
                                 <label className="block text-xs font-medium text-gray-400 dark:text-slate-400 mb-1.5 uppercase tracking-wider transition-colors">
-                                    {['Текущий пароль', 'Новый пароль', 'Подтвердите'][i]}
+                                    {[t('settingsPage.currentPassword'), t('settingsPage.newPassword'), t('settingsPage.confirmPassword')][i]}
                                 </label>
                                 <input
                                     type="password"
@@ -276,7 +289,7 @@ const ProfileSettingsPage = () => {
                     </div>
                     <div className="mt-4">
                         <button className="btn-3d bg-white dark:bg-slate-700 hover:bg-gray-50 dark:hover:bg-slate-600 border-gray-200 dark:border-slate-600 text-gray-700 dark:text-white text-sm px-6 py-2.5 focus-visible:ring-gray-300">
-                            Изменить пароль
+                            {t('settingsPage.changePassword')}
                         </button>
                     </div>
                 </div>
@@ -285,7 +298,7 @@ const ProfileSettingsPage = () => {
                 <div className="mt-6 card-soft p-6">
                     <h2 className="text-lg font-extrabold text-gray-900 dark:text-white mb-5 flex items-center gap-2 transition-colors">
                         <Bell className="w-5 h-5 text-brand dark:text-brand-light" />
-                        Уведомления
+                        {t('settingsPage.notifications')}
                     </h2>
                     <div className="space-y-4">
                         {notificationItems.map(n => (
@@ -297,7 +310,7 @@ const ProfileSettingsPage = () => {
                                 <button
                                     type="button"
                                     onClick={() => toggleNotification(n.key)}
-                                    aria-label={`Переключить ${n.label}`}
+                                    aria-label={t('settingsPage.toggle', { label: n.label })}
                                     className={`relative w-12 h-6 rounded-full transition-all ${
                                         notifications[n.key] ? 'bg-brand' : 'bg-gray-200 dark:bg-slate-700'
                                     }`}
@@ -311,18 +324,50 @@ const ProfileSettingsPage = () => {
                     </div>
                 </div>
 
+                {/* — Помощник Чубзик — */}
+                <div className="mt-6 card-soft p-6">
+                    <h2 className="text-lg font-extrabold text-gray-900 dark:text-white mb-5 flex items-center gap-2 transition-colors">
+                        <Lightbulb className="w-5 h-5 text-brand dark:text-brand-light" />
+                        {t('settingsPage.assistant')}
+                    </h2>
+                    <div className="flex items-center justify-between gap-4 py-1">
+                        <div>
+                            <div className="text-sm font-bold text-gray-900 dark:text-white transition-colors">{t('settingsPage.assistantProactive')}</div>
+                            <div className="text-xs text-gray-400 dark:text-slate-500 transition-colors">{t('settingsPage.assistantProactiveDesc')}</div>
+                        </div>
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={assistantPrefs.proactive}
+                            onClick={toggleAssistantProactive}
+                            aria-label={t('settingsPage.toggle', { label: t('settingsPage.assistantProactive') })}
+                            data-testid="settings-assistant-proactive"
+                            className={`relative flex-shrink-0 w-12 h-6 rounded-full transition-all ${
+                                assistantPrefs.proactive ? 'bg-brand' : 'bg-gray-200 dark:bg-slate-700'
+                            }`}
+                        >
+                            <div className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all ${
+                                assistantPrefs.proactive ? 'left-7' : 'left-1'
+                            }`} />
+                        </button>
+                    </div>
+                </div>
+
+                {/* — Мой Чубзик — */}
+                <MascotSettings />
+
                 {/* — Danger zone — */}
                 <div className="mt-6 bg-cardinal/5 border-2 border-cardinal/20 rounded-3xl p-6 transition-colors">
                     <h2 className="text-lg font-extrabold text-cardinal dark:text-red-400 mb-2 flex items-center gap-2 transition-colors">
                         <Trash2 className="w-5 h-5" />
-                        Опасная зона
+                        {t('settingsPage.danger')}
                     </h2>
                     <p className="text-gray-500 dark:text-slate-400 text-sm mb-4 transition-colors">
-                        Удаление аккаунта необратимо. Все данные будут уничтожены.
+                        {t('settingsPage.dangerText')}
                     </p>
                     <button className="btn-3d bg-cardinal/10 hover:bg-cardinal/20 border-cardinal/30 text-cardinal dark:text-red-400 text-sm px-5 py-2.5 focus-visible:ring-cardinal/40">
                         <Trash2 className="w-4 h-4" />
-                        Удалить аккаунт
+                        {t('settingsPage.delete')}
                     </button>
                 </div>
 

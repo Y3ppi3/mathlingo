@@ -1,6 +1,6 @@
 // src/api/studentApi.ts
 import axios from "axios";
-import { clearLocalUserData } from "../utils/LocalUserStorage";
+import { purgeLegacyUserStorage } from "../utils/legacyStorage";
 import { notifySessionExpired } from "../context/authSignal";
 import { API_BASE } from "../config/apiBase";
 import { fetchCsrfToken, installCsrf } from "./csrf";
@@ -34,7 +34,7 @@ api.interceptors.response.use(
             error.response.data?.detail === 'Аккаунт деактивирован' &&
             window.location.pathname !== '/account-deactivated'
         ) {
-            clearLocalUserData();
+            purgeLegacyUserStorage();
             window.location.href = '/account-deactivated';
         }
 
@@ -76,16 +76,6 @@ export const loginUser = async (email: string, password: string) => {
         return response.data;
     } catch (error) {
         console.error("Ошибка входа:", error);
-        throw error;
-    }
-};
-
-export const getCurrentUser = async () => {
-    try {
-        const response = await api.get("/api/me");
-        return response.data;
-    } catch (error) {
-        console.error("Ошибка получения данных пользователя:", error);
         throw error;
     }
 };
@@ -880,11 +870,45 @@ export const submitExamAnswer = async (
     taskId: number,
     answer: string,
     timeSpentMs?: number,
+    hintsUsed = 0,
 ): Promise<ExamAttemptResult> => {
     const response = await api.post('/api/exam/attempt', {
         task_id: taskId,
         answer,
         time_spent_ms: timeSpentMs,
+        hints_used: hintsUsed,
     });
+    return response.data;
+};
+
+// Подсказка Чубзика (LEARNING_ASSISTANT.md): только ключ перевода и числа из
+// условия — ни ответа, ни разбора сервер сюда не кладёт.
+export interface ExamHint {
+    task_id: number;
+    level: number;
+    max_level: number;
+    category: string;
+    key: string;
+    params: Record<string, number | string>;
+    animation: string;
+    has_more: boolean;
+}
+
+export const requestExamHint = async (taskId: number, level: number): Promise<ExamHint> => {
+    const response = await api.post(`/api/exam/tasks/${taskId}/hint`, { level });
+    return response.data;
+};
+
+// --- Внешний вид Чубзика -------------------------------------------------
+
+export interface MascotPreferencesPayload {
+    palette: string | null;
+    style: string | null;
+    animations: boolean | null;
+}
+
+/** Полная замена настроек Чубзика; null в поле — значение по умолчанию. */
+export const updateMascotPreferences = async (prefs: MascotPreferencesPayload): Promise<MascotPreferencesPayload> => {
+    const response = await api.put<MascotPreferencesPayload>('/api/me/mascot', prefs);
     return response.data;
 };

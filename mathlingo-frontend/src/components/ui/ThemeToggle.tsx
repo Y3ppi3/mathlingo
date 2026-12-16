@@ -1,4 +1,5 @@
 import { useTheme } from "../../context/ThemeContext";
+import { useTranslation } from "react-i18next";
 
 interface ThemeToggleProps {
     isCompact?: boolean; // Компактный вид для меню
@@ -7,6 +8,8 @@ interface ThemeToggleProps {
 function ThemeToggle({ isCompact = false }: ThemeToggleProps) {
     // Используем хук useTheme для получения текущей темы и функции переключения
     const { theme, toggleTheme } = useTheme();
+    const { t } = useTranslation();
+    const label = theme === "dark" ? t("themeToLight") : t("themeToDark");
 
     if (isCompact) {
         return (
@@ -15,6 +18,9 @@ function ThemeToggle({ isCompact = false }: ThemeToggleProps) {
                     theme === "dark" ? "bg-gray-200 text-indigo-600" : "bg-gray-700 text-indigo-300"
                 }`}
                 onClick={toggleTheme}
+                type="button"
+                aria-label={label}
+                title={label}
             >
                 {theme === "dark" ? (
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
@@ -44,6 +50,7 @@ function ThemeToggle({ isCompact = false }: ThemeToggleProps) {
                     className="sr-only peer"
                     checked={theme === "dark"}
                     onChange={toggleTheme}
+                    aria-label={label}
                 />
                 {/* Фон переключателя */}
                 <div

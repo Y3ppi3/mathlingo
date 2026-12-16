@@ -1,0 +1,22 @@
+{
+  "appName": "MathLingo",
+  "loading": "Loading…",
+  "back": "Back",
+  "next": "Next",
+  "save": "Save",
+  "saving": "Saving…",
+  "cancel": "Cancel",
+  "close": "Close",
+  "tryAgain": "Try again",
+  "backHome": "Back to home",
+  "language": "Language",
+  "languageCurrent": "Language: {{language}}",
+  "theme": "Theme",
+  "themeToDark": "Switch to dark theme",
+  "themeToLight": "Switch to light theme",
+  "footer": {
+    "tagline": "Learn maths for free, at your own pace",
+    "cookieSettings": "Cookie settings",
+    "language": "Interface language"
+  }
+}

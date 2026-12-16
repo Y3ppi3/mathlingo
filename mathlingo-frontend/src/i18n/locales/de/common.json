@@ -1,0 +1,22 @@
+{
+  "appName": "MathLingo",
+  "loading": "Wird geladen …",
+  "back": "Zurück",
+  "next": "Weiter",
+  "save": "Speichern",
+  "saving": "Wird gespeichert …",
+  "cancel": "Abbrechen",
+  "close": "Schließen",
+  "tryAgain": "Erneut versuchen",
+  "backHome": "Zurück zur Startseite",
+  "language": "Sprache",
+  "languageCurrent": "Sprache: {{language}}",
+  "theme": "Design",
+  "themeToDark": "Dunkles Design aktivieren",
+  "themeToLight": "Helles Design aktivieren",
+  "footer": {
+    "tagline": "Mathe lernen – kostenlos und im eigenen Tempo",
+    "cookieSettings": "Cookie-Einstellungen",
+    "language": "Sprache der Oberfläche"
+  }
+}

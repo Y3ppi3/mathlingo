@@ -9,6 +9,7 @@ import {
     getQuiz, submitQuiz,
     type AssessmentQuiz, type AssessmentResult, type QuizType,
 } from '../api/studentApi';
+import RestrictedAssistantNote from '../features/assistant/RestrictedAssistantNote';
 
 const CONCEPT_LABEL: Record<string, string> = {
     inverse: 'Обратная матрица',
@@ -121,6 +122,8 @@ const QuizPage = () => {
                                 Ты уже проходил этот тест — можно пройти снова, зачтётся последняя попытка.
                             </p>
                         )}
+
+                        <RestrictedAssistantNote className="mt-4" />
 
                         <div className="mt-6 space-y-5">
                             {quiz.questions.map((q, qi) => (

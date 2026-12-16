@@ -1,0 +1,78 @@
+{
+  "loading": "正在加载个人资料…",
+  "loadFailed": "无法加载个人资料",
+  "title": "个人资料",
+  "subtitle": "你的个人页面",
+  "settings": "设置",
+  "level": {
+    "school": "中学课程",
+    "student": "大学生",
+    "advanced": "进阶"
+  },
+  "stats": {
+    "stars": "游戏中的星星",
+    "levels": "已完成关卡",
+    "attempts": "已解练习",
+    "accuracy": "正确率"
+  },
+  "points_other": "{{count}} 分",
+  "streak_other": "连续 {{count}} 天",
+  "achievements": {
+    "title": "成就",
+    "empty": "你还没有成就。",
+    "emptyLink": "继续学习",
+    "emptyTail": "来获得成就吧！"
+  },
+  "settingsPage": {
+    "title": "个人资料设置",
+    "subtitle": "管理账号和偏好",
+    "backToProfile": "返回个人资料",
+    "basic": "基本信息",
+    "username": "用户名",
+    "avatar": "头像",
+    "avatarHint": "从图库中选择头像，它会显示在你的个人资料和菜单中。",
+    "emailLocked": "注册后无法更改电子邮箱。",
+    "noChanges": "没有需要保存的更改。",
+    "saved": "个人资料已更新！",
+    "saveFailed": "保存失败：{{message}}",
+    "password": "修改密码",
+    "currentPassword": "当前密码",
+    "newPassword": "新密码",
+    "confirmPassword": "确认",
+    "changePassword": "修改密码",
+    "notifications": "通知",
+    "toggle": "切换：{{label}}",
+    "notif": {
+      "email": {
+        "label": "邮件通知",
+        "desc": "通过电子邮件接收通知"
+      },
+      "browser": {
+        "label": "浏览器通知",
+        "desc": "浏览器推送通知"
+      },
+      "weekly": {
+        "label": "每周报告",
+        "desc": "本周学习进度汇总"
+      },
+      "achievements": {
+        "label": "成就",
+        "desc": "获得新成就时通知"
+      }
+    },
+    "danger": "危险区域",
+    "dangerText": "删除账号后无法恢复，所有数据都会被清除。",
+    "delete": "删除账号",
+    "assistant": "Chubzik 助手",
+    "assistantProactive": "卡住时主动提供提示",
+    "assistantProactiveDesc": "连续答错几次后，Chubzik 会主动提供提示。随时都可以手动请求提示。"
+  },
+  "avatarSelector": {
+    "title": "选择头像",
+    "option": "头像 {{id}}",
+    "selected": "已选头像",
+    "none": "无",
+    "change": "更换头像",
+    "choose": "选择头像"
+  }
+}

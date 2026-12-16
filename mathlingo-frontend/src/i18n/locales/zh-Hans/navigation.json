@@ -1,0 +1,22 @@
+{
+  "games": "游戏",
+  "exam": "考试",
+  "tutors": "辅导老师",
+  "leaderboard": "排行榜",
+  "menu": "菜单",
+  "profileMenu": "个人菜单",
+  "profileLoading": "正在加载个人资料",
+  "logoDashboard": "MathLingo — 学习主页",
+  "logoHome": "MathLingo — 首页",
+  "login": "登录",
+  "register": "注册",
+  "userFallback": "用户",
+  "userMenu": {
+    "profile": "我的资料",
+    "home": "学习主页",
+    "games": "游戏",
+    "settings": "设置",
+    "logout": "退出登录",
+    "chooseLanguage": "选择界面语言"
+  }
+}

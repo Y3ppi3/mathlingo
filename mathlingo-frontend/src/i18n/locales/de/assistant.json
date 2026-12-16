@@ -1,0 +1,104 @@
+{
+  "name": "Chubzik",
+  "regionLabel": "Assistent Chubzik",
+  "ask": "Tipp",
+  "askMore": "Noch ein Tipp",
+  "loading": "Chubzik denkt nach …",
+  "levelOf": "Tipp {{level}} von {{max}}",
+  "noMore": "Keine weiteren Tipps. Nach deiner Antwort erscheint der vollständige Lösungsweg.",
+  "minimize": "Assistent einklappen",
+  "expand": "Assistent ausklappen",
+  "proactive": "Tipp anbieten, wenn es nicht klappt",
+  "rateLimited": "Das waren viele Tipps hintereinander. Denk ein paar Minuten nach und versuche es dann erneut.",
+  "error": "Der Tipp konnte nicht geladen werden. Bitte versuche es erneut.",
+  "offer": {
+    "text": "Diese Aufgabe ist hartnäckig. Möchtest du einen Tipp?",
+    "yes": "Ja, gib mir einen Tipp",
+    "no": "Nein, ich schaffe das selbst"
+  },
+  "reactions": {
+    "open": "Ich bin da. Wenn du Hilfe brauchst, tippe auf „Tipp“.",
+    "incorrect1": "Noch nicht ganz. Lies die Aufgabe noch einmal und prüfe jeden Schritt.",
+    "incorrect2": "Noch nicht. Versuch es noch einmal – ein Fehler zeigt, wo die Grenze liegt.",
+    "incorrect3": "Immer noch nicht. Wenn du möchtest, sage ich dir, womit du anfangen kannst.",
+    "correct": "Super! Du hast die richtige Lösung gefunden.",
+    "correctAfterHints": "Geschafft! Die Tipps haben geholfen, gelöst hast du es selbst.",
+    "session_one": "Gute Arbeit! In dieser Runde hast du {{count}} Aufgabe gelöst.",
+    "session_other": "Gute Arbeit! In dieser Runde hast du {{count}} Aufgaben gelöst."
+  },
+  "hints": {
+    "arithmetic": {
+      "l1_generic": "Im Term kommen Addition und Multiplikation vor. Erinnere dich, in welcher Reihenfolge man rechnet.",
+      "l2": "Punktrechnung geht vor Strichrechnung. Beginne mit dem Produkt {{b}} · {{c}}.",
+      "l2_generic": "Multiplikation und Division werden vor Addition und Subtraktion ausgeführt.",
+      "l3": "Berechne {{b}} · {{c}} und addiere das Ergebnis dann zu {{a}}.",
+      "l3_generic": "Berechne zuerst das Produkt und addiere danach.",
+      "l4_example": "Ein ähnliches Beispiel mit anderen Zahlen: {{ea}} + {{eb}} · {{ec}}. Zuerst {{eb}} · {{ec}} = {{eprod}}, dann {{ea}} + {{eprod}} = {{eresult}}. Versuche es jetzt genauso mit deinen Zahlen.",
+      "l4_generic": "Die Multiplikation bindet Zahlen stärker als die Addition, deshalb wird sie zuerst ausgeführt."
+    },
+    "linear_equation": {
+      "l1_generic": "Überlege, welche Rechenoperation x auf einer Seite der Gleichung allein stehen lässt.",
+      "l2": "Von x wurde {{a}} abgezogen. Welche Rechenoperation macht eine Subtraktion rückgängig?",
+      "l2_generic": "Um die Zahl neben x loszuwerden, wende die Umkehroperation auf beide Seiten der Gleichung an.",
+      "l3": "Addiere {{a}} auf beiden Seiten der Gleichung x − {{a}} = {{b}}: Links bleibt nur x stehen.",
+      "l3_generic": "Führe auf beiden Seiten dieselbe Rechenoperation aus: Die Gleichung bleibt im Gleichgewicht, und x steht allein.",
+      "l4_example": "Ein ähnliches Beispiel mit anderen Zahlen: y − {{ea}} = {{eb}}. Addiere {{ea}} auf beiden Seiten: y = {{eb}} + {{ea}} = {{eresult}}.",
+      "l4_generic": "Eine Gleichung ist wie eine Balkenwaage: Was du auf einer Seite tust, musst du auch auf der anderen tun."
+    },
+    "percent": {
+      "l1_generic": "Ein Prozent ist ein Hundertstel einer Zahl. Schreibe den Prozentsatz als Bruch oder Dezimalzahl.",
+      "l2": "{{percent}} % bedeutet {{percent}}/100. Finde heraus, um wie viele Rubel der Preis gesunken ist.",
+      "l2_generic": "Bestimme zuerst den Rabatt in Rubel und berücksichtige ihn dann beim Preis.",
+      "l3": "Berechne {{percent}} % von {{price}}: Das ist der Rabatt. Ziehe den Rabatt dann von {{price}} ab.",
+      "l3_generic": "Der Preis nach dem Rabatt ist der alte Preis minus der Rabatt.",
+      "l4_example": "Ein ähnliches Beispiel mit anderen Zahlen: Eine Ware für {{eprice}} Rubel wird um {{epercent}} % billiger. Rabatt: {{eprice}} · {{epercent}}/100 = {{epart}}. Neuer Preis: {{eprice}} − {{epart}} = {{eresult}}.",
+      "l4_generic": "Sinkt ein Preis um p %, beträgt der neue Preis (100 − p) % des alten."
+    },
+    "fractions": {
+      "l1_generic": "Kann man diese Brüche direkt addieren, oder brauchen sie einen gemeinsamen Nenner?",
+      "l2": "Vergleiche die Nenner {{n}} und {{m}}. Sind sie gleich, addiert man nur die Zähler.",
+      "l2_generic": "Brüche addiert man, wenn sie denselben Nenner haben.",
+      "l3": "Die Nenner sind gleich: Addiere die Zähler {{a}} und {{b}} und behalte den Nenner {{n}}. Prüfe dann, ob sich der Bruch kürzen lässt.",
+      "l3_unlike": "Finde eine Zahl, die sowohl durch {{n}} als auch durch {{m}} teilbar ist, und bringe beide Brüche auf diesen Nenner.",
+      "l3_generic": "Bringe die Brüche auf einen gemeinsamen Nenner, addiere die Zähler und kürze das Ergebnis, wenn möglich.",
+      "l4_example": "Ein ähnliches Beispiel mit anderen Zahlen: {{ea}}/{{en}} + {{eb}}/{{en}} = {{esum}}/{{en}}. Der Nenner bleibt gleich, nur die Zähler werden addiert.",
+      "l4_generic": "Stell dir eine Pizza vor, die in gleich große Stücke geschnitten ist: Stücke kann man nur zusammenzählen, wenn sie gleich groß sind."
+    },
+    "rectangle_area": {
+      "l1_generic": "Der Flächeninhalt gibt an, wie viele Einheitsquadrate in eine Figur passen.",
+      "l2": "Der Flächeninhalt eines Rechtecks ist das Produkt seiner Seitenlängen. Hier sind die Seiten {{a}} und {{b}}.",
+      "l2_generic": "Der Flächeninhalt eines Rechtecks ist Länge mal Breite.",
+      "l3_generic": "Multipliziere die Längen zweier benachbarter Seiten.",
+      "l4_example": "Ein ähnliches Beispiel mit anderen Zahlen: Ein Rechteck mit {{ea}} mal {{eb}} besteht aus {{ea}} Reihen zu je {{eb}} Kästchen, insgesamt {{eresult}} Kästchen.",
+      "l4_generic": "Teile das Rechteck in Reihen gleich großer Kästchen auf und zähle, wie viele es insgesamt sind."
+    },
+    "probability": {
+      "l1_generic": "Die Wahrscheinlichkeit ist der Anteil der günstigen Ergebnisse an allen gleich wahrscheinlichen Ergebnissen.",
+      "l2": "Anzahl der Würfe: {{n}}. Die Würfe sind unabhängig, daher werden die Wahrscheinlichkeiten der einzelnen Würfe multipliziert.",
+      "l2_generic": "Sind Ereignisse unabhängig, ist die Wahrscheinlichkeit, dass alle eintreten, das Produkt ihrer Wahrscheinlichkeiten.",
+      "l3": "Die Wahrscheinlichkeit für Kopf bei einem Wurf ist 1/2. Multipliziere sie so oft mit sich selbst, wie es Würfe gibt ({{n}}).",
+      "l3_generic": "Bestimme die Wahrscheinlichkeit für einen einzelnen Wurf und überlege, wie man unabhängige Würfe kombiniert.",
+      "l4_example": "Ein ähnliches Beispiel: Ein Würfel hat {{esides}} Seiten, daher ist die Wahrscheinlichkeit, eine Sechs zu würfeln, 1/{{esides}}.",
+      "l4_generic": "Schreibe alle möglichen Ergebnisse auf und zähle, welcher Anteil davon günstig ist."
+    },
+    "derivative": {
+      "l1_generic": "Die Ableitung beschreibt, wie schnell sich eine Funktion ändert. Erinnere dich, wie man eine Potenz ableitet.",
+      "l2_generic": "Verwende die Regel (xⁿ)′ = n·xⁿ⁻¹ und dass die Ableitung einer Summe die Summe der Ableitungen ist.",
+      "l3": "Bestimme zuerst die Formel für f′(x) und setze dann x = {{x0}} ein.",
+      "l3_generic": "Bestimme f′(x) und setze dann den gesuchten x-Wert ein.",
+      "l4_example": "Ein ähnliches Beispiel mit einer anderen Funktion: Für f(x) = {{ea}}x³ ist f′(x) = {{eda}}x². An der Stelle x = {{ex0}} ergibt sich {{eda}} · {{ex0}}² = {{eresult}}.",
+      "l4_generic": "Die Ableitung an einer Stelle ist die Steigung der Tangente an den Graphen in diesem Punkt."
+    },
+    "general": {
+      "l1": "Lies die Aufgabe noch einmal und schreibe auf, was gegeben ist und was gesucht wird.",
+      "l1_topic": "Thema der Aufgabe: „{{topic}}“. Erinnere dich an die wichtigste Definition oder Regel dieses Themas.",
+      "l2": "Überlege, welche Regel oder Formel die bekannten Größen mit der gesuchten verbindet.",
+      "l3": "Mach den ersten Schritt und prüfe ihn an einem einfachen Beispiel.",
+      "l4": "Wenn es nicht klappt, zerlege die Aufgabe in kleinere Teile und löse sie nacheinander."
+    }
+  },
+  "restricted": {
+    "title": "Jetzt: Wissensüberprüfung",
+    "text": "Hier gibt Chubzik keine Hinweise: Das Ergebnis soll zeigen, was du selbst weißt. Im Trainer gibt es wieder Hinweise."
+  }
+}

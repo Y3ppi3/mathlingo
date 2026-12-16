@@ -3,7 +3,10 @@ import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { API_BASE } from "../config/apiBase";
-import mascot from "../assets/logo.png";
+import Chubzik from "../components/mascot/Chubzik";
+import { MascotAnchor } from "../features/mascot/journey/MascotJourney";
+import { useTranslation } from "react-i18next";
+import LanguageSelect from "../components/i18n/LanguageSelect";
 
 const API_URL = API_BASE;
 
@@ -12,6 +15,7 @@ const Login = () => {
     const [password, setPassword] = useState("");
     const [rememberMe, setRememberMe] = useState(false);
     const [showPass, setShowPass] = useState(false);
+    const { t } = useTranslation('auth');
     const [error, setError] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const { login } = useAuth();
@@ -32,18 +36,18 @@ const Login = () => {
 
             if (!response.ok) {
                 const errorData = await response.json().catch(() => ({}));
-                throw new Error(errorData.detail || "Неверный email или пароль");
+                throw new Error(errorData.detail || t("login.invalid"));
             }
 
             // Ответ /api/login/ — только {message}; профиль (в т.ч. аватар)
             // загружает login() через GET /api/me до перехода на /dashboard,
             // чтобы шапка сразу показала актуальные данные.
             if (!(await login())) {
-                throw new Error("Не удалось загрузить профиль. Попробуйте ещё раз.");
+                throw new Error(t("login.profileFailed"));
             }
             navigate("/dashboard");
         } catch (err: unknown) {
-            setError(err instanceof Error ? err.message : "Неизвестная ошибка");
+            setError(err instanceof Error ? err.message : t("unknown", { ns: "errors" }));
         } finally {
             setIsLoading(false);
         }
@@ -69,12 +73,19 @@ const Login = () => {
 
                     {/* Заголовок */}
                     <div className="text-center mb-8">
-                        <img src={mascot} alt="Маскот MathLingo" className="w-20 h-20 mx-auto object-contain animate-bob mb-3" />
+                        {/* Тот же Чубзик, что в шапке: прилетает сюда, место в шапке пустеет. */}
+                        <MascotAnchor
+                            id="auth"
+                            className="mx-auto mb-3 h-24 w-24"
+                            scene={{ emotion: "happy", motion: "idle" }}
+                            arrive={{ emotion: "happy", motion: "wave" }}
+                            fallback={<Chubzik state="waving" size={96} label={t("mascotAlt")} />}
+                        />
                         <h1 className="text-2xl font-extrabold text-gray-900 dark:text-white transition-colors">
-                            С возвращением!
+                            {t("login.title")}
                         </h1>
                         <p className="text-gray-500 dark:text-slate-400 text-sm mt-1 transition-colors">
-                            Войдите в MathLingo
+                            {t("login.subtitle")}
                         </p>
                     </div>
 
@@ -90,14 +101,14 @@ const Login = () => {
                                 htmlFor="login-email"
                                 className="block text-sm font-bold text-gray-600 dark:text-slate-300 mb-1.5 transition-colors"
                             >
-                                Email
+                                {t("email")}
                             </label>
                             <input
                                 type="email"
                                 id="login-email"
                                 name="email"
                                 autoComplete="email"
-                                placeholder="student@university.ru"
+                                placeholder={t("emailPlaceholder")}
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 required
@@ -110,7 +121,7 @@ const Login = () => {
                                 htmlFor="login-password"
                                 className="block text-sm font-bold text-gray-600 dark:text-slate-300 mb-1.5 transition-colors"
                             >
-                                Пароль
+                                {t("password")}
                             </label>
                             <div className="relative">
                                 <input
@@ -129,7 +140,7 @@ const Login = () => {
                                     onClick={() => setShowPass(!showPass)}
                                     style={{padding: 0}}
                                     className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center text-gray-400 dark:text-slate-400 hover:text-gray-700 dark:hover:text-white transition-colors"
-                                    aria-label={showPass ? "Скрыть пароль" : "Показать пароль"}
+                                    aria-label={showPass ? t("hidePassword") : t("showPassword")}
                                 >
                                     {showPass ? <EyeOff className="w-4 h-4"/> : <Eye className="w-4 h-4"/>}
                                 </button>
@@ -146,13 +157,13 @@ const Login = () => {
                                     onChange={(e) => setRememberMe(e.target.checked)}
                                     className="w-4 h-4 rounded accent-brand"
                                 />
-                                Запомнить меня
+                                {t("login.rememberMe")}
                             </label>
                             <Link
                                 to="/forgot-password"
                                 className="font-bold text-brand dark:text-brand-light hover:underline transition-colors"
                             >
-                                Забыли пароль?
+                                {t("login.forgot")}
                             </Link>
                         </div>
 
@@ -162,19 +173,20 @@ const Login = () => {
                             disabled={isLoading}
                             className="btn-3d w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-base py-3 disabled:opacity-60 focus-visible:ring-brand-light"
                         >
-                            {isLoading ? "Вход..." : "Войти"}
+                            {isLoading ? t("login.submitting") : t("login.submit")}
                         </button>
                     </form>
 
                     <p className="text-center text-gray-500 dark:text-slate-400 text-sm mt-6 transition-colors">
-                        Нет аккаунта?{" "}
+                        {t("login.noAccount")}{" "}
                         <Link
                             to="/register"
                             className="font-bold text-brand dark:text-brand-light hover:underline transition-colors"
                         >
-                            Зарегистрироваться
+                            {t("login.toRegister")}
                         </Link>
                     </p>
+                    <div className="mt-4 flex justify-center"><LanguageSelect testId="login-language" /></div>
                 </div>
             </div>
         </div>

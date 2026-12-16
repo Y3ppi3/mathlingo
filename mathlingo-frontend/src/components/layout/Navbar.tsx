@@ -3,22 +3,26 @@ import { useState, useEffect, JSX } from 'react';
 import { Link, useLocation } from "react-router-dom";
 import { Gamepad2, GraduationCap, Users, Trophy, Menu, X } from 'lucide-react';
 import { useAuth } from "../../context/AuthContext";
-import logo from "../../assets/logo.png";
+import Wordmark from "../brand/Wordmark";
+import Chubzik from "../mascot/Chubzik";
+import { MascotAnchor } from "../../features/mascot/journey/MascotJourney";
 import UserAvatar from "../ui/UserAvatar";
 import UserMenu from "./UserMenu";
 import { useUser } from "../../hooks/useUser";
+import { useTranslation } from "react-i18next";
 
 // Основная навигация — единый источник и для десктопа, и для мобильного меню,
 // чтобы ссылки не разъезжались (раньше на мобилке «Экзамен» и «Лидерборд»
 // были недоступны: в шапке скрыты, в меню под аватаром их не было).
-const NAV_LINKS: { to: string; label: string; icon: JSX.Element }[] = [
-    { to: "/games", label: "Игры", icon: <Gamepad2 className="w-4 h-4" /> },
-    { to: "/exam", label: "Экзамен", icon: <GraduationCap className="w-4 h-4" /> },
-    { to: "/tutors", label: "Репетиторы", icon: <Users className="w-4 h-4" /> },
-    { to: "/games/leaderboard", label: "Лидерборд", icon: <Trophy className="w-4 h-4" /> },
+const NAV_LINKS: { to: string; labelKey: 'games' | 'exam' | 'tutors' | 'leaderboard'; icon: JSX.Element }[] = [
+    { to: "/games", labelKey: "games", icon: <Gamepad2 className="w-4 h-4" /> },
+    { to: "/exam", labelKey: "exam", icon: <GraduationCap className="w-4 h-4" /> },
+    { to: "/tutors", labelKey: "tutors", icon: <Users className="w-4 h-4" /> },
+    { to: "/games/leaderboard", labelKey: "leaderboard", icon: <Trophy className="w-4 h-4" /> },
 ];
 
 function Navbar() {
+    const { t } = useTranslation('navigation');
     const { status, isAuthenticated, logout } = useAuth();
     const { user, loading } = useUser();
     // Куда ведёт логотип: гостю — на лендинг, вошедшему — в кабинет (BUG-001).
@@ -29,15 +33,6 @@ function Navbar() {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     // Отдельное состояние для мобильного меню-«бургера» (не путать с меню под аватаром).
     const [isNavOpen, setIsNavOpen] = useState(false);
-
-    // Ключ для принудительного обновления компонента UserMenu при изменении пользовательских данных
-    const [menuKey, setMenuKey] = useState(Date.now());
-
-    useEffect(() => {
-        if (user) {
-            setMenuKey(Date.now());
-        }
-    }, [user]);
 
     // Мобильное меню закрываем при переходе на другой маршрут.
     useEffect(() => { setIsNavOpen(false); }, [pathname]);
@@ -55,14 +50,14 @@ function Navbar() {
     return (
         <nav className="bg-white/95 dark:bg-gray-900/95 backdrop-blur text-gray-900 dark:text-white fixed top-0 left-0 w-full z-50 border-b-2 border-gray-100 dark:border-gray-800 transition-colors">
             <div className="max-w-7xl mx-auto px-4">
-                <div className="flex justify-between items-center h-16">
+                <div className="flex justify-between items-center gap-2 h-16">
                     {/* Левая часть: бургер (моб.) + лого + название + основная навигация */}
-                    <div className="flex items-center gap-2 sm:gap-5">
+                    <div className="flex items-center gap-2 sm:gap-5 min-w-0">
                         {isAuthenticated && (
                             <button
                                 type="button"
                                 onClick={() => setIsNavOpen((v) => !v)}
-                                aria-label="Меню"
+                                aria-label={t('menu')}
                                 aria-expanded={isNavOpen}
                                 className="sm:hidden -ml-1 p-2 rounded-xl text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                             >
@@ -72,17 +67,18 @@ function Navbar() {
                         <Link
                             to={logoTo}
                             onClick={(e) => { if (status === 'loading') e.preventDefault(); }}
-                            aria-label={status === 'authenticated' ? 'MathLingo — личный кабинет' : 'MathLingo — на главную'}
-                            className="flex items-center gap-2.5 group"
+                            aria-label={status === 'authenticated' ? t('logoDashboard') : t('logoHome')}
+                            className="flex items-center gap-2 sm:gap-2.5 min-w-0"
+                            data-testid="brand-logo"
                         >
-                            <img
-                                src={logo}
-                                alt="MathLingo"
-                                className="h-9 w-9 object-contain group-hover:animate-bob"
+                            {/* Место Чубзика в шапке: сам он рисуется слоем путешествия
+                                и может прилететь сюда из приветствия или лендинга. */}
+                            <MascotAnchor
+                                id="header"
+                                className="h-9 w-9"
+                                fallback={<Chubzik form="icon" size={36} decorative still />}
                             />
-                            <span className="text-xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-500 to-violet-500 bg-clip-text text-transparent">
-                                MathLingo
-                            </span>
+                            <Wordmark className="text-lg sm:text-xl pb-1" srOnlyBelow420={!isAuthenticated} />
                         </Link>
                         {isAuthenticated && (
                             <div className="hidden sm:flex items-center gap-1">
@@ -101,7 +97,7 @@ function Navbar() {
                                             <span className={active ? 'text-indigo-500 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500'}>
                                                 {link.icon}
                                             </span>
-                                            {link.label}
+                                            {t(link.labelKey)}
                                         </Link>
                                     );
                                 })}
@@ -117,21 +113,23 @@ function Navbar() {
                             <div
                                 className="h-9 w-9 rounded-full bg-gray-200 dark:bg-gray-700 animate-pulse"
                                 role="status"
-                                aria-label="Загрузка профиля"
+                                aria-label={t('profileLoading')}
                             />
                         ) : isAuthenticated ? (
                             <>
                                 <button
                                     type="button"
                                     onClick={toggleMenu}
-                                    aria-label="Меню профиля"
+                                    aria-label={t('profileMenu')}
+                                    aria-expanded={isMenuOpen}
+                                    data-testid="profile-menu-button"
                                     className="rounded-full ring-2 ring-transparent hover:ring-indigo-200 dark:hover:ring-indigo-500/40 transition-all"
                                 >
                                     {loading ? (
                                         <div className="h-9 w-9 rounded-full bg-gray-200 dark:bg-gray-700 animate-pulse" />
                                     ) : (
                                         <UserAvatar
-                                            username={user?.username || 'Пользователь'}
+                                            username={user?.username || t('userFallback')}
                                             avatarId={user?.avatarId}
                                             size="sm"
                                         />
@@ -140,7 +138,6 @@ function Navbar() {
 
                                 {!loading && user && (
                                     <UserMenu
-                                        key={`menu-${menuKey}`}
                                         isOpen={isMenuOpen}
                                         onClose={() => setIsMenuOpen(false)}
                                         username={user.username}
@@ -151,18 +148,18 @@ function Navbar() {
                                 )}
                             </>
                         ) : (
-                            <div className="flex items-center gap-2 sm:gap-3">
+                            <div className="flex shrink-0 items-center gap-1 sm:gap-3">
                                 <Link
                                     to="/login"
-                                    className="px-3 py-2 rounded-xl text-sm font-bold text-gray-500 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                                    className="whitespace-nowrap px-2 sm:px-3 py-2 rounded-xl text-sm font-bold text-gray-500 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                                 >
-                                    Вход
+                                    {t('login')}
                                 </Link>
                                 <Link
                                     to="/register"
-                                    className="btn-3d bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm px-4 py-2 focus-visible:ring-brand-light"
+                                    className="btn-3d whitespace-nowrap bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm px-3 sm:px-4 py-2 focus-visible:ring-brand-light"
                                 >
-                                    Регистрация
+                                    {t('register')}
                                 </Link>
                             </div>
                         )}
@@ -185,7 +182,7 @@ function Navbar() {
                                     }`}
                                 >
                                     {link.icon}
-                                    {link.label}
+                                    {t(link.labelKey)}
                                 </Link>
                             );
                         })}

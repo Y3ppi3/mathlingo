@@ -34,6 +34,11 @@ class User(Base):
     # ученик ещё не выбрал (спросим при первом заходе в игры). Ученик ставит
     # сам, админ может переопределить.
     LEVELS = ("school", "student", "advanced")
+    # Языки интерфейса — тот же список, что src/i18n/locales.ts на фронтенде.
+    LOCALES = ("ru", "en", "de", "zh-Hans")
+    # Внешний вид Чубзика — те же id, что src/components/mascot/catalog.ts.
+    MASCOT_PALETTES = ("classic", "ginger", "dark", "lavender", "rose", "ocean", "mint", "golden", "monochrome")
+    MASCOT_STYLES = ("classic", "emo", "developer", "scientist", "student", "gamer", "space", "cozy")
 
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String, unique=True, index=True, nullable=False)
@@ -42,6 +47,12 @@ class User(Base):
     is_active = Column(Boolean, default=True)
     avatar_id = Column(Integer, nullable=True)
     level = Column(String, nullable=True)
+    # Язык интерфейса (LOCALES); NULL — не выбирался.
+    locale = Column(String(16), nullable=True)
+    # Внешний вид Чубзика. NULL — по умолчанию (classic / classic / анимации включены).
+    mascot_palette = Column(String(24), nullable=True)
+    mascot_style = Column(String(24), nullable=True)
+    mascot_animations = Column(Boolean, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     # See Admin.token_valid_after.
     token_valid_after = Column(DateTime, nullable=True)

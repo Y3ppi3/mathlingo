@@ -66,6 +66,9 @@ def test_current_user_returns_authenticated_user(client, user):
         "email": user.email,
         "avatarId": None,
         "level": None,
+        # Язык интерфейса (PUT /api/me/locale); NULL — ещё не выбирал.
+        "locale": None,
+        "mascot": {"palette": None, "style": None, "animations": None},
     }
 
 

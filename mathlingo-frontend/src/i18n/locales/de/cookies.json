@@ -1,0 +1,30 @@
+{
+  "banner": {
+    "title": "Wir verwenden Cookies",
+    "text": "Notwendige Cookies halten dich angemeldet und schützen vor gefälschten Anfragen. Die Schrift Nunito wird nur mit deiner Einwilligung von Google-Servern geladen.",
+    "acceptAll": "Alle akzeptieren",
+    "rejectOptional": "Nur notwendige",
+    "settings": "Anpassen",
+    "label": "Cookie-Einwilligung"
+  },
+  "modal": {
+    "title": "Cookie-Einstellungen",
+    "intro": "Wähle aus, was verwendet werden darf. Du kannst deine Entscheidung jederzeit über „Cookie-Einstellungen“ unten auf der Seite ändern.",
+    "save": "Auswahl speichern",
+    "rejectAll": "Optionale ablehnen",
+    "acceptAll": "Alle akzeptieren",
+    "alwaysOn": "Immer aktiv",
+    "noPolicy": "Die Datenschutzerklärung von MathLingo ist noch nicht veröffentlicht. Hier ist alles aufgeführt, was die Website in deinem Browser speichert."
+  },
+  "categories": {
+    "necessary": {
+      "title": "Notwendig",
+      "description": "Das Sitzungs-Cookie (token) nach der Anmeldung sowie Einstellungen, die du selbst gewählt hast: Design, Sprache und diese Einwilligung. Ohne sie funktionieren Anmeldung und Kontoschutz nicht."
+    },
+    "externalFonts": {
+      "title": "Externe Schriften",
+      "description": "Die Schrift Nunito wird von Google Fonts geladen. Dabei erhält Google deine IP-Adresse und Angaben zum Browser. Ohne Einwilligung wird eine Systemschrift verwendet."
+    }
+  },
+  "saved": "Cookie-Einstellungen gespeichert"
+}

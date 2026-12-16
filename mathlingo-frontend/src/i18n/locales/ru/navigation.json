@@ -1,0 +1,22 @@
+{
+  "games": "Игры",
+  "exam": "Экзамен",
+  "tutors": "Репетиторы",
+  "leaderboard": "Лидерборд",
+  "menu": "Меню",
+  "profileMenu": "Меню профиля",
+  "profileLoading": "Загрузка профиля",
+  "logoDashboard": "MathLingo — личный кабинет",
+  "logoHome": "MathLingo — на главную",
+  "login": "Вход",
+  "register": "Регистрация",
+  "userFallback": "Пользователь",
+  "userMenu": {
+    "profile": "Мой профиль",
+    "home": "Главная",
+    "games": "Игры",
+    "settings": "Настройки",
+    "logout": "Выйти",
+    "chooseLanguage": "Выбор языка интерфейса"
+  }
+}

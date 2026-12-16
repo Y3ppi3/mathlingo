@@ -1,0 +1,33 @@
+{
+  "backToCourse": "← Back to course",
+  "solvedNow": "Solved this session:",
+  "loading": "Picking an exercise…",
+  "empty": "There are no exercises for these filters yet.",
+  "toCourse": "Back to course",
+  "loadFailed": "Could not load the exercise. Please try again.",
+  "checkFailed": "Could not check your answer. Please try again.",
+  "answerPlaceholder": "Answer",
+  "answerLabel": "Your answer",
+  "decimalHint": "You can use a point or a comma as the decimal separator.",
+  "check": "Check",
+  "checking": "Checking…",
+  "next": "Next",
+  "correct": "Correct",
+  "incorrect": "Not yet — the correct answer is {{answer}}",
+  "retry": "Try this one again",
+  "contentNotice": "Exercise statements are currently available in Russian only.",
+  "track": {
+    "base": "basic",
+    "profile": "advanced"
+  },
+  "taskNumber": "task {{number}}",
+  "topics": {
+    "arithmetic": "Arithmetic",
+    "linear_equation": "Linear equations",
+    "percent": "Percentages",
+    "fractions": "Fractions",
+    "rectangle_area": "Geometry",
+    "probability": "Probability",
+    "derivative": "Derivatives"
+  }
+}

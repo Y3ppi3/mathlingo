@@ -1,0 +1,74 @@
+{
+  "welcome": "С возвращением",
+  "loadError": "Ошибка: {{message}}",
+  "subjectsFailed": "Не удалось загрузить предметы",
+  "stats": {
+    "gameLevels": "Уровней в играх",
+    "stars": "Звёзд собрано",
+    "attempts": "Решено заданий",
+    "accuracy": "Правильных ответов",
+    "streak": "Серия дней",
+    "time": "Время обучения"
+  },
+  "days_one": "{{count}} день",
+  "days_few": "{{count}} дня",
+  "days_many": "{{count}} дней",
+  "days_other": "{{count}} дня",
+  "minutes": "{{count}} мин",
+  "seconds": "{{count}} сек",
+  "hoursMinutes": "{{hours}} ч {{minutes}} мин",
+  "hours": "{{hours}} ч",
+  "recent": {
+    "title": "Последняя активность",
+    "empty": "Пока пусто.",
+    "emptyLink": "Начните с любой игры",
+    "emptyTail": "— или выберите предмет ниже.",
+    "colActivity": "Занятие",
+    "colTopic": "Тема",
+    "colResult": "Результат",
+    "colTime": "Время",
+    "colDate": "Дата",
+    "correct": "Верно",
+    "incorrect": "Неверно",
+    "starsOf": "{{stars}} из {{max}}"
+  },
+  "gamesProgress": {
+    "title": "Звёзды в играх",
+    "empty": "Ещё не сыграно ни одного уровня.",
+    "emptyLink": "Выбрать игру",
+    "games_one": "{{count}} игра",
+    "games_few": "{{count}} игры",
+    "games_many": "{{count}} игр",
+    "games_other": "{{count}} игры",
+    "levels_one": "{{count}} уровень",
+    "levels_few": "{{count}} уровня",
+    "levels_many": "{{count}} уровней",
+    "levels_other": "{{count}} уровня"
+  },
+  "topics": {
+    "title": "Прогресс по разделам",
+    "empty": "Пока нет данных — пройдите диагностику или пару заданий по теме.",
+    "done_one": "{{count}} задание выполнено",
+    "done_few": "{{count}} задания выполнено",
+    "done_many": "{{count}} заданий выполнено",
+    "done_other": "{{count}} задания выполнено",
+    "level": {
+      "basic": "Базовый",
+      "standard": "Стандартный",
+      "advanced": "Продвинутый"
+    }
+  },
+  "subjects": {
+    "title": "Доступные предметы",
+    "fallbackDesc": "Задания и карта приключения по этому разделу.",
+    "regular": "Обычный",
+    "adventure": "Приключение",
+    "empty": "Предметы не найдены"
+  },
+  "quick": {
+    "tasks": "Перейти к заданиям",
+    "tasksDesc": "Продолжить обучение с того места",
+    "adventure": "Начать приключение",
+    "adventureDesc": "Изучайте математику в игровой форме"
+  }
+}

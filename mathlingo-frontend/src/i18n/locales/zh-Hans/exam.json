@@ -1,0 +1,33 @@
+{
+  "backToCourse": "← 返回课程",
+  "solvedNow": "本轮已解：",
+  "loading": "正在挑选题目…",
+  "empty": "当前筛选条件下还没有题目。",
+  "toCourse": "返回课程",
+  "loadFailed": "无法加载题目，请重试。",
+  "checkFailed": "无法检查答案，请重试。",
+  "answerPlaceholder": "答案",
+  "answerLabel": "你的答案",
+  "decimalHint": "小数点可以用句点或逗号。",
+  "check": "检查",
+  "checking": "正在检查…",
+  "next": "下一题",
+  "correct": "正确",
+  "incorrect": "还不对，正确答案是 {{answer}}",
+  "retry": "再试一次这道题",
+  "contentNotice": "题目目前只有俄语版本。",
+  "track": {
+    "base": "基础",
+    "profile": "提高"
+  },
+  "taskNumber": "第 {{number}} 题",
+  "topics": {
+    "arithmetic": "算术",
+    "linear_equation": "一次方程",
+    "percent": "百分数",
+    "fractions": "分数",
+    "rectangle_area": "几何",
+    "probability": "概率",
+    "derivative": "导数"
+  }
+}

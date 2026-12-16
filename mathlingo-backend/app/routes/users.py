@@ -109,6 +109,16 @@ def get_current_user_info(user: User = Depends(get_current_user)):
         "email": user.email,
         "avatarId": user.avatar_id,
         "level": user.level,
+        "locale": user.locale,
+        "mascot": _mascot_payload(user),
+    }
+
+
+def _mascot_payload(user: User) -> dict:
+    return {
+        "palette": user.mascot_palette,
+        "style": user.mascot_style,
+        "animations": user.mascot_animations,
     }
 
 
@@ -126,6 +136,28 @@ def set_my_level(
     db.commit()
     db.refresh(user)
     return {"level": user.level}
+
+
+class UserLocaleUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    locale: Optional[str] = Field(default=None, max_length=16)  # None — сброс
+
+
+@router.put("/me/locale")
+def set_my_locale(
+        data: UserLocaleUpdate,
+        user: User = Depends(get_current_user),
+        db: Session = Depends(get_db),
+):
+    """Язык интерфейса ученика. Меняет только это поле — остальной профиль не
+    трогается, поэтому смена языка не может затереть имя или аватар."""
+    if data.locale is not None and data.locale not in User.LOCALES:
+        raise HTTPException(status_code=400, detail="Неподдерживаемый язык интерфейса")
+    user.locale = data.locale
+    db.commit()
+    db.refresh(user)
+    return {"locale": user.locale}
 
 
 class UserProfileUpdate(BaseModel):
@@ -191,3 +223,31 @@ def update_user_profile(
         "avatarId": user.avatar_id,
         "message": "Профиль успешно обновлен" if changes_made else "Нет изменений для сохранения"
     }
+
+class UserMascotUpdate(BaseModel):
+    """Полная замена настроек Чубзика. null в поле — значение по умолчанию."""
+    model_config = ConfigDict(extra="forbid")
+
+    palette: Optional[str] = Field(default=None, max_length=24)
+    style: Optional[str] = Field(default=None, max_length=24)
+    animations: Optional[bool] = None
+
+
+@router.put("/me/mascot")
+def set_my_mascot(
+        data: UserMascotUpdate,
+        user: User = Depends(get_current_user),
+        db: Session = Depends(get_db),
+):
+    """Внешний вид Чубзика ученика: палитра, стиль и анимации. Только id из
+    закрытых списков — произвольные строки (и тем более SVG) не принимаются."""
+    if data.palette is not None and data.palette not in User.MASCOT_PALETTES:
+        raise HTTPException(status_code=400, detail="Неизвестная палитра Чубзика")
+    if data.style is not None and data.style not in User.MASCOT_STYLES:
+        raise HTTPException(status_code=400, detail="Неизвестный стиль Чубзика")
+    user.mascot_palette = data.palette
+    user.mascot_style = data.style
+    user.mascot_animations = data.animations
+    db.commit()
+    db.refresh(user)
+    return _mascot_payload(user)

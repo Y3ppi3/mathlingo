@@ -1,0 +1,22 @@
+{
+  "appName": "MathLingo",
+  "loading": "Загрузка…",
+  "back": "Назад",
+  "next": "Далее",
+  "save": "Сохранить",
+  "saving": "Сохранение…",
+  "cancel": "Отмена",
+  "close": "Закрыть",
+  "tryAgain": "Попробовать снова",
+  "backHome": "Вернуться на главную",
+  "language": "Язык",
+  "languageCurrent": "Язык: {{language}}",
+  "theme": "Тема",
+  "themeToDark": "Включить тёмную тему",
+  "themeToLight": "Включить светлую тему",
+  "footer": {
+    "tagline": "Учи математику бесплатно, тепло и в своём темпе",
+    "cookieSettings": "Настройки cookie",
+    "language": "Язык интерфейса"
+  }
+}

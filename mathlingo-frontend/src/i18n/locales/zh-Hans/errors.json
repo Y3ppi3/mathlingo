@@ -1,0 +1,11 @@
+{
+  "unknown": "未知错误",
+  "boundaryTitle": "出了点问题",
+  "boundaryText": "加载页面的这一部分时发生错误",
+  "notFound": {
+    "title": "页面不存在",
+    "text": "链接可能已过期，或者地址输错了。没关系，我们带你回到熟悉的地方。",
+    "toProfile": "前往个人资料",
+    "toHome": "前往首页"
+  }
+}

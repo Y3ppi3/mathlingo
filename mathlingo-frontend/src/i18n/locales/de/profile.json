@@ -1,0 +1,80 @@
+{
+  "loading": "Profil wird geladen …",
+  "loadFailed": "Das Profil konnte nicht geladen werden",
+  "title": "Profil",
+  "subtitle": "Deine persönliche Seite",
+  "settings": "Einstellungen",
+  "level": {
+    "school": "Schulstoff",
+    "student": "Studium",
+    "advanced": "Fortgeschritten"
+  },
+  "stats": {
+    "stars": "Sterne in Spielen",
+    "levels": "Abgeschlossene Level",
+    "attempts": "Gelöste Aufgaben",
+    "accuracy": "Trefferquote"
+  },
+  "points_one": "{{count}} Punkt",
+  "points_other": "{{count}} Punkte",
+  "streak_one": "{{count}} Tag in Folge",
+  "streak_other": "{{count}} Tage in Folge",
+  "achievements": {
+    "title": "Erfolge",
+    "empty": "Du hast noch keine Erfolge.",
+    "emptyLink": "Lerne weiter",
+    "emptyTail": ", um welche zu sammeln!"
+  },
+  "settingsPage": {
+    "title": "Profileinstellungen",
+    "subtitle": "Konto und Einstellungen verwalten",
+    "backToProfile": "Zurück zum Profil",
+    "basic": "Grundangaben",
+    "username": "Benutzername",
+    "avatar": "Avatar",
+    "avatarHint": "Wähle einen Avatar aus der Galerie. Er erscheint in deinem Profil und im Menü.",
+    "emailLocked": "Die E-Mail-Adresse kann nach der Registrierung nicht geändert werden.",
+    "noChanges": "Keine Änderungen zum Speichern.",
+    "saved": "Profil aktualisiert!",
+    "saveFailed": "Speichern fehlgeschlagen: {{message}}",
+    "password": "Passwort ändern",
+    "currentPassword": "Aktuelles Passwort",
+    "newPassword": "Neues Passwort",
+    "confirmPassword": "Bestätigen",
+    "changePassword": "Passwort ändern",
+    "notifications": "Benachrichtigungen",
+    "toggle": "Umschalten: {{label}}",
+    "notif": {
+      "email": {
+        "label": "E-Mail-Benachrichtigungen",
+        "desc": "Benachrichtigungen per E-Mail erhalten"
+      },
+      "browser": {
+        "label": "Browser-Benachrichtigungen",
+        "desc": "Push-Benachrichtigungen im Browser"
+      },
+      "weekly": {
+        "label": "Wochenbericht",
+        "desc": "Zusammenfassung deines Fortschritts der Woche"
+      },
+      "achievements": {
+        "label": "Erfolge",
+        "desc": "Benachrichtigungen über neue Erfolge"
+      }
+    },
+    "danger": "Gefahrenbereich",
+    "dangerText": "Das Löschen des Kontos kann nicht rückgängig gemacht werden. Alle Daten werden vernichtet.",
+    "delete": "Konto löschen",
+    "assistant": "Assistent Chubzik",
+    "assistantProactive": "Tipp anbieten, wenn es nicht klappt",
+    "assistantProactiveDesc": "Chubzik bietet nach mehreren falschen Antworten einen Tipp an. Tipps auf Anfrage sind immer verfügbar."
+  },
+  "avatarSelector": {
+    "title": "Avatar wählen",
+    "option": "Avatar {{id}}",
+    "selected": "Gewählter Avatar",
+    "none": "Keiner",
+    "change": "Avatar ändern",
+    "choose": "Avatar wählen"
+  }
+}

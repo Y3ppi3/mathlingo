@@ -1,15 +1,17 @@
 import { Link } from "react-router-dom";
 import { Sigma, Home as HomeIcon, User as UserIcon, ArrowLeft } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { useTranslation } from "react-i18next";
 
 const NotFound = () => {
     const { isAuthenticated } = useAuth();
+    const { t } = useTranslation('errors');
     // Авторизованного пользователя "На главную" ведёт в его профиль, а не
     // на маркетинговый Home — на него он и не рассчитан после входа
     // (правка пользователя, R4).
     const primaryDestination = isAuthenticated ? "/profile" : "/";
     const PrimaryIcon = isAuthenticated ? UserIcon : HomeIcon;
-    const primaryLabel = isAuthenticated ? "В профиль" : "На главную";
+    const primaryLabel = isAuthenticated ? t("notFound.toProfile") : t("notFound.toHome");
 
     return (
         <div className="fixed inset-0 bg-white dark:bg-gray-900 flex items-center justify-center px-4 overflow-hidden transition-colors">
@@ -27,10 +29,10 @@ const NotFound = () => {
 
                 <h1 className="text-6xl font-bold text-gray-900 dark:text-white mb-2 transition-colors">404</h1>
                 <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-2 transition-colors">
-                    Такой страницы не существует
+                    {t("notFound.title")}
                 </h2>
                 <p className="text-gray-500 dark:text-slate-400 mb-8 transition-colors">
-                    Возможно, ссылка устарела или адрес введён неверно. Ничего страшного — вернёмся на знакомую территорию.
+                    {t("notFound.text")}
                 </p>
 
                 <div className="flex items-center justify-center gap-3">
@@ -40,7 +42,7 @@ const NotFound = () => {
                         style={{ padding: '0.75rem 1.25rem' }}
                         className="flex items-center gap-2 bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 dark:hover:bg-slate-600 rounded-xl text-gray-700 dark:text-white text-sm font-medium transition-all"
                     >
-                        <ArrowLeft className="w-4 h-4" /> Назад
+                        <ArrowLeft className="w-4 h-4" /> {t("back", { ns: "common" })}
                     </button>
                     <Link
                         to={primaryDestination}

@@ -1,0 +1,11 @@
+{
+  "unknown": "Unbekannter Fehler",
+  "boundaryTitle": "Etwas ist schiefgelaufen",
+  "boundaryText": "Beim Laden dieses Seitenbereichs ist ein Fehler aufgetreten",
+  "notFound": {
+    "title": "Diese Seite gibt es nicht",
+    "text": "Vielleicht ist der Link veraltet oder die Adresse falsch eingegeben. Kein Problem – zurück auf vertrautes Terrain.",
+    "toProfile": "Zum Profil",
+    "toHome": "Zur Startseite"
+  }
+}

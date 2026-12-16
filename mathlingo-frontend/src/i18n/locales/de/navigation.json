@@ -1,0 +1,22 @@
+{
+  "games": "Spiele",
+  "exam": "Prüfung",
+  "tutors": "Nachhilfe",
+  "leaderboard": "Bestenliste",
+  "menu": "Menü",
+  "profileMenu": "Profilmenü",
+  "profileLoading": "Profil wird geladen",
+  "logoDashboard": "MathLingo – Übersicht",
+  "logoHome": "MathLingo – Startseite",
+  "login": "Anmelden",
+  "register": "Registrieren",
+  "userFallback": "Nutzer",
+  "userMenu": {
+    "profile": "Mein Profil",
+    "home": "Übersicht",
+    "games": "Spiele",
+    "settings": "Einstellungen",
+    "logout": "Abmelden",
+    "chooseLanguage": "Sprache der Oberfläche wählen"
+  }
+}

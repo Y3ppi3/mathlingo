@@ -1,0 +1,33 @@
+{
+  "backToCourse": "← Zum Kurs",
+  "solvedNow": "In dieser Runde gelöst:",
+  "loading": "Aufgabe wird ausgewählt …",
+  "empty": "Für diese Filter gibt es noch keine Aufgaben.",
+  "toCourse": "Zurück zum Kurs",
+  "loadFailed": "Die Aufgabe konnte nicht geladen werden. Bitte versuche es erneut.",
+  "checkFailed": "Die Antwort konnte nicht geprüft werden. Bitte versuche es erneut.",
+  "answerPlaceholder": "Antwort",
+  "answerLabel": "Deine Antwort",
+  "decimalHint": "Als Dezimaltrennzeichen kannst du Komma oder Punkt verwenden.",
+  "check": "Prüfen",
+  "checking": "Wird geprüft …",
+  "next": "Nächste",
+  "correct": "Richtig",
+  "incorrect": "Noch nicht – die richtige Antwort ist {{answer}}",
+  "retry": "Diese Aufgabe noch einmal versuchen",
+  "contentNotice": "Die Aufgabenstellungen gibt es derzeit nur auf Russisch.",
+  "track": {
+    "base": "Grundniveau",
+    "profile": "erhöhtes Niveau"
+  },
+  "taskNumber": "Aufgabe {{number}}",
+  "topics": {
+    "arithmetic": "Arithmetik",
+    "linear_equation": "Lineare Gleichungen",
+    "percent": "Prozentrechnung",
+    "fractions": "Brüche",
+    "rectangle_area": "Geometrie",
+    "probability": "Wahrscheinlichkeit",
+    "derivative": "Ableitungen"
+  }
+}

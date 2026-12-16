@@ -2,7 +2,7 @@ import json
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from datetime import datetime
-from typing import Annotated, Any, Dict, List, Literal, Optional
+from typing import Annotated, Any, Dict, List, Literal, Optional, Union
 
 # Каталог игр — источник допустимых game_id (см. GameId ниже). Модуль ничего
 # не импортирует, поэтому цикла здесь нет.
@@ -1146,6 +1146,27 @@ class ExamAttemptRequest(BaseModel):
     task_id: int
     answer: str
     time_spent_ms: Optional[int] = Field(default=None, ge=0)
+    # Сколько подсказок Чубзика ученик открыл до ответа (Attempt.hints_used).
+    # Только статистика качества контента; на результат и очки не влияет.
+    hints_used: int = Field(default=0, ge=0, le=20)
+
+
+class ExamHintRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    level: int = Field(ge=1, le=4)
+
+
+class ExamHintResponse(BaseModel):
+    """Подсказка без ответа: ключ перевода и числа из условия."""
+    task_id: int
+    level: int
+    max_level: int
+    category: str
+    key: str
+    params: Dict[str, Union[int, str]] = {}
+    animation: str
+    has_more: bool
 
 
 class ExamAttemptResult(BaseModel):

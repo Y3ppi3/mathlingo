@@ -1,0 +1,66 @@
+{
+  "welcome": "Willkommen zurück",
+  "loadError": "Fehler: {{message}}",
+  "subjectsFailed": "Fächer konnten nicht geladen werden",
+  "stats": {
+    "gameLevels": "Spiellevel",
+    "stars": "Gesammelte Sterne",
+    "attempts": "Gelöste Aufgaben",
+    "accuracy": "Richtige Antworten",
+    "streak": "Tage in Folge",
+    "time": "Lernzeit"
+  },
+  "days_one": "{{count}} Tag",
+  "days_other": "{{count}} Tage",
+  "minutes": "{{count}} Min.",
+  "seconds": "{{count}} Sek.",
+  "hoursMinutes": "{{hours}} Std. {{minutes}} Min.",
+  "hours": "{{hours}} Std.",
+  "recent": {
+    "title": "Letzte Aktivität",
+    "empty": "Noch nichts da.",
+    "emptyLink": "Starte mit einem beliebigen Spiel",
+    "emptyTail": "oder wähle unten ein Fach.",
+    "colActivity": "Aktivität",
+    "colTopic": "Thema",
+    "colResult": "Ergebnis",
+    "colTime": "Zeit",
+    "colDate": "Datum",
+    "correct": "Richtig",
+    "incorrect": "Falsch",
+    "starsOf": "{{stars}} von {{max}}"
+  },
+  "gamesProgress": {
+    "title": "Sterne in Spielen",
+    "empty": "Du hast noch kein Level gespielt.",
+    "emptyLink": "Spiel auswählen",
+    "games_one": "{{count}} Spiel",
+    "games_other": "{{count}} Spiele",
+    "levels_one": "{{count}} Level",
+    "levels_other": "{{count}} Level"
+  },
+  "topics": {
+    "title": "Fortschritt nach Themen",
+    "empty": "Noch keine Daten – mach einen Einstufungstest oder löse ein paar Aufgaben zu einem Thema.",
+    "done_one": "{{count}} Aufgabe erledigt",
+    "done_other": "{{count}} Aufgaben erledigt",
+    "level": {
+      "basic": "Grundlagen",
+      "standard": "Standard",
+      "advanced": "Fortgeschritten"
+    }
+  },
+  "subjects": {
+    "title": "Verfügbare Fächer",
+    "fallbackDesc": "Aufgaben und eine Abenteuerkarte zu diesem Fach.",
+    "regular": "Normal",
+    "adventure": "Abenteuer",
+    "empty": "Keine Fächer gefunden"
+  },
+  "quick": {
+    "tasks": "Zu den Aufgaben",
+    "tasksDesc": "Dort weitermachen, wo du aufgehört hast",
+    "adventure": "Abenteuer starten",
+    "adventureDesc": "Mathematik spielerisch lernen"
+  }
+}

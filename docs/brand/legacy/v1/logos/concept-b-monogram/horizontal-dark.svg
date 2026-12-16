@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 200" role="img" aria-label="MathLingo"><title>MathLingo</title><rect width="760" height="200" rx="28" fill="#0F2A30"/><rect width="200" height="200" rx="44" fill="#1FB5A1"/>
+<g transform="scale(1)">
+<path d="M46 74 L40 30 L80 52 Z M154 74 L160 30 L120 52 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="10" stroke-linejoin="round"/>
+<path d="M54 156 V66 L100 118 L146 66 V156" fill="none" stroke="#FFFFFF" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M168 22 Q171 40 186 44 Q171 48 168 66 Q165 48 150 44 Q165 40 168 22Z" fill="#FFC93C"/>
+</g><text x="230" y="128" font-family="Nunito, 'Arial Rounded MT Bold', 'Helvetica Neue', Arial, sans-serif" font-weight="800" font-size="96" textLength="422.40000000000003" lengthAdjust="spacingAndGlyphs"><tspan fill="#FFFFFF">Math</tspan><tspan fill="#3CD3BE">Lingo</tspan></text></svg>

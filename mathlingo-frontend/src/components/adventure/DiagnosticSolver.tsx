@@ -4,6 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { fetchSkillDiagnostic, submitDiagnostic, DiagnosticData, DiagnosticAnswer, DiagnosticSubmitResult } from '../../api/studentApi';
 import { sanitizeHtml } from '../../utils/sanitizeHtml';
 import LevelPicker from './LevelPicker';
+import RestrictedAssistantNote from '../../features/assistant/RestrictedAssistantNote';
 
 // В отличие от TaskSolver — без немедленной обратной связи "верно/неверно"
 // по каждому вопросу (это диагностика, не тренировка) и без начисления
@@ -107,6 +108,8 @@ const DiagnosticSolver = () => {
                     />
                 </div>
             </div>
+
+            <RestrictedAssistantNote className="mb-6" />
 
             <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-lg mb-6">
                 <h3 className="text-lg font-semibold mb-4">{currentTask.title}</h3>

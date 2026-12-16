@@ -1,0 +1,289 @@
+/*
+ * Движения Чубзика V2 (docs/MASCOT_SYSTEM.md, catalog.ts → MOTIONS).
+ * Только transform и opacity: раскладка не пересчитывается, размер SVG задан
+ * атрибутами — анимация не сдвигает соседей. У каждого движения свои
+ * keyframes (тест Chubzik.test.tsx проверяет, что их не меньше движений).
+ *
+ * Правила движения персонажа:
+ *  • каждая часть анимируется в СВОЕЙ группе (корпус, голова, уши, хохолок,
+ *    глаза, взгляд, лапки, реквизит) — анимации не спорят за один transform;
+ *  • первый и последний кадр каждой анимации — поза покоя: смена движения
+ *    (реакция закончилась, сцена сменилась) не даёт щелчка;
+ *  • амплитуды сдержанные, длительности циклов покоя взаимно «нечётные» —
+ *    дыхание, моргание, уши и взгляд не совпадают по фазе и не выглядят
+ *    механическим повтором;
+ *  • ck-face-blink и ck-mouth не анимируются keyframes: они — для перехода
+ *    между выражениями (data-face), а анимация перебила бы переход.
+ *
+ * Центры трансформаций заданы в координатах viewBox 240×240: проценты от
+ * fill-box у <g> в Chromium считаются от начала SVG.
+ */
+/* display не задаём: иначе перебиваются утилиты вида hidden / sm:block. */
+.chubzik { overflow: visible; flex-shrink: 0; }
+.chubzik g { transform-box: view-box; }
+.chubzik .ck-frame { transform-origin: 0 0; }
+.chubzik .ck-root { transform-origin: 120px 226px; }
+.chubzik .ck-figure { transform-origin: 120px 226px; }
+.chubzik .ck-head { transform-origin: 120px 200px; }
+.chubzik .ck-tuft { transform-origin: 122px 76px; }
+.chubzik .ck-follow-tuft { transform-origin: 124px 80px; }
+.chubzik .ck-follow-ears { transform-origin: 120px 104px; }
+.chubzik .ck-ear-l { transform-origin: 80px 96px; }
+.chubzik .ck-ear-r { transform-origin: 160px 96px; }
+.chubzik .ck-eye-l { transform-origin: 86px 136px; }
+.chubzik .ck-eye-r { transform-origin: 154px 136px; }
+.chubzik .ck-eyes { transform-origin: 120px 136px; }
+.chubzik .ck-paw-l { transform-origin: 92px 214px; }
+.chubzik .ck-paw-r { transform-origin: 148px 214px; }
+/* Вне взмаха (статичная поза, «уменьшить движение») дублёр скрыт. */
+.chubzik .ck-paw-standin { opacity: 0; }
+/* Поднятая лапка вращается вокруг «запястья» у края тела — она не отрывается. */
+.chubzik .ck-paw-raise-r { transform-origin: 190px 140px; }
+.chubzik .ck-paw-raise-l { transform-origin: 50px 140px; }
+.chubzik .ck-prop { transform-origin: 120px 210px; }
+.chubzik .ck-mark { transform-origin: 204px 60px; }
+.chubzik .ck-shadow { transform-box: view-box; transform-origin: 120px 229px; }
+
+/* Смена выражения: глаза и брови на миг прикрываются, рот сжимается; под
+   ними меняется рисунок, затем лицо открывается (Chubzik.tsx, data-face). */
+.chubzik .ck-face-blink { transform-origin: 120px 132px; transition: transform .16s cubic-bezier(.2, .8, .3, 1); }
+.chubzik .ck-mouth { transform-origin: 120px 166px; transition: transform .16s cubic-bezier(.2, .8, .3, 1), opacity .16s ease-out; }
+.chubzik[data-face="out"] .ck-face-blink { transform: scaleY(.12); transition: transform .09s ease-in; }
+.chubzik[data-face="out"] .ck-mouth { transform: scale(.72); opacity: .3; transition: transform .09s ease-in, opacity .09s ease-in; }
+
+/* Анимации выключены (настройка аккаунта, still) или элемент вне экрана. */
+.chubzik[data-paused="true"] * { animation-play-state: paused !important; }
+.chubzik[data-animated="false"] * { animation: none !important; }
+
+/* --- постоянные ---------------------------------------------------------- */
+/* idle: спокойное дыхание, хохолок, редкое моргание (иногда двойное),
+   подёргивание уха, взгляд в сторону, едва заметная смена позы головы.
+   Циклы 4.2 / 3.7 / 6.3 / 8.3 / 9.7 / 12.4 с — не синхронны. */
+.chubzik[data-motion="idle"] .ck-figure { animation: ck-breathe 4.2s ease-in-out infinite; }
+.chubzik[data-motion="idle"] .ck-tuft { animation: ck-tuft 3.7s ease-in-out infinite; }
+.chubzik[data-motion="idle"] .ck-eye { animation: ck-blink-idle 6.3s linear infinite; }
+.chubzik[data-motion="idle"] .ck-ear-r { animation: ck-ear-twitch 8.3s ease-out infinite; }
+.chubzik[data-motion="idle"] .ck-gaze { animation: ck-glance 9.7s ease-in-out infinite; }
+.chubzik[data-motion="idle"] .ck-head { animation: ck-posture 12.4s ease-in-out infinite; }
+/* blink: только моргание, без дыхания */
+.chubzik[data-motion="blink"] .ck-eye { animation: ck-blink 3.4s linear infinite; }
+/* doubleBlink: два быстрых моргания подряд */
+.chubzik[data-motion="doubleBlink"] .ck-eye { animation: ck-blink2 4.8s linear infinite; }
+/* wink: моргает только правый глаз, голова чуть наклоняется */
+.chubzik[data-motion="wink"] .ck-eye-r { animation: ck-wink 2.6s ease-in-out infinite; }
+.chubzik[data-motion="wink"] .ck-head { animation: ck-tilt 2.6s ease-in-out infinite; }
+
+/* --- приветствие и реакции ------------------------------------------------ */
+/* wave: лапка поднимается (замах назад), два взмаха, опускается на место;
+   двигается только лапка и чуть-чуть голова — не весь персонаж. */
+.chubzik[data-motion="wave"] .ck-paw-raise { animation: ck-wave 2.6s ease-in-out infinite; }
+.chubzik[data-motion="wave"] .ck-paw-standin { animation: ck-wave-rest 2.6s linear infinite; }
+.chubzik[data-motion="wave"] .ck-head { animation: ck-wave-head 2.6s ease-in-out infinite; }
+.chubzik[data-motion="bounce"] .ck-figure { animation: ck-hop .9s cubic-bezier(.3,.7,.4,1) infinite; }
+.chubzik[data-motion="bounce"] .ck-shadow { animation: ck-shadow .9s cubic-bezier(.3,.7,.4,1) infinite; }
+/* celebrate: присел (предвосхищение) → прыжок с вытягиванием → мягкая
+   посадка со сжатием; лапки вверх вместе с прыжком, искры гаснут. */
+.chubzik[data-motion="celebrate"] .ck-figure { animation: ck-celebrate 1.5s ease-in-out infinite; }
+.chubzik[data-motion="celebrate"] .ck-paw-raise { animation: ck-cheer 1.5s ease-in-out infinite; }
+.chubzik[data-motion="celebrate"] .ck-mark { animation: ck-confetti 1.5s ease-out infinite; }
+.chubzik[data-motion="celebrate"] .ck-shadow { animation: ck-shadow-jump 1.5s ease-in-out infinite; }
+.chubzik[data-motion="surprise"] .ck-figure { animation: ck-startle .9s cubic-bezier(.2,1.2,.4,1) infinite; }
+.chubzik[data-motion="surprise"] .ck-ears { animation: ck-ears-up .9s ease-out infinite; }
+.chubzik[data-motion="surprise"] .ck-mark { animation: ck-pop .9s ease-out infinite; }
+.chubzik[data-motion="laugh"] .ck-figure { animation: ck-giggle .7s ease-in-out infinite; }
+.chubzik[data-motion="laugh"] .ck-head { animation: ck-tilt .7s ease-in-out infinite; }
+.chubzik[data-motion="hug"] .ck-figure { animation: ck-squeeze 2s ease-in-out infinite; }
+.chubzik[data-motion="hug"] .ck-paw-l { animation: ck-paw-in-l 2s ease-in-out infinite; }
+.chubzik[data-motion="hug"] .ck-paw-r { animation: ck-paw-in-r 2s ease-in-out infinite; }
+
+/* --- согласие, сомнение, мысль ------------------------------------------- */
+.chubzik[data-motion="nod"] .ck-head { animation: ck-nod 1s ease-in-out infinite; }
+.chubzik[data-motion="shakeHead"] .ck-head { animation: ck-shake 1s ease-in-out infinite; }
+/* think: голова склоняется и замирает, ухо настораживается, точки мысли. */
+.chubzik[data-motion="think"] .ck-head { animation: ck-ponder 3.4s ease-in-out infinite; }
+.chubzik[data-motion="think"] .ck-ear-l { animation: ck-ear-perk 3.4s ease-in-out infinite; }
+.chubzik[data-motion="think"] .ck-mark circle { animation: ck-dots 3s ease-in-out infinite; }
+.chubzik[data-motion="think"] .ck-mark circle:nth-child(2) { animation-delay: .3s; }
+.chubzik[data-motion="think"] .ck-mark circle:nth-child(3) { animation-delay: .6s; }
+.chubzik[data-motion="point"] .ck-paw-raise { animation: ck-point 1.4s ease-in-out infinite; }
+.chubzik[data-motion="point"] .ck-mark { animation: ck-glow 1.4s ease-in-out infinite; }
+.chubzik[data-motion="peek"] .ck-figure { animation: ck-peek 2.4s ease-in-out infinite; }
+.chubzik[data-motion="peek"] .ck-gaze { animation: ck-peek-look 2.4s ease-in-out infinite; }
+/* discovery: лупа ищет, на миг замирает — «нашёл!» (искра). */
+.chubzik[data-motion="discovery"] .ck-prop { animation: ck-search 2.8s ease-in-out infinite; }
+.chubzik[data-motion="discovery"] .ck-mark { animation: ck-found 2.8s ease-out infinite; }
+
+/* --- учёба ---------------------------------------------------------------- */
+/* read: взгляд бежит по строкам, голова чуть следует, раз в цикл — страница. */
+.chubzik[data-motion="read"] .ck-head { animation: ck-read 3.2s ease-in-out infinite; }
+.chubzik[data-motion="read"] .ck-eyes { animation: ck-scan 3.2s ease-in-out infinite; }
+.chubzik[data-motion="read"] .ck-prop { animation: ck-page-turn 6.4s ease-in-out infinite; }
+.chubzik[data-motion="write"] .ck-prop-pencil { animation: ck-scribble 1.2s ease-in-out infinite; }
+.chubzik[data-motion="write"] .ck-head { animation: ck-lookdown 2.4s ease-in-out infinite; }
+/* type: лапки по очереди */
+.chubzik[data-motion="type"] .ck-paw-l { animation: ck-tap .5s ease-in-out infinite; }
+.chubzik[data-motion="type"] .ck-paw-r { animation: ck-tap .5s ease-in-out infinite .25s; }
+.chubzik[data-motion="type"] .ck-prop-screen { animation: ck-glow 1s ease-in-out infinite; }
+.chubzik[data-motion="study"] .ck-head { animation: ck-study 3.6s ease-in-out infinite; }
+.chubzik[data-motion="study"] .ck-prop { animation: ck-page 3.6s ease-in-out infinite; }
+.chubzik[data-motion="drawGeometry"] .ck-prop-compass { animation: ck-compass 2.4s ease-in-out infinite; transform-origin: 196px 150px; }
+
+/* --- отдых и настроение --------------------------------------------------- */
+.chubzik[data-motion="sleep"] .ck-figure { animation: ck-breathe-slow 4.6s ease-in-out infinite; }
+.chubzik[data-motion="sleep"] .ck-z { animation: ck-z 3s ease-in-out infinite; }
+.chubzik[data-motion="sleep"] .ck-z2 { animation-delay: .6s; }
+.chubzik[data-motion="sleep"] .ck-z3 { animation-delay: 1.2s; }
+/* wakeUp: глаза открываются постепенно (сначала щёлочка), корпус выпрямляется. */
+.chubzik[data-motion="wakeUp"] .ck-eyes { animation: ck-wake 2.4s ease-out infinite; }
+.chubzik[data-motion="wakeUp"] .ck-figure { animation: ck-rise 2.4s ease-out infinite; }
+.chubzik[data-motion="stretch"] .ck-figure { animation: ck-stretch 2.6s ease-in-out infinite; }
+.chubzik[data-motion="stretch"] .ck-paw-raise { animation: ck-reach 2.6s ease-in-out infinite; }
+.chubzik[data-motion="listenMusic"] .ck-head { animation: ck-groove 1.2s ease-in-out infinite; }
+.chubzik[data-motion="listenMusic"] .ck-prop { animation: ck-notes 2.4s ease-in-out infinite; }
+.chubzik[data-motion="game"] .ck-paws { animation: ck-mash .3s steps(2) infinite; }
+.chubzik[data-motion="game"] .ck-figure { animation: ck-lean 1.2s ease-in-out infinite; }
+.chubzik[data-motion="warmDrink"] .ck-prop-steam { animation: ck-steam 3s ease-in-out infinite; }
+.chubzik[data-motion="warmDrink"] .ck-figure { animation: ck-breathe 3s ease-in-out infinite; }
+.chubzik[data-motion="float"] .ck-figure { animation: ck-float 4s ease-in-out infinite; }
+.chubzik[data-motion="float"] .ck-prop { animation: ck-twinkle 2s ease-in-out infinite; }
+
+/* --- keyframes ------------------------------------------------------------ */
+/* Покой */
+@keyframes ck-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.006, 1.016); } }
+@keyframes ck-breathe-slow { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.016, .978); } }
+@keyframes ck-tuft { 0%, 100% { transform: rotate(0); } 35% { transform: rotate(-3.5deg); } 70% { transform: rotate(1.2deg); } }
+/* Моргание ~170 мс: закрытие быстрее открытия. В idle — иногда двойное. */
+@keyframes ck-blink-idle {
+    0%, 58% { transform: scaleY(1); } 59.2% { transform: scaleY(.08); } 60.8% { transform: scaleY(1); }
+    86% { transform: scaleY(1); } 87.2% { transform: scaleY(.08); } 88.6%, 90% { transform: scaleY(1); }
+    91.2% { transform: scaleY(.1); } 92.8%, 100% { transform: scaleY(1); }
+}
+@keyframes ck-blink { 0%, 90%, 100% { transform: scaleY(1); } 92% { transform: scaleY(.08); } 95% { transform: scaleY(1); } }
+@keyframes ck-blink2 { 0%, 80%, 87%, 100% { transform: scaleY(1); } 81.5%, 88.5% { transform: scaleY(.08); } 83.5%, 90.5% { transform: scaleY(1); } }
+@keyframes ck-wink { 0%, 30%, 70%, 100% { transform: scaleY(1); } 40%, 60% { transform: scaleY(.1); } }
+@keyframes ck-ear-twitch { 0%, 84%, 100% { transform: rotate(0); } 86% { transform: rotate(-7deg); } 88.5% { transform: rotate(2.5deg); } 91% { transform: rotate(0); } }
+@keyframes ck-glance { 0%, 38%, 58%, 80%, 100% { transform: translate(0, 0); } 42%, 54% { transform: translate(3px, 0); } 84%, 92% { transform: translate(-2.5px, -1px); } }
+@keyframes ck-posture { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-1.2deg); } 65% { transform: rotate(.8deg) translateY(.5px); } }
+@keyframes ck-tilt { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-4deg); } }
+
+/* Приветствие и реакции */
+@keyframes ck-wave {
+    /* Сдвиг и масштаб (-50, 87; 1,28 × 0,58) совмещают поднятую лапу с лапой
+       в покое (центр 196,118 → 148,214; 18×24 → 23×14).
+       0–6 %: поднятая лапа проявляется в месте покоя, поверх дублёра;
+       6–16 %: поднимается; два взмаха; 84–94 %: опускается; 94–100 %: гаснет на месте. */
+    0% { transform: translate(-50px, 87px) scale(1.28, .58); opacity: 0; }
+    6% { transform: translate(-50px, 87px) scale(1.28, .58); opacity: 1; }
+    16% { transform: translate(0, 0) rotate(-9deg); }
+    28% { transform: rotate(20deg); }
+    42% { transform: rotate(-4deg); }
+    56% { transform: rotate(17deg); }
+    70%, 84% { transform: rotate(0); }
+    94% { transform: translate(-50px, 87px) scale(1.28, .58); opacity: 1; }
+    100% { transform: translate(-50px, 87px) scale(1.28, .58); opacity: 0; }
+}
+/* Лапа в покое под поднимающейся: перекрёстная смена на месте, без «пустого» кадра. */
+@keyframes ck-wave-rest { 0%, 100% { opacity: 1; } 6%, 94% { opacity: 0; } }
+@keyframes ck-wave-head { 0%, 12%, 84%, 100% { transform: rotate(0); } 30%, 62% { transform: rotate(2deg); } }
+@keyframes ck-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 20% { transform: translateY(0) scale(1.05, .94); } 55% { transform: translateY(-16px) scale(.97, 1.04); } }
+@keyframes ck-shadow { 0%, 100% { transform: scaleX(1); opacity: 1; } 55% { transform: scaleX(.75); opacity: .5; } }
+@keyframes ck-celebrate {
+    0%, 92%, 100% { transform: translateY(0) scale(1, 1); }
+    12% { transform: translateY(0) scale(1.05, .93); }
+    34% { transform: translateY(-20px) scale(.97, 1.05); }
+    48% { transform: translateY(-22px) scale(1, 1); }
+    66% { transform: translateY(0) scale(1.05, .94); }
+    80% { transform: translateY(0) scale(.99, 1.02); }
+}
+@keyframes ck-cheer { 0%, 84%, 100% { transform: rotate(0); } 12% { transform: translateY(4px) rotate(-5deg); } 40% { transform: translateY(-5px) rotate(9deg); } 62% { transform: rotate(-4deg); } }
+@keyframes ck-shadow-jump { 0%, 92%, 100% { transform: scaleX(1); opacity: 1; } 12% { transform: scaleX(1.06); } 40%, 50% { transform: scaleX(.74); opacity: .5; } 66% { transform: scaleX(1.06); opacity: 1; } }
+@keyframes ck-confetti { 0%, 20% { opacity: 0; transform: scale(.6) translateY(8px); } 45% { opacity: 1; } 100% { opacity: 0; transform: scale(1.1) translateY(-12px); } }
+@keyframes ck-startle { 0%, 100% { transform: translateY(0) scale(1); } 22% { transform: translateY(-8px) scale(1.04); } 50% { transform: translateY(0) scale(.99); } }
+@keyframes ck-ears-up { 0%, 100% { transform: translateY(0); } 25% { transform: translateY(-6px); } }
+@keyframes ck-pop { 0%, 100% { transform: scale(1); opacity: 1; } 30% { transform: scale(1.2); } }
+@keyframes ck-giggle { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-3px) rotate(-1.3deg); } 75% { transform: translateY(-2px) rotate(1.3deg); } }
+@keyframes ck-squeeze { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(.96, 1.025); } }
+@keyframes ck-paw-in-l { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(10px) translateY(-4px); } }
+@keyframes ck-paw-in-r { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-10px) translateY(-4px); } }
+
+/* Согласие, сомнение, мысль */
+@keyframes ck-nod { 0%, 100% { transform: translateY(0); } 25%, 65% { transform: translateY(5px) rotate(1deg); } 45% { transform: translateY(0); } }
+@keyframes ck-shake { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-6deg); } 40% { transform: rotate(6deg); } 60% { transform: rotate(-4deg); } 80% { transform: rotate(3deg); } }
+@keyframes ck-ponder { 0%, 100% { transform: rotate(0); } 22%, 78% { transform: rotate(-6deg) translateY(1px); } 50% { transform: rotate(-7deg) translateY(1.5px); } }
+@keyframes ck-ear-perk { 0%, 100% { transform: rotate(0); } 25%, 75% { transform: rotate(5deg); } }
+@keyframes ck-dots { 0%, 100% { opacity: .25; } 40% { opacity: 1; } }
+@keyframes ck-point { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(4px, -6px); } }
+@keyframes ck-glow { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+@keyframes ck-peek { 0%, 100% { transform: translateY(0); } 18% { transform: translateY(8px) scale(1.02, .97); } 42% { transform: translateY(-4px) scale(.99, 1.02); } 60% { transform: translateY(0); } }
+@keyframes ck-peek-look { 0%, 40%, 100% { transform: translate(0, 0); } 50%, 62% { transform: translate(-3px, 0); } 72%, 84% { transform: translate(3px, 0); } }
+@keyframes ck-search { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-14px, -10px); } 50% { transform: translate(-28px, 0); } 75% { transform: translate(-12px, 8px); } }
+@keyframes ck-found { 0%, 45% { opacity: 0; transform: scale(.7); } 55% { opacity: 1; transform: scale(1.12); } 70% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+@keyframes ck-twinkle { 0%, 100% { opacity: .35; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.1); } }
+
+/* Учёба */
+@keyframes ck-read { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(2px) rotate(-1.5deg); } 70% { transform: translateY(2px) rotate(1.5deg); } }
+@keyframes ck-scan { 0%, 100% { transform: translateX(0); } 15% { transform: translateX(-4px); } 45% { transform: translateX(4px); } 52% { transform: translateX(-4px) translateY(1px); } 85% { transform: translateX(4px) translateY(1px); } }
+@keyframes ck-page-turn { 0%, 78%, 100% { transform: scaleX(1); } 84% { transform: scaleX(.93) skewY(-2deg); } 90% { transform: scaleX(1.02); } }
+@keyframes ck-scribble { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-6px, 3px); } 50% { transform: translate(-2px, -2px); } 75% { transform: translate(-8px, 2px); } }
+@keyframes ck-lookdown { 0%, 100% { transform: translateY(0); } 25%, 75% { transform: translateY(3px); } 50% { transform: translateY(4px) rotate(-1deg); } }
+@keyframes ck-tap { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes ck-study { 0%, 100% { transform: translateY(0); } 15%, 65% { transform: translateY(3px); } 80% { transform: translateY(-1px) rotate(2deg); } }
+@keyframes ck-page { 0%, 75%, 100% { transform: scaleX(1); } 82% { transform: scaleX(.96); } }
+@keyframes ck-compass { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(14deg); } }
+
+/* Отдых и настроение */
+@keyframes ck-z { 0% { opacity: 0; transform: translate(0, 6px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -14px); } }
+@keyframes ck-wake { 0%, 25% { transform: scaleY(.1); } 40% { transform: scaleY(.45); } 50% { transform: scaleY(.3); } 65%, 100% { transform: scaleY(1); } }
+@keyframes ck-rise { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(3px); } 65% { transform: translateY(-2px) scale(.99, 1.02); } }
+@keyframes ck-stretch { 0%, 100% { transform: scale(1, 1); } 45% { transform: scale(.94, 1.09); } }
+@keyframes ck-reach { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-12px); } }
+@keyframes ck-groove { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg) translateY(-1.5px); } }
+@keyframes ck-notes { 0% { opacity: 0; transform: translateY(6px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } }
+@keyframes ck-mash { 0% { transform: translateY(0); } 100% { transform: translateY(-3px); } }
+@keyframes ck-lean { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
+@keyframes ck-steam { 0% { opacity: 0; transform: translateY(4px); } 40% { opacity: .9; } 100% { opacity: 0; transform: translateY(-10px); } }
+@keyframes ck-float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-12px) rotate(1.5deg); } }
+
+/* ОС просит меньше движения: статичная поза, без анимаций. */
+@media (prefers-reduced-motion: reduce) {
+  .chubzik * { animation: none !important; }
+}
+
+/* --- слой путешествия ----------------------------------------------------- */
+/* Чубзик слоя путешествия (features/mascot/journey). CSS-переменные ставит
+   слой на каждом кадре пути через CSSOM (CSP без unsafe-inline это допускает):
+   --ck-follow  — запаздывание ушей и хохолка за наклоном корпуса, градусы;
+   --ck-compact — 0 → персонаж целиком, 1 → голова, как в шапке и favicon:
+                  лапки, тень и реквизит гаснут, рамка приближается к голове
+                  (то же кадрирование, что у form="icon": viewBox 10 6 220 220). */
+.chubzik[data-journey="true"] .ck-follow-tuft { transform: rotate(var(--ck-follow, 0deg)); }
+.chubzik[data-journey="true"] .ck-follow-ears { transform: rotate(calc(var(--ck-follow, 0deg) * -.45)); }
+.chubzik[data-journey="true"] .ck-full-only { opacity: calc(1 - var(--ck-compact, 0) * 1.6); }
+.chubzik[data-journey="true"] .ck-frame {
+    transform: translate(calc(var(--ck-compact, 0) * -10.909px), calc(var(--ck-compact, 0) * -6.545px))
+               scale(calc(1 + var(--ck-compact, 0) * .0909));
+}
+
+/* Слой положения: в шапке, в пути и в паре «приветствие ↔ шапка» — fixed над
+   шапкой (z 55), под баннером cookies (60) и модальными окнами (70+);
+   сидя в контенте — в координатах документа под шапкой (data-layer="content",
+   position: absolute ставит слой). Нулевой размер: рамка рисунка (.mj-scale)
+   не расширяет прокрутку документа. Клики проходят насквозь. */
+.mascot-journey-layer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+    z-index: 55;
+    visibility: hidden;
+    will-change: transform;
+}
+.mascot-journey-layer * { pointer-events: none; }
+.mascot-journey-layer[data-layer="content"] { z-index: 45; }
+/* Слой масштаба: рисунок 288×288, масштаб — до размера якоря. */
+.mascot-journey-layer .mj-scale { width: 288px; height: 288px; transform-origin: 0 0; }
+/* Слой корпуса: наклон в пути и сжатие при посадке — от «лап» персонажа. */
+.mascot-journey-layer .mj-body { width: 288px; height: 288px; transform-origin: 50% 94%; }
+.mascot-journey-layer .mj-body > .chubzik { display: block; }

@@ -1,5 +1,6 @@
 // src/components/AvatarSelector.tsx
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
@@ -10,6 +11,7 @@ interface AvatarSelectorProps {
 
 const AvatarSelector = ({ selectedAvatar, onSelect }: AvatarSelectorProps) => {
     const [isOpen, setIsOpen] = useState(false);
+    const { t } = useTranslation('profile');
 
     const TOTAL_AVATARS = 18;
     const getAvatarUrl = (avatarId: number) => `/avatars/${avatarId}.png`;
@@ -27,7 +29,7 @@ const AvatarSelector = ({ selectedAvatar, onSelect }: AvatarSelectorProps) => {
                 <div className="bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-2xl p-6 w-full max-w-xl max-h-[80vh] overflow-auto shadow-2xl transition-colors">
                     <div className="flex justify-between items-center mb-5">
                         <h3 className="text-lg font-semibold text-gray-900 dark:text-white transition-colors">
-                            Выберите аватарку
+                            {t('avatarSelector.title')}
                         </h3>
                         <button
                             type="button"
@@ -52,7 +54,7 @@ const AvatarSelector = ({ selectedAvatar, onSelect }: AvatarSelectorProps) => {
                             >
                                 <img
                                     src={getAvatarUrl(avatarId)}
-                                    alt={`Аватарка ${avatarId}`}
+                                    alt={t('avatarSelector.option', { id: avatarId })}
                                     className="w-full h-full object-cover"
                                     loading="lazy"
                                 />
@@ -73,12 +75,12 @@ const AvatarSelector = ({ selectedAvatar, onSelect }: AvatarSelectorProps) => {
                     {selectedAvatar ? (
                         <img
                             src={getAvatarUrl(selectedAvatar)}
-                            alt="Выбранная аватарка"
+                            alt={t('avatarSelector.selected')}
                             className="w-full h-full object-cover"
                         />
                     ) : (
                         <span className="text-xs text-gray-400 dark:text-slate-500 transition-colors">
-                            Нет
+                            {t('avatarSelector.none')}
                         </span>
                     )}
                 </div>
@@ -88,7 +90,7 @@ const AvatarSelector = ({ selectedAvatar, onSelect }: AvatarSelectorProps) => {
                     className="bg-indigo-50 dark:bg-indigo-500/10 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-sm font-medium transition-all"
                     onClick={() => setIsOpen(true)}
                 >
-                    {selectedAvatar ? 'Изменить аватарку' : 'Выбрать аватарку'}
+                    {selectedAvatar ? t('avatarSelector.change') : t('avatarSelector.choose')}
                 </button>
             </div>
 

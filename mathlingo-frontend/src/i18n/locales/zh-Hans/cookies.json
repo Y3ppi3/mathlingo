@@ -1,0 +1,30 @@
+{
+  "banner": {
+    "title": "我们使用 Cookie",
+    "text": "必要的 Cookie 用于保持登录状态并防止伪造请求。只有在你同意后，才会从 Google 服务器加载 Nunito 字体。",
+    "acceptAll": "全部接受",
+    "rejectOptional": "仅必要",
+    "settings": "自定义",
+    "label": "Cookie 同意"
+  },
+  "modal": {
+    "title": "Cookie 设置",
+    "intro": "选择允许使用的内容。你可以随时通过页面底部的“Cookie 设置”更改决定。",
+    "save": "保存选择",
+    "rejectAll": "拒绝可选项",
+    "acceptAll": "全部接受",
+    "alwaysOn": "始终开启",
+    "noPolicy": "MathLingo 的隐私政策尚未发布。网站在你浏览器中存储的所有内容都列在这里。"
+  },
+  "categories": {
+    "necessary": {
+      "title": "必要",
+      "description": "登录后的会话 Cookie（token），以及你自己选择的设置：主题、语言和本次同意决定。没有它们，登录和账号保护将无法工作。"
+    },
+    "externalFonts": {
+      "title": "外部字体",
+      "description": "Nunito 字体从 Google Fonts 加载，Google 会因此获得你的 IP 地址和浏览器信息。未同意时使用系统字体。"
+    }
+  },
+  "saved": "Cookie 设置已保存"
+}

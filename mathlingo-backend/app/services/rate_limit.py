@@ -57,6 +57,9 @@ REGISTER_PER_IP = Limit("register:ip", _env_int("RL_REGISTER_PER_IP", 10), 60 * 
 RESET_REQUEST_PER_IP = Limit("reset_request:ip", _env_int("RL_RESET_REQUEST_PER_IP", 10), 60 * 60)
 RESET_CONFIRM_PER_IP = Limit("reset_confirm:ip", _env_int("RL_RESET_CONFIRM_PER_IP", 20), 60 * 60)
 PAYMENT_PER_ACCOUNT = Limit("payment:acct", _env_int("RL_PAYMENT_PER_ACCOUNT", 10), 60 * 60)
+# Подсказки Чубзика: 4 уровня на задание; 60 за 10 минут — с запасом для
+# честной работы и преграда для перебора банка скриптом.
+EXAM_HINT_PER_ACCOUNT = Limit("exam_hint:acct", _env_int("RL_EXAM_HINT_PER_ACCOUNT", 60), 10 * 60)
 
 
 def client_ip(request: Request) -> str:

@@ -1,5 +1,199 @@
 # Changelog
 
+## Unreleased: Chubzik motion refinement (2026-12-16)
+
+Details: `docs/MASCOT_SYSTEM.md` ("Один Чубзик — много мест", "Анимация"),
+`docs/TEST_REPORT.md` (Phase 3, before/after numbers).
+
+### Changed
+
+* Motion is driven by a two-stage critically damped spring (`spring.ts`)
+  instead of timed tweens. It runs on fixed 1 ms substeps, so it behaves the
+  same at any frame rate. A frame longer than 250 ms (background tab)
+  snaps to rest. A retarget keeps the current position and velocity, so an
+  interrupted flight continues from where it is.
+* While seated on a content anchor, the layer uses document coordinates
+  (`position: absolute`), so the browser scrolls it together with the page.
+  This removes the one-frame lag behind scroll (final probe, old build: up
+  to 6–9 px during slow scroll and one frame left at the old place, 1830–3667 px
+  away, after an instant page jump; now ≤ 0.01 px).
+* Anchor selection is section-based, with hysteresis:
+  * a reading line that shifts toward the end of the page;
+  * enter, keep and leave bands;
+  * a return lock on the place just left;
+  * no new places accepted during fast scroll.
+  This removes the ping-pong at section boundaries (±90 px oscillation at
+  six boundaries, 1440 px: 23 returns → 0).
+* There are now three transit types: place, hop (fade out where it was,
+  appear at the target) and a short flight. Chubzik no longer flies across
+  the whole viewport, and no longer hovers at stale coordinates after a page
+  jump or route change (login → dashboard: 4 stale frames → 0).
+* The dashboard welcome ↔ header pair is driven by centers, with a
+  log-space size interpolation and no flips at the ends. The full body
+  turns into the head gradually (`--ck-compact`) instead of an instant icon
+  swap at 46 px.
+* Secondary motion:
+  * the body leans in the direction of motion (anticipation);
+  * it stretches with speed and squashes on landing;
+  * ears and tuft follow through.
+* Animations:
+  * every keyframe starts and ends at the rest pose;
+  * idle is layered (breathing, blink, ear twitch, glance, posture);
+  * the wave moves only the paw, with a stand-in rest paw so no frame is
+    missing it;
+  * celebrate is one controlled jump with squash and stretch;
+  * expression changes use a short blink-swap (90 + 160 ms);
+  * reactions last whole motion cycles.
+* Landing demo: the hint text appears immediately. Chubzik thinks for about
+  0.45 s, then points with a lightbulb.
+
+### Fixed
+
+* On a non-scrolling page (login), the reading line no longer jumps to the
+  bottom of the window, so Chubzik sits at the form again. Anchors outside
+  a `<section>` use `<main>` as their section.
+* After a window resize or rotation, the anchor just left can be selected
+  again right away. A degenerate viewport (< 50 px) is ignored.
+* The return lock is cleared for good once the scroll leaves its band.
+  Before, it re-armed on coming back to the same scroll position. If the
+  place had been left without scrolling (a briefly short window), Chubzik
+  then stayed stuck in the header at the top of the landing page.
+* Header → hero at the top of the page, 1440 px, no longer crosses the
+  "MathLingo" heading. Before a flight, the spring is simulated per leading
+  axis against the text and controls in the viewport (`pickRoute`,
+  `coverCost`). A cleaner axis wins; if every path would cover text, the
+  flight becomes a hop. At 1440 px the header slot sits left of the logo
+  and the heading lies between the header and the hero slot, so this case
+  is now a hop. At 768 px the hero is right under the header and stays a
+  flight.
+
+### Tests
+
+* `tests/e2e/mascot-motion.cjs` and `motion-probe.cjs` measure jumps,
+  scroll lag, flips, long flights, text overlap, stale coordinates, reduced
+  motion, long tasks and dropped frames at 1440, 768 and 375 px.
+* `mascot-record.cjs` and `frames-to-gif.py` produce screencast recordings.
+* New unit tests cover the spring, selection, transit choice, pair
+  geometry and resize handling, path cost and route choice, and the return
+  lock after scrolling away.
+* `MM-L14` checks header → hero at the top of the landing page at every
+  width: no frame covers text by more than 25 %, and touches stay at or below 3 %
+  of frames.
+
+## Unreleased: Chubzik 2.0 (2026-12-15)
+
+Details: `docs/MASCOT_SYSTEM.md`, `docs/BRAND_IDENTITY.md`,
+`docs/LEARNING_ASSISTANT.md` (coverage matrix), `docs/TEST_REPORT.md`.
+
+### Added
+
+* Chubzik V2, redrawn from the approved reference sheets. It has a round
+  cream body, turquoise ears, a two-lobed tuft, two whiskers per side and no
+  plus signs. One renderer with separate layers: 9 palettes, 8 styles,
+  40 expressions, 13 props and 28 motions, each with its own keyframes. A
+  priority controller (travel > reaction > scene > idle) cancels stale
+  timers.
+* "One mascot, many places". A single renderer lives in a fixed transition
+  layer, and pages reserve fixed-size anchors, so there is no layout shift.
+  * Landing: the mascot travels hero → demo → features → CTA, and back on
+    scroll-up. The header is the fallback.
+  * Dashboard: the mascot moves between the welcome area and the header, tied
+    to the scroll position.
+  * Reduced motion makes it snap to place instead of flying. The layer does
+    not capture clicks.
+* "My Chubzik" in profile settings: palette and style, live preview, an
+  expression and motion preview, an animations toggle, reset, save and
+  discard. Draft and saved states are separate; failed saves can be retried
+  and roll back.
+  * Stored on the server: `PUT /api/me/mascot` and `GET /api/me` → `mascot`.
+    Migration `e3b8c41f7a20` adds three nullable columns.
+  * Guests and signed-out users see the classic look. Nothing is stored in
+    `localStorage`.
+* Brand:
+  * a two-colour MathLingo wordmark with a curved turquoise underline;
+  * V2 favicon (SVG plus a PNG fallback), apple-touch icon, manifest icons and
+    `manifest.webmanifest`;
+  * a personalised tab icon for signed-in students, set as a `data:` SVG.
+    The CSP is unchanged.
+* Interactive landing demo. It has a real answer field with no prefilled
+  answer, client-side checking, three curated hints that contain no numbers,
+  and mascot reactions. It makes no API calls.
+* A neutral, hint-free mascot note in the skill diagnostic and the pre/post
+  quizzes (restricted assessment modes).
+* A dev-only gallery (`gallery.html`) that uses the production renderer. It
+  is not part of the build.
+* Brand exporter `scripts/export-brand.tsx` (V2) and PNG renderer
+  `scripts/render-icons.cjs`. puppeteer-core is not a dependency.
+* Browser scenario `tests/e2e/mascot-journey.cjs`.
+
+### Changed
+
+* The header shows the V2 mascot anchor and the wordmark instead of
+  `logo.png` and the purple gradient text. Logo routing (BUG-001) is
+  unchanged. The footer shows only the wordmark.
+* The dashboard and landing page no longer render separate mascots. One
+  character travels between their sections.
+* Translations for the new mascot, demo and assistant strings are added in all
+  four languages. The old demo script keys are removed.
+
+### Archived (moved, not overwritten)
+
+* V1 app logos and favicon → `src/assets/mascot/legacy/v1/`.
+* V1 brand sheets and logo concepts A/B/C → `docs/brand/legacy/v1/`.
+* V1 generator and palettes → `scripts/legacy/`.
+
+## Unreleased: languages, cookie consent, mascot and hint assistant (2026-12-15)
+
+Details: `docs/INTERNATIONALIZATION.md`, `docs/COOKIE_CONSENT.md`,
+`docs/BRAND_IDENTITY.md`, `docs/MASCOT_SYSTEM.md`, `docs/LEARNING_ASSISTANT.md`,
+`docs/TECHNICAL_DEBT_CLEANUP.md`, `docs/TEST_REPORT.md`.
+
+### Added
+
+* Interface in Russian (default), English, German and Simplified Chinese.
+  Built on i18next with lazy-loaded languages, typed keys and plural forms.
+  Switchers sit in the footer and in the avatar menu. The choice is saved on
+  the device for guests and in the account for students (`PUT /api/me/locale`,
+  migration `d7a3e5b19c42`). `<html lang>` follows the language.
+* Cookie consent: a banner, a settings dialog and withdrawal from the footer.
+  The only optional category is the Google-hosted Nunito font, which is no
+  longer requested before consent. Consent records are versioned. No legal
+  texts are included: they are for the owner to supply.
+* Chubzik, the mascot, redrawn from the approved reference art (no plus
+  signs). It is an SVG component with 10 states, 3 palettes and an emo
+  variant. Animation is CSS only, respects reduced motion and pauses
+  offscreen.
+* Hint assistant in the exam trainer, server-side and deterministic. It gives
+  four levels (idea, method, next step, a worked analogue with different
+  numbers) and never reveals the answer. It requires sign-in, is CSRF
+  protected and rate limited (`POST /api/exam/tasks/{id}/hint`). It offers
+  help after two wrong answers; the offer can be turned off. Using hints costs
+  no points.
+* New landing page with the mascot and an animated hint demo.
+* Three logo concepts with all variants, icons and a local comparison page in
+  `docs/brand/`. The production logo is unchanged until the owner chooses.
+* Local browser scenarios in `mathlingo-frontend/tests/e2e/`.
+
+### Removed
+
+* `utils/LocalUserStorage.ts` (`saveLocalUserData`, `updateLocalUserData`,
+  `getLocalUserData`, `initUserDataSync`). The purge of the old keys by
+  explicit list is kept.
+
+### Fixes
+
+* A profile request that finished after sign-out could show the old profile
+  on the login page.
+* The profile menu re-opened when the avatar was clicked to close it.
+* A guest's language choice is carried into an account that has none.
+* On phones narrower than 420 px the guest header overlapped: the wordmark ran
+  into "Log in" and the sign-up button was cut off. Below that width the
+  header now shows only the mark.
+
+### Dependencies
+
+* `i18next`, `react-i18next`.
+
 ## Unreleased: security and quality audit (2026-12-15)
 
 Details: `docs/audit/` (SECURITY_AUDIT, PENETRATION_TEST_REPORT, UI_UX_AUDIT,

@@ -12,6 +12,9 @@ vi.mock('../../api/studentApi', () => ({ api: apiMock }));
 import Navbar from './Navbar';
 import { AuthProvider, useAuth, type AuthUser } from '../../context/AuthContext';
 import { useUser } from '../../hooks/useUser';
+import { LocaleProvider } from '../../i18n/LocaleProvider';
+import { ThemeProvider } from '../../context/ThemeContext';
+import { changeLocale } from '../../i18n/config';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -60,19 +63,23 @@ async function mount(path: string) {
     await act(async () => {
         root.render(
             <MemoryRouter initialEntries={[path]}>
+                <ThemeProvider>
                 <AuthProvider>
-                    <Navbar />
-                    <Routes>
-                        <Route path="*" element={<Probe />} />
-                    </Routes>
+                    <LocaleProvider>
+                        <Navbar />
+                        <Routes>
+                            <Route path="*" element={<Probe />} />
+                        </Routes>
+                    </LocaleProvider>
                 </AuthProvider>
+                </ThemeProvider>
             </MemoryRouter>,
         );
     });
     await flush();
 }
 
-const logo = () => container.querySelector('nav img[alt="MathLingo"]')!.closest('a') as HTMLAnchorElement;
+const logo = () => container.querySelector('nav [data-testid="brand-logo"]') as HTMLAnchorElement;
 const avatarButton = () => container.querySelector('nav button[aria-label="Меню профиля"]') as HTMLButtonElement | null;
 const avatarImg = () => avatarButton()?.querySelector('img') ?? null;
 
@@ -105,7 +112,11 @@ beforeEach(() => {
         }
         return meResponse();
     });
-    apiMock.put.mockImplementation((url: string, body: { avatarId?: number | null; username?: string }) => {
+    apiMock.put.mockImplementation((url: string, body: { avatarId?: number | null; username?: string; locale?: string }) => {
+        if (url === '/api/me/locale' && session) {
+            session = { ...session, locale: body.locale };
+            return Promise.resolve({ data: { locale: body.locale } });
+        }
         if (url !== '/api/me/update' || !session) return Promise.reject(unauthorized());
         session = { ...session, ...body };
         // Как бэкенд: без level, с лишним message.
@@ -360,5 +371,97 @@ describe('Синхронизация сессии', () => {
         expect(auth.status).toBe('unauthenticated');
         expect(logo().getAttribute('href')).toBe('/');
         expect(avatarButton()).toBeNull();
+    });
+});
+
+describe('Очистка устаревшего хранилища', () => {
+    it('при старте удаляет старый кеш профиля даже у действующей сессии и сохраняет настройки', async () => {
+        localStorage.setItem('mathlingo_user_data', JSON.stringify(ALICE));
+        localStorage.setItem('user_email', 'alice@example.com');
+        localStorage.setItem('userId', '1');
+        localStorage.setItem('theme', 'dark');
+        localStorage.setItem('mathlingo.locale', 'en');
+        session = ALICE;
+        await mount('/dashboard');
+        expect(auth.status).toBe('authenticated');
+        expect(localStorage.getItem('mathlingo_user_data')).toBeNull();
+        expect(localStorage.getItem('user_email')).toBeNull();
+        expect(localStorage.getItem('userId')).toBeNull();
+        expect(localStorage.getItem('theme')).toBe('dark');
+        expect(localStorage.getItem('mathlingo.locale')).toBe('en');
+    });
+
+    it('профиль не записывается в storage ни после входа, ни после смены аватара', async () => {
+        await mount('/login');
+        await loginAs(ALICE);
+        await act(async () => { await userApi.updateUserProfile({ avatarId: 7 }); });
+        const dump = JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
+        expect(dump).not.toContain('alice@example.com');
+        expect(dump).not.toContain('"avatarId"');
+    });
+});
+
+describe('Язык интерфейса в меню профиля', () => {
+    afterEach(async () => { await changeLocale('ru'); });
+
+    it('LNG-001: смена языка не меняет маршрут и сессию, сохраняется в аккаунте', async () => {
+        session = ALICE;
+        await mount('/exam');
+        await click(avatarButton()!);
+        await click(container.querySelector('[data-testid="usermenu-language"]')!);
+        await click(container.querySelector('[data-testid="usermenu-language-en"]')!);
+        await vi.waitFor(() => expect(document.documentElement.lang).toBe('en'));
+        await flush();
+        expect(location).toBe('/exam');
+        expect(auth.status).toBe('authenticated');
+        expect(auth.user?.id).toBe(ALICE.id);
+        expect(apiMock.put).toHaveBeenCalledWith('/api/me/locale', { locale: 'en' });
+        expect(container.querySelector('nav')!.textContent).toContain('Games');
+        // Повторный вход тем же аккаунтом (новая сессия) — язык из аккаунта.
+        expect(session?.locale).toBe('en');
+    });
+
+    it('LNG-002: язык не записывает профиль в storage', async () => {
+        session = BOB;
+        await mount('/dashboard');
+        await click(avatarButton()!);
+        await click(container.querySelector('[data-testid="usermenu-language"]')!);
+        await click(container.querySelector('[data-testid="usermenu-language-de"]')!);
+        await flush();
+        // Только настройки (язык, тема) — без данных профиля.
+        expect(Object.keys(localStorage).filter((k) => k !== 'theme')).toEqual(['mathlingo.locale']);
+        expect(JSON.stringify({ ...localStorage })).not.toContain(BOB.email);
+    });
+});
+
+describe('Меню профиля', () => {
+    const menuOpen = () => !!container.querySelector('[data-testid="usermenu-language"]');
+    async function press(el: Element, type: 'mousedown' | 'click') {
+        await act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 })); });
+        await flush();
+    }
+
+    it('MENU-001: повторное нажатие на аватар закрывает меню', async () => {
+        session = ALICE;
+        await mount('/dashboard');
+        await click(avatarButton()!);
+        expect(menuOpen()).toBe(true);
+        expect(avatarButton()!.getAttribute('aria-expanded')).toBe('true');
+        // Как в браузере: mousedown, затем click по той же кнопке.
+        await press(avatarButton()!, 'mousedown');
+        await press(avatarButton()!, 'click');
+        expect(menuOpen()).toBe(false);
+        expect(avatarButton()!.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('MENU-002: Escape и клик снаружи закрывают меню', async () => {
+        session = ALICE;
+        await mount('/dashboard');
+        await click(avatarButton()!);
+        await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+        expect(menuOpen()).toBe(false);
+        await click(avatarButton()!);
+        await press(document.body, 'mousedown');
+        expect(menuOpen()).toBe(false);
     });
 });

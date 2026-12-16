@@ -16,7 +16,7 @@
 // хранятся здесь, в памяти. Токен сессии — по-прежнему только httpOnly-кука.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { clearLocalUserData } from "../utils/LocalUserStorage";
+import { purgeLegacyUserStorage } from "../utils/legacyStorage";
 import { api } from "../api/studentApi";
 import { API_BASE } from "../config/apiBase";
 import { broadcastAuthChanged, onAuthChangedElsewhere, onSessionExpired } from "./authSignal";
@@ -29,6 +29,10 @@ export interface AuthUser {
     avatarId?: number | null;
     // Учебный уровень (User.LEVELS на бэкенде).
     level?: 'school' | 'student' | 'advanced';
+    // Язык интерфейса, сохранённый в аккаунте (User.LOCALES); null — не выбирался.
+    locale?: string | null;
+    // Внешний вид Чубзика (PUT /api/me/mascot); null в поле — по умолчанию.
+    mascot?: { palette: string | null; style: string | null; animations: boolean | null } | null;
 }
 
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
@@ -49,25 +53,6 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-// Ключ, который раньше ставился в dev-режиме ('dev_token') — подчищаем.
-const LEGACY_AUTH_TOKEN_KEY = 'mathlingo_auth_token';
-
-// Старые версии клиента кешировали профиль (id, email, аватар) в
-// localStorage. Он больше не читается — удаляем, чтобы не оставлять
-// персональные данные в браузере после выхода/истечения сессии.
-// clearLocalUserData молча ничего не делает, если «занят» её lock-ключ, —
-// поэтому снимаем его заранее.
-function purgeLegacyProfileCache() {
-    try {
-        localStorage.removeItem('mathlingo_update_lock');
-        clearLocalUserData();
-        localStorage.removeItem(LEGACY_AUTH_TOKEN_KEY);
-        sessionStorage.removeItem('user_display_data');
-    } catch {
-        // storage может быть недоступен (приватный режим) — не критично.
-    }
-}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [status, setStatus] = useState<AuthStatus>('loading');
@@ -99,7 +84,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 if (generation !== generationRef.current) return null;
                 setUserState(null);
                 setStatus('unauthenticated');
-                purgeLegacyProfileCache();
+                purgeLegacyUserStorage();
                 return null;
             })
             .finally(() => {
@@ -110,6 +95,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, []);
 
     useEffect(() => {
+        // Старый кеш профиля не читается — убираем его сразу при старте, а не
+        // только при выходе: персональные данные не должны лежать в браузере.
+        purgeLegacyUserStorage();
         void refreshAuth();
     }, [refreshAuth]);
 
@@ -134,7 +122,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         generationRef.current += 1;
         inFlightRef.current = null;
         setUserState(null);
-        purgeLegacyProfileCache();
+        purgeLegacyUserStorage();
         const profile = await refreshAuth();
         if (profile) broadcastAuthChanged();
         return profile !== null;
@@ -153,9 +141,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch (error) {
             console.error("Ошибка при выходе:", error);
         }
+        // Ещё раз после ответа: /api/me, начатый ПОКА шёл выход (например,
+        // первичная проверка сессии при открытии /logout — эффект страницы
+        // срабатывает раньше эффекта провайдера), не должен вернуть профиль.
+        generationRef.current += 1;
+        inFlightRef.current = null;
         setUserState(null);
         setStatus('unauthenticated');
-        purgeLegacyProfileCache();
+        purgeLegacyUserStorage();
         broadcastAuthChanged();
         navigate("/login");
     }, [navigate]);

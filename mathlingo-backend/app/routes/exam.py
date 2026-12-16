@@ -10,7 +10,7 @@
 """
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -18,10 +18,10 @@ from app.auth import get_current_user
 from app.database import get_db
 from app.models import ExamTask, User
 from app.schemas import (
-    ExamAttemptRequest, ExamAttemptResult, ExamProgress,
+    ExamAttemptRequest, ExamAttemptResult, ExamHintRequest, ExamHintResponse, ExamProgress,
     ExamTaskList, ExamTaskPublic, ExamTopicFacet,
 )
-from app.services import exam_trainer
+from app.services import exam_hints, exam_trainer, rate_limit
 
 router = APIRouter(prefix="/api/exam", tags=["exam"])
 
@@ -112,6 +112,34 @@ def next_exam_task(
     return task
 
 
+@router.post("/tasks/{task_id}/hint", response_model=ExamHintResponse)
+def get_exam_hint(
+        task_id: int,
+        body: ExamHintRequest,
+        request: Request,
+        db: Session = Depends(get_db),
+        current_user: User = Depends(get_current_user),
+):
+    """Подсказка Чубзика уровня 1..4. Ни ответ, ни разбор сюда не попадают:
+    только ключ перевода и числа из условия (см. app/services/exam_hints.py).
+    POST — потому что расходует лимит; CSRF проверяется middleware."""
+    rate_limit.check(request, [(rate_limit.EXAM_HINT_PER_ACCOUNT, str(current_user.id))])
+    task = db.query(ExamTask).filter(ExamTask.id == task_id).first()
+    if task is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Задание не найдено")
+    hint = exam_hints.build_hint(task, body.level)
+    return ExamHintResponse(
+        task_id=task.id,
+        level=hint.level,
+        max_level=exam_hints.MAX_LEVEL,
+        category=hint.category,
+        key=hint.key,
+        params=hint.params,
+        animation=hint.animation,
+        has_more=hint.level < exam_hints.MAX_LEVEL,
+    )
+
+
 @router.post("/attempt", response_model=ExamAttemptResult)
 def submit_exam_attempt(
         body: ExamAttemptRequest,
@@ -124,6 +152,7 @@ def submit_exam_attempt(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Задание не найдено")
     result = exam_trainer.submit_attempt(
         db, current_user, task, body.answer, time_spent_ms=body.time_spent_ms,
+        hints_used=body.hints_used,
     )
     return ExamAttemptResult(**result)
 

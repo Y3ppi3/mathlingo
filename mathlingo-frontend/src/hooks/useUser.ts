@@ -24,8 +24,8 @@ export function useUser() {
         try {
             // Через общий axios-инстанс: PUT нужен X-CSRF-Token.
             const response = await api.put<AuthUser & { message?: string }>('/api/me/update', data);
-            // Ответ PUT не содержит level (и содержит лишний message) —
-            // переносим только поля профиля поверх текущего.
+            // Ответ PUT не содержит level и locale (и содержит лишний
+            // message) — переносим только поля профиля поверх текущего.
             const { id, username, email, avatarId } = response.data;
             const updated: AuthUser = { ...user, id, username, email, avatarId };
             setUser(updated);

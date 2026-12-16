@@ -1,0 +1,70 @@
+{
+  "hero": {
+    "title": "Mathematik in interaktiven Spielen",
+    "text": "Jedes Spiel dreht sich um eine Idee: Grenzwert, Ableitung, Integral, Rang einer Matrix. Ein Fehler kostet hier kein Leben – das Spiel zeigt, was passiert ist.",
+    "start": "Kostenlos starten",
+    "haveAccount": "Ich habe ein Konto",
+    "greeting": "Hallo! Rechnen wir zusammen?"
+  },
+  "demo": {
+    "title": "Chubzik hilft – aber rechnet nicht für dich",
+    "subtitle": "Probier es selbst: Gib eine Antwort ein, und wenn du nicht weiterkommst, bitte um einen Hinweis. Chubzik verrät die Idee, nicht die Lösung.",
+    "task": "Löse die Gleichung 3x + 5 = 20",
+    "check": "Prüfen",
+    "inputLabel": "Deine Antwort: x =",
+    "placeholder": "Zahl eingeben",
+    "hintButton": "Hinweis",
+    "hintProgress": "Hinweis {{n}} von {{total}}",
+    "noMoreHints": "Keine weiteren Hinweise — den Rest schaffst du selbst.",
+    "reset": "Neu starten",
+    "note": "Dies ist eine Demo: Die Antwort wird direkt im Browser geprüft, nichts wird an den Server gesendet.",
+    "feedback": {
+      "empty": "Gib zuerst eine Antwort ein — auch eine Vermutung.",
+      "invalid": "Gib eine Zahl ein, etwa einen Bruch oder eine Dezimalzahl.",
+      "wrong": "Noch nicht ganz. Setze deinen Wert für x ein und vergleiche beide Seiten — oder nimm einen Hinweis.",
+      "right": "Richtig! Du hast es selbst gelöst — Chubzik ist stolz auf dich."
+    },
+    "hints": {
+      "1": "Was hindert x daran, links allein zu stehen?",
+      "2": "Entferne zuerst den Term ohne x: Wende auf beide Seiten der Gleichung dieselbe Operation an.",
+      "3": "Jetzt steht ein Faktor vor x. Welche Umkehroperation der Multiplikation entfernt ihn?"
+    }
+  },
+  "features": {
+    "title": "Was dich erwartet",
+    "subtitle": "Drei Bereiche, die schon funktionieren",
+    "games": {
+      "title": "25 Mathespiele",
+      "desc": "Gleichungen, Zahlenstrahl, Ableitungen, Integrale, Reihen und lineare Algebra. Der Katalog lässt sich nach Niveau filtern: Schule, Studium, Fortgeschrittene."
+    },
+    "exam": {
+      "title": "Prüfungstrainer",
+      "desc": "Aufgaben der russischen Abschlussprüfungen (EGE und OGE) nach Nummern und eine Fortschrittskarte: Du siehst, welche Aufgabentypen schon klappen. Chubzik gibt einen Tipp, wenn du feststeckst."
+    },
+    "tutors": {
+      "title": "Nachhilfe",
+      "desc": "Finde eine Lehrkraft auf der Plattform. Sie sieht deinen Fortschritt, gibt Aufgaben und plant Stunden."
+    }
+  },
+  "steps": {
+    "title": "So funktioniert es",
+    "subtitle": "Drei Schritte",
+    "s1": {
+      "title": "Konto anlegen",
+      "desc": "Registriere dich und richte dein Profil nach deinen Zielen ein."
+    },
+    "s2": {
+      "title": "Niveau wählen",
+      "desc": "Schule, Studium oder Fortgeschrittene: Davon hängt ab, welche Spiele du siehst."
+    },
+    "s3": {
+      "title": "Spielen und aus Fehlern lernen",
+      "desc": "Nach einem falschen Zug zeigt das Spiel, wo die Grenze lag und warum."
+    }
+  },
+  "cta": {
+    "title": "Bereit?",
+    "text": "Die Registrierung ist kostenlos, dein Fortschritt wird im Profil gespeichert",
+    "button": "Registrieren"
+  }
+}

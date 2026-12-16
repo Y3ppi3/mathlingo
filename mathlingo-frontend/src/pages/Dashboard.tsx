@@ -10,7 +10,10 @@ import { API_BASE } from "../config/apiBase";
 import ProgressBar from "../components/ui/ProgressBar";
 import MyAssignments from "../components/tutor/MyAssignments";
 import MySessions from "../components/tutor/MySessions";
-import mascot from "../assets/logo.png";
+import Chubzik from "../components/mascot/Chubzik";
+import { MascotAnchor } from "../features/mascot/journey/MascotJourney";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 
 interface Subject {
     id: number;
@@ -21,48 +24,43 @@ interface Subject {
     is_active: boolean;
 }
 
-const LEVEL_LABEL: Record<string, string> = {
-    basic: "Базовый", standard: "Стандартный", advanced: "Продвинутый",
-};
+type TFn = TFunction<'dashboard'>;
 
-const formatRelativeTime = (ms: number | null): string => {
+const formatRelativeTime = (ms: number | null, t: TFn): string => {
     if (ms == null) return "—";
     const seconds = Math.round(ms / 1000);
-    if (seconds < 60) return `${seconds} сек`;
-    return `${Math.round(seconds / 60)} мин`;
+    if (seconds < 60) return t("seconds", { count: seconds });
+    return t("minutes", { count: Math.round(seconds / 60) });
 };
 
-const formatDate = (isoDate: string): string =>
-    new Date(isoDate).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
+// Дата в формате выбранного языка интерфейса (Intl, без ручных шаблонов).
+const formatDate = (isoDate: string, locale: string): string =>
+    new Date(isoDate).toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "numeric" });
 
-/** Русское склонение: 1 день, 2 дня, 5 дней. «1 дн.» читается как сокращение отчёта. */
-const plural = (n: number, one: string, few: string, many: string): string => {
-    const mod100 = n % 100;
-    if (mod100 >= 11 && mod100 <= 14) return many;
-    const mod10 = n % 10;
-    if (mod10 === 1) return one;
-    if (mod10 >= 2 && mod10 <= 4) return few;
-    return many;
-};
-
-const formatStreak = (days: number): string =>
-    days === 0 ? "—" : `${days} ${plural(days, "день", "дня", "дней")}`;
+const formatStreak = (days: number, t: TFn): string =>
+    days === 0 ? "—" : t("days", { count: days });
 
 /** Минуты в человеческий вид: «45 мин», «1 ч 12 мин», «3 ч». */
-const formatMinutes = (minutes: number): string => {
+const formatMinutes = (minutes: number, t: TFn): string => {
     if (minutes <= 0) return "—";
-    if (minutes < 60) return `${minutes} мин`;
+    if (minutes < 60) return t("minutes", { count: minutes });
     const hours = Math.floor(minutes / 60);
     const rest = minutes % 60;
-    return rest ? `${hours} ч ${rest} мин` : `${hours} ч`;
+    return rest ? t("hoursMinutes", { hours, minutes: rest }) : t("hours", { hours });
 };
 
 /**
  * Точность без попыток — не «0 %», а прочерк: ноль процентов означает «всё
- * неверно», а не «ещё ничего не решал».
+ * неверно», а не «ещё ничего не решал». Процент — через Intl: в немецком и
+ * французском, например, перед знаком процента ставится пробел.
  */
-const formatAccuracy = (stats?: { total_attempts: number; accuracy_pct: number }): string =>
-    !stats || stats.total_attempts === 0 ? "—" : `${stats.accuracy_pct}%`;
+const formatAccuracy = (locale: string, stats?: { total_attempts: number; accuracy_pct: number }): string =>
+    !stats || stats.total_attempts === 0
+        ? "—"
+        : new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(stats.accuracy_pct / 100);
+
+const TOPIC_LEVELS = ["basic", "standard", "advanced"] as const;
+const isTopicLevel = (v: string): v is (typeof TOPIC_LEVELS)[number] => (TOPIC_LEVELS as readonly string[]).includes(v);
 
 const STARS_MAX = 3;
 const starRow = (stars: number): string =>
@@ -75,9 +73,13 @@ const Dashboard = () => {
     // на странице уже запрашивают навбар и контекст авторизации, и лишний
     // вызов стоит серверу проверки токена и перевыпуска CSRF-токена.
     const { user: userData } = useUser();
+    const { t, i18n } = useTranslation('dashboard');
+    const locale = i18n.language;
     const [subjects, setSubjects]   = useState<Subject[]>([]);
     const [dashboard, setDashboard] = useState<StudentDashboard | null>(null);
-    const [error, setError]         = useState("");
+    // Ошибка загрузки — флаг; текст берётся из перевода при рендере, чтобы
+    // смена языка меняла и его.
+    const [error, setError]         = useState(false);
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
@@ -88,10 +90,11 @@ const Dashboard = () => {
                     credentials: "include",
                     headers: { "Content-Type": "application/json" },
                 });
-                if (!response.ok) throw new Error("Не удалось загрузить предметы");
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 setSubjects(await response.json());
             } catch (err: unknown) {
-                setError(err instanceof Error ? err.message : "Неизвестная ошибка");
+                console.error("Не удалось загрузить предметы:", err);
+                setError(true);
             }
         };
 
@@ -108,19 +111,19 @@ const Dashboard = () => {
 
     const stats = dashboard?.activity;
     const STATS = [
-        { label: "Уровней в играх", value: String(stats?.game_levels_done ?? 0), icon: <Gamepad2 className="w-5 h-5" />, color: "from-emerald-500 to-teal-500" },
-        { label: "Звёзд собрано", value: String(stats?.game_stars ?? 0), icon: <Star className="w-5 h-5" />, color: "from-amber-500 to-orange-500" },
-        { label: "Решено заданий", value: String(stats?.total_attempts ?? 0), icon: <CheckCircle className="w-5 h-5" />, color: "from-indigo-500 to-blue-500" },
-        { label: "Правильных ответов", value: formatAccuracy(stats), icon: <Percent className="w-5 h-5" />, color: "from-violet-500 to-purple-500" },
-        { label: "Серия дней", value: formatStreak(stats?.streak_days ?? 0), icon: <Flame className="w-5 h-5" />, color: "from-orange-500 to-red-500" },
-        { label: "Время обучения", value: formatMinutes(stats?.total_time_minutes ?? 0), icon: <Clock className="w-5 h-5" />, color: "from-sky-500 to-cyan-500" },
+        { label: t("stats.gameLevels"), value: String(stats?.game_levels_done ?? 0), icon: <Gamepad2 className="w-5 h-5" />, color: "from-emerald-500 to-teal-500" },
+        { label: t("stats.stars"), value: String(stats?.game_stars ?? 0), icon: <Star className="w-5 h-5" />, color: "from-amber-500 to-orange-500" },
+        { label: t("stats.attempts"), value: String(stats?.total_attempts ?? 0), icon: <CheckCircle className="w-5 h-5" />, color: "from-indigo-500 to-blue-500" },
+        { label: t("stats.accuracy"), value: formatAccuracy(locale, stats), icon: <Percent className="w-5 h-5" />, color: "from-violet-500 to-purple-500" },
+        { label: t("stats.streak"), value: formatStreak(stats?.streak_days ?? 0, t), icon: <Flame className="w-5 h-5" />, color: "from-orange-500 to-red-500" },
+        { label: t("stats.time"), value: formatMinutes(stats?.total_time_minutes ?? 0, t), icon: <Clock className="w-5 h-5" />, color: "from-sky-500 to-cyan-500" },
     ];
 
     if (error) {
         return (
             <div className="mt-16 container mx-auto px-4 py-6">
                 <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-4 text-red-600 dark:text-red-400">
-                    Ошибка: {error}
+                    {t("loadError", { message: t("subjectsFailed") })}
                 </div>
             </div>
         );
@@ -131,7 +134,7 @@ const Dashboard = () => {
             <div className="mt-16 container mx-auto px-4 py-6">
                 <div className="flex items-center gap-3 text-gray-500 dark:text-gray-400">
                     <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-                    Загрузка...
+                    {t("loading", { ns: "common" })}
                 </div>
             </div>
         );
@@ -143,10 +146,19 @@ const Dashboard = () => {
 
                 {/* Заголовок */}
                 <div className="flex items-center gap-4 mb-8">
-                    <img src={mascot} alt="" className="w-14 h-14 object-contain hidden sm:block" />
+                    {/* Чубзик приветствия; при прокрутке вниз тот же персонаж
+                        плавно уезжает в шапку и возвращается при прокрутке вверх. */}
+                    <MascotAnchor
+                        id="welcome"
+                        linked
+                        className="w-16 h-16 sm:w-24 sm:h-24"
+                        scene={{ emotion: "happy", motion: "idle" }}
+                        arrive={{ emotion: "happy", motion: "wave" }}
+                        fallback={<Chubzik emotion="happy" size={96} decorative className="w-full h-full" />}
+                    />
                     <div>
                         <p className="text-gray-400 dark:text-slate-400 text-sm mb-0.5">
-                            С возвращением 👋
+                            {t("welcome")} 👋
                         </p>
                         <h1 className="text-3xl font-extrabold text-gray-900 dark:text-white">
                             {userData?.username}
@@ -186,26 +198,26 @@ const Dashboard = () => {
                     <div className="lg:col-span-2 card-soft p-6">
                         <h2 className="text-lg font-extrabold text-gray-900 dark:text-white mb-5 flex items-center gap-2">
                             <TrendingUp className="w-5 h-5 text-indigo-500 dark:text-indigo-400" />
-                            Последняя активность
+                            {t("recent.title")}
                         </h2>
                         {dashboard && dashboard.recent_activity.length === 0 ? (
                             <p className="text-sm text-gray-400 dark:text-slate-500 py-6 text-center transition-colors">
-                                Пока пусто.{" "}
+                                {t("recent.empty")}{" "}
                                 <Link to="/games" className="text-indigo-500 hover:text-indigo-600">
-                                    Начните с любой игры
+                                    {t("recent.emptyLink")}
                                 </Link>{" "}
-                                — или выберите предмет ниже.
+                                {t("recent.emptyTail")}
                             </p>
                         ) : (
                         <div className="overflow-x-auto">
                             <table className="w-full">
                                 <thead>
                                 <tr className="text-xs text-gray-400 dark:text-slate-500 uppercase tracking-wider border-b border-gray-100 dark:border-slate-700 transition-colors">
-                                    <th className="text-left pb-3 font-medium">Занятие</th>
-                                    <th className="text-left pb-3 font-medium">Тема</th>
-                                    <th className="text-left pb-3 font-medium">Результат</th>
-                                    <th className="text-left pb-3 font-medium">Время</th>
-                                    <th className="text-left pb-3 font-medium">Дата</th>
+                                    <th className="text-left pb-3 font-medium">{t("recent.colActivity")}</th>
+                                    <th className="text-left pb-3 font-medium">{t("recent.colTopic")}</th>
+                                    <th className="text-left pb-3 font-medium">{t("recent.colResult")}</th>
+                                    <th className="text-left pb-3 font-medium">{t("recent.colTime")}</th>
+                                    <th className="text-left pb-3 font-medium">{t("recent.colDate")}</th>
                                 </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-50 dark:divide-slate-800 transition-colors">
@@ -226,7 +238,7 @@ const Dashboard = () => {
                                             раньше любая игра показывалась как «Верно» и это ничего не значило. */}
                                         <td className="py-3">
                                             {r.stars !== null ? (
-                                                <span className="text-sm text-bee-500 dark:text-amber-400" title={`${r.stars} из ${STARS_MAX}`}>
+                                                <span className="text-sm text-bee-500 dark:text-amber-400" title={t("recent.starsOf", { stars: r.stars, max: STARS_MAX })}>
                                                     {starRow(r.stars)}
                                                 </span>
                                             ) : (
@@ -235,15 +247,15 @@ const Dashboard = () => {
                                                         ? "bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400"
                                                         : "bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400"
                                                 } transition-colors`}>
-                                                    {r.is_correct ? "Верно" : "Неверно"}
+                                                    {r.is_correct ? t("recent.correct") : t("recent.incorrect")}
                                                 </span>
                                             )}
                                         </td>
                                         <td className="py-3 text-sm text-gray-400 dark:text-slate-400 transition-colors">
-                                            {formatRelativeTime(r.time_spent_ms)}
+                                            {formatRelativeTime(r.time_spent_ms, t)}
                                         </td>
                                         <td className="py-3 text-sm text-gray-300 dark:text-slate-500 transition-colors">
-                                            {formatDate(r.created_at)}
+                                            {formatDate(r.created_at, locale)}
                                         </td>
                                     </tr>
                                 ))}
@@ -258,13 +270,13 @@ const Dashboard = () => {
                         <div>
                             <h2 className="text-lg font-extrabold text-gray-900 dark:text-white mb-5 flex items-center gap-2">
                                 <Gamepad2 className="w-5 h-5 text-emerald-500 dark:text-emerald-400" />
-                                Звёзды в играх
+                                {t("gamesProgress.title")}
                             </h2>
                             {dashboard && dashboard.games_progress.length === 0 ? (
                                 <p className="text-sm text-gray-400 dark:text-slate-500 transition-colors">
-                                    Ещё не сыграно ни одного уровня.{" "}
+                                    {t("gamesProgress.empty")}{" "}
                                     <Link to="/games" className="text-indigo-500 hover:text-indigo-600">
-                                        Выбрать игру
+                                        {t("gamesProgress.emptyLink")}
                                     </Link>
                                 </p>
                             ) : (
@@ -284,8 +296,8 @@ const Dashboard = () => {
                                                 tone="brand"
                                             />
                                             <div className="text-xs text-gray-400 dark:text-slate-500 mt-1">
-                                                {g.games} {plural(g.games, "игра", "игры", "игр")},{" "}
-                                                {g.levels} {plural(g.levels, "уровень", "уровня", "уровней")}
+                                                {t("gamesProgress.games", { count: g.games })},{" "}
+                                                {t("gamesProgress.levels", { count: g.levels })}
                                             </div>
                                         </div>
                                     ))}
@@ -295,27 +307,27 @@ const Dashboard = () => {
 
                         <div>
                         <h2 className="text-lg font-extrabold text-gray-900 dark:text-white mb-5">
-                            Прогресс по разделам
+                            {t("topics.title")}
                         </h2>
                         {dashboard && dashboard.topics_progress.length === 0 ? (
                             <p className="text-sm text-gray-400 dark:text-slate-500 transition-colors">
-                                Пока нет данных — пройдите диагностику или пару заданий по теме.
+                                {t("topics.empty")}
                             </p>
                         ) : (
                         <div className="space-y-4">
-                            {dashboard?.topics_progress.map((t) => (
-                                <div key={t.skill_id}>
+                            {dashboard?.topics_progress.map((tp) => (
+                                <div key={tp.skill_id}>
                                     <div className="flex items-center justify-between mb-1.5">
                                         <span className="text-sm font-bold text-gray-700 dark:text-slate-200">
-                                            {t.skill_name}
+                                            {tp.skill_name}
                                         </span>
                                         <span className="text-sm text-indigo-600 dark:text-indigo-400 font-bold">
-                                            {LEVEL_LABEL[t.level] ?? t.level}
+                                            {isTopicLevel(tp.level) ? t(`topics.level.${tp.level}`) : tp.level}
                                         </span>
                                     </div>
-                                    <ProgressBar progress={t.progress_pct} tone="brand" />
+                                    <ProgressBar progress={tp.progress_pct} tone="brand" />
                                     <div className="text-xs text-gray-400 dark:text-slate-500 mt-1">
-                                        {t.done} {plural(t.done, "задание", "задания", "заданий")} выполнено
+                                        {t("topics.done", { count: tp.done })}
                                     </div>
                                 </div>
                             ))}
@@ -328,7 +340,7 @@ const Dashboard = () => {
                 {/* Доступные предметы */}
                 <div className="mb-6">
                     <h3 className="text-lg font-extrabold mb-4 text-gray-900 dark:text-white">
-                        Доступные предметы
+                        {t("subjects.title")}
                     </h3>
                     {subjects.length > 0 ? (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -357,7 +369,7 @@ const Dashboard = () => {
                                     </div>
                                     <p className="text-sm text-gray-500 dark:text-slate-400 line-clamp-2 mb-4">
                                         {subject.description?.trim()
-                                            || 'Задания и карта приключения по этому разделу.'}
+                                            || t("subjects.fallbackDesc")}
                                     </p>
                                     <div className="flex gap-2 mt-auto">
                                         <Link
@@ -365,14 +377,14 @@ const Dashboard = () => {
                                             className="btn-3d flex-1 bg-macaw hover:brightness-105 border-macaw-shade text-white text-sm px-3 py-2 focus-visible:ring-macaw-light"
                                         >
                                             <BookOpen className="w-4 h-4" />
-                                            Обычный
+                                            {t("subjects.regular")}
                                         </Link>
                                         <Link
                                             to={`/subject/${subject.id}/map`}
                                             className="btn-3d flex-1 bg-brand-accent hover:brightness-105 border-brand-deep text-white text-sm px-3 py-2 focus-visible:ring-brand-light"
                                         >
                                             <Map className="w-4 h-4" />
-                                            Приключение
+                                            {t("subjects.adventure")}
                                         </Link>
                                     </div>
                                 </div>
@@ -381,7 +393,7 @@ const Dashboard = () => {
                     ) : (
                         <div className="card-soft p-10 text-center">
                             <p className="text-gray-400 dark:text-slate-500">
-                                Предметы не найдены
+                                {t("subjects.empty")}
                             </p>
                         </div>
                     )}
@@ -398,10 +410,10 @@ const Dashboard = () => {
                         </div>
                         <div>
                             <div className="font-semibold text-gray-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors">
-                                Перейти к заданиям
+                                {t("quick.tasks")}
                             </div>
                             <div className="text-sm text-gray-400 dark:text-slate-400 transition-colors">
-                                Продолжить обучение с того места
+                                {t("quick.tasksDesc")}
                             </div>
                         </div>
                     </Link>
@@ -417,10 +429,10 @@ const Dashboard = () => {
                         </div>
                         <div>
                             <div className="font-semibold text-gray-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-300 transition-colors">
-                                Начать приключение
+                                {t("quick.adventure")}
                             </div>
                             <div className="text-sm text-gray-400 dark:text-slate-400 transition-colors">
-                                Изучайте математику в игровой форме
+                                {t("quick.adventureDesc")}
                             </div>
                         </div>
                     </Link>

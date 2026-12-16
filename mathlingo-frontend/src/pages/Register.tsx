@@ -2,7 +2,10 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { GraduationCap, BookOpen, ArrowRight, ArrowLeft } from "lucide-react";
 import { registerUser } from "../api/studentApi";
-import mascot from "../assets/logo.png";
+import Chubzik from "../components/mascot/Chubzik";
+import { MascotAnchor } from "../features/mascot/journey/MascotJourney";
+import { useTranslation } from "react-i18next";
+import LanguageSelect from "../components/i18n/LanguageSelect";
 
 type Role = "student" | "teacher";
 
@@ -18,6 +21,7 @@ function Register() {
     const [form, setForm] = useState<RegisterForm>({ username: "", email: "", password: "" });
     const [message, setMessage] = useState("");
     const [isError, setIsError] = useState(false);
+    const { t } = useTranslation('auth');
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setForm({ ...form, [e.target.name]: e.target.value });
@@ -32,14 +36,13 @@ function Register() {
             // TODO: передать role в registerUser после добавления эндпоинта на бэкенде
             const data = await registerUser(form.username, form.email, form.password);
             console.log("Ответ от API:", data);
-            setMessage("Успешно зарегистрирован!");
+            setMessage(t("register.success"));
         } catch (error: unknown) {
             if (error instanceof Error) {
                 console.error("Ошибка регистрации:", error.message);
                 setMessage(error.message);
             } else {
-                console.error("Неизвестная ошибка");
-                setMessage("Неизвестная ошибка");
+                setMessage(t("unknown", { ns: "errors" }));
             }
             setIsError(true);
         }
@@ -49,14 +52,14 @@ function Register() {
         {
             id: "student",
             icon: <GraduationCap className="w-10 h-10" />,
-            label: "Студент",
-            desc: "Решайте задания и отслеживайте прогресс",
+            label: t("register.student"),
+            desc: t("register.studentDesc"),
         },
         {
             id: "teacher",
             icon: <BookOpen className="w-10 h-10" />,
-            label: "Преподаватель",
-            desc: "Управляйте заданиями и студентами",
+            label: t("register.teacher"),
+            desc: t("register.teacherDesc"),
         },
     ];
 
@@ -79,12 +82,19 @@ function Register() {
 
                     {/* Заголовок */}
                     <div className="text-center mb-8">
-                        <img src={mascot} alt="Маскот MathLingo" className="w-20 h-20 mx-auto object-contain animate-bob mb-3" />
+                        {/* Тот же Чубзик, что в шапке: прилетает сюда, место в шапке пустеет. */}
+                        <MascotAnchor
+                            id="auth"
+                            className="mx-auto mb-3 h-24 w-24"
+                            scene={{ emotion: "excited", motion: "idle" }}
+                            arrive={{ emotion: "excited", motion: "wave" }}
+                            fallback={<Chubzik state="happy" size={96} label={t("mascotAlt")} />}
+                        />
                         <h1 className="text-2xl font-extrabold text-gray-900 dark:text-white transition-colors">
-                            Присоединяйся!
+                            {t("register.title")}
                         </h1>
                         <p className="text-gray-500 dark:text-slate-400 text-sm mt-1 transition-colors">
-                            Шаг {step} из 2
+                            {t("register.step", { step, total: 2 })}
                         </p>
                     </div>
 
@@ -106,7 +116,7 @@ function Register() {
                     {step === 1 && (
                         <div>
                             <h2 className="text-lg font-extrabold text-gray-900 dark:text-white mb-4 text-center transition-colors">
-                                Выберите вашу роль
+                                {t("register.chooseRole")}
                             </h2>
                             <div className="grid grid-cols-2 gap-4">
                                 {roles.map((r) => (
@@ -139,7 +149,7 @@ function Register() {
                                 disabled={!role}
                                 className="btn-3d w-full mt-6 bg-brand hover:bg-brand-dark border-brand-deep text-white text-base py-3 disabled:opacity-50 focus-visible:ring-brand-light"
                             >
-                                Далее <ArrowRight className="w-4 h-4"/>
+                                {t("next", { ns: "common" })} <ArrowRight className="w-4 h-4"/>
                             </button>
                         </div>
                     )}
@@ -162,13 +172,13 @@ function Register() {
                                     htmlFor="username"
                                     className="block text-sm font-bold text-gray-600 dark:text-slate-300 mb-1.5 transition-colors"
                                 >
-                                    Имя пользователя
+                                    {t("register.username")}
                                 </label>
                                 <input
                                     id="username"
                                     type="text"
                                     name="username"
-                                    placeholder="Имя пользователя"
+                                    placeholder={t("register.username")}
                                     value={form.username}
                                     onChange={handleChange}
                                     required
@@ -181,13 +191,13 @@ function Register() {
                                     htmlFor="email"
                                     className="block text-sm font-bold text-gray-600 dark:text-slate-300 mb-1.5 transition-colors"
                                 >
-                                    Email
+                                    {t("email")}
                                 </label>
                                 <input
                                     id="email"
                                     type="email"
                                     name="email"
-                                    placeholder="student@university.ru"
+                                    placeholder={t("emailPlaceholder")}
                                     value={form.email}
                                     onChange={handleChange}
                                     required
@@ -200,13 +210,13 @@ function Register() {
                                     htmlFor="password"
                                     className="block text-sm font-bold text-gray-600 dark:text-slate-300 mb-1.5 transition-colors"
                                 >
-                                    Пароль
+                                    {t("password")}
                                 </label>
                                 <input
                                     id="password"
                                     type="password"
                                     name="password"
-                                    placeholder="Минимум 8 символов"
+                                    placeholder={t("register.passwordPlaceholder")}
                                     value={form.password}
                                     onChange={handleChange}
                                     required
@@ -220,27 +230,28 @@ function Register() {
                                     onClick={() => setStep(1)}
                                     className="btn-3d bg-white dark:bg-slate-700 hover:bg-gray-50 dark:hover:bg-slate-600 border-gray-200 dark:border-slate-600 text-gray-700 dark:text-white text-sm px-4 py-3 focus-visible:ring-gray-300"
                                 >
-                                    <ArrowLeft className="w-4 h-4"/> Назад
+                                    <ArrowLeft className="w-4 h-4"/> {t("back", { ns: "common" })}
                                 </button>
                                 <button
                                     type="submit"
                                     className="btn-3d flex-1 bg-brand hover:bg-brand-dark border-brand-deep text-white text-base py-3 focus-visible:ring-brand-light"
                                 >
-                                    Зарегистрироваться
+                                    {t("register.submit")}
                                 </button>
                             </div>
                         </form>
                     )}
 
                     <p className="text-center text-gray-500 dark:text-slate-400 text-sm mt-6 transition-colors">
-                        Уже есть аккаунт?{" "}
+                        {t("register.haveAccount")}{" "}
                         <Link
                             to="/login"
                             className="font-bold text-brand dark:text-brand-light hover:underline transition-colors"
                         >
-                            Войти
+                            {t("register.toLogin")}
                         </Link>
                     </p>
+                    <div className="mt-4 flex justify-center"><LanguageSelect testId="register-language" /></div>
                 </div>
             </div>
         </div>
