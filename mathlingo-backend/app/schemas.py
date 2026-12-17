@@ -537,6 +537,8 @@ class GameScenarioResponse(BaseModel):
     published_at: Optional[datetime] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
+    # Встроенный сценарий (контент по умолчанию), см. app/services/builtin_scenarios.py.
+    builtin_key: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -564,10 +566,13 @@ class GameAttemptSubmissionRequest(BaseModel):
     score: int
     max_score: int
     time_spent_ms: Optional[int] = None
+    assignment_id: Optional[int] = Field(default=None, ge=1)
+    stage_key: Optional[str] = Field(default=None, max_length=64)
 
 
 class GameAttemptSubmissionResponse(BaseModel):
     is_correct: bool
+    assignment: Optional[dict] = None
 
 
 # Финальный dashboard (R3 task 7) — см. app/services/dashboard.py.
@@ -880,6 +885,10 @@ class GameProgressUpsertRequest(BaseModel):
     # Ходы (игра A) / итерации (игра B), меньше = лучше. None допустимо, если
     # уровень «пройден», но метрика неприменима.
     metric: Optional[int] = Field(default=None, ge=0)
+    # Игра открыта из назначения (docs/LEARNING_ARCHITECTURE.md): результат
+    # засчитывается в это назначение. Без него — самостоятельная практика.
+    assignment_id: Optional[int] = Field(default=None, ge=1)
+    stage_key: Optional[str] = Field(default=None, max_length=64)
 
 
 class GameProgressResponse(BaseModel):
@@ -888,6 +897,8 @@ class GameProgressResponse(BaseModel):
     best_stars: int
     best_metric: Optional[int] = None
     completed_at: Optional[datetime] = None
+    # Итог записи в назначение (если assignment_id передан): {"recorded": bool, ...}.
+    assignment: Optional[dict] = None
 
     class Config:
         from_attributes = True

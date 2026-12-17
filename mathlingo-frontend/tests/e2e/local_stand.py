@@ -9,7 +9,8 @@ content_packs/sample.ndjson. Ничего не пишет в рабочие ба
     cd mathlingo-frontend && npm run build
     cd ../mathlingo-backend && python ../mathlingo-frontend/tests/e2e/local_stand.py
 
-Переменные: E2E_PORT (по умолчанию 8765), E2E_DB_DIR (каталог для базы;
+Переменные: E2E_PORT (по умолчанию 8765), E2E_DATABASE_URL (PostgreSQL вместо
+SQLite), E2E_DB_DIR (каталог для базы;
 по умолчанию новый временный каталог), E2E_DIST (другая сборка фронтенда).
 """
 import os
@@ -35,7 +36,9 @@ os.environ.setdefault("RL_LOGIN_PER_IP", "1000")
 os.environ.setdefault("RL_LOGIN_PER_ACCOUNT", "1000")
 os.environ.update(
     APP_ENV="production",  # те же заголовки безопасности и CSP, что в бою
-    DATABASE_URL=f"sqlite:///{DB_DIR / 'e2e.db'}",
+    # E2E_DATABASE_URL=postgresql://… — тот же стенд на PostgreSQL (база уже
+    # должна быть создана и приведена к alembic head); по умолчанию — SQLite.
+    DATABASE_URL=os.environ.get("E2E_DATABASE_URL") or f"sqlite:///{DB_DIR / 'e2e.db'}",
     SECRET_KEY=secrets.token_urlsafe(48),  # одноразовый, нигде не сохраняется
     FRONTEND_DIST=str(DIST),
 )

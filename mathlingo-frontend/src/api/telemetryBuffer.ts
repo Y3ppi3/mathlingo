@@ -15,6 +15,7 @@
 //
 // Чистый модуль без React: отправщик передаётся аргументом, поэтому логику
 // можно проверить тестами напрямую. React-обёртка — src/hooks/useGameTelemetry.
+import { isPreviewMode } from '../games/learningContext';
 import type { GameEvent, GameEventsBatch, GameEventsBatchResult, GameId } from './studentApi';
 
 /**
@@ -57,6 +58,9 @@ export interface TelemetryBuffer {
 }
 
 export const createTelemetryBuffer = (gameId: GameId, send: TelemetrySender): TelemetryBuffer => {
+    // Буфер, созданный в предпросмотре администратора, не отправляет ничего —
+    // даже если отложенная отправка сработает уже после выхода из него.
+    const preview = isPreviewMode();
     let buffer: GameEvent[] = [];
     let sessionId: number | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -72,7 +76,7 @@ export const createTelemetryBuffer = (gameId: GameId, send: TelemetrySender): Te
         }
         const events = buffer;
         buffer = [];
-        if (events.length === 0 && !endSession) return;
+        if (preview || (events.length === 0 && !endSession)) return;
 
         chain = chain.then(async () => {
             try {

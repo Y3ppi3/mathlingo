@@ -1,5 +1,96 @@
 # Changelog
 
+## Unreleased: games audit, learning maps, admin panel (2026-12-16)
+
+Details: `docs/GAMES_AUDIT.md`, `docs/LEARNING_ARCHITECTURE.md`, `docs/ADMIN_PANEL.md`;
+verification in `docs/TEST_REPORT.md`.
+
+### Fixed
+
+* PostgreSQL: the student learning route and the admin student profile returned 500
+  (`could not identify an equality operator for type json`) for students with a
+  successful scenario-game attempt. Completed games are now deduplicated by scenario
+  id instead of `DISTINCT` over a JSON column. Backend tests can run on PostgreSQL
+  via `TEST_DATABASE_URL`, the e2e stand via `E2E_DATABASE_URL`.
+* Five scenario games ("Падение производных", "Сборка интегралов", "Приближение",
+  "Наполнение", "Наклон") no longer fail with "сценарий не опубликован": validated
+  built-in content is served when no admin scenario is published. An admin-withdrawn
+  scenario or an unpublished game stays restricted.
+* Math: equivalent answers marked wrong in DerivFall (d3, d8, d10); distractors equal
+  to correct parts in IntegralBuilder (i2, i4); SeriesFilling vessel scale for
+  non-numeric answers (π²/6, ln 2). Migration fixes existing rows only where the old value is unchanged.
+* Subject map without an adventure map is no longer a dead end; games launch at
+  `/games/{id}` without guessing the subject (old `/subject/…/game/…` links still work).
+* Catalog load failure is shown as an error, not as "no games".
+
+### Changed
+
+* Practice games with options: a wrong first answer shows a hint and allows a second
+  try for half points; the answer is revealed with an explanation only after the second
+  miss. DerivFall (timed drill) and assessments keep their policies.
+* Admin navigation grouped (Learning / Content / Analytics / Administration); the
+  sidebar collapses on narrow screens. "Учащиеся" (account management) moved to
+  "Учётные записи".
+
+### Added
+
+* Game status (published/archived), learning maps with drafts, validation, versions
+  and a default map; student groups; assignments of games or map versions to students
+  or groups with evidence-based completion; student route with fallback
+  individual → group → default → automatic → catalog.
+* Admin sections: overview of what needs attention, games registry with preview,
+  map editor, groups, assignments, student profiles. Game preview reuses the real
+  game components and writes nothing.
+* Student "Мой маршрут" and "Задания" on the games hub.
+* Migration `aa15a3bb0067` (tested on PostgreSQL 17 up/down/up).
+* i18n namespaces `learning` and `adminLearning` (ru, en, de, zh-Hans).
+* Tests: `tests/test_learning.py`, `builtinContent.test.ts`, `practiceAttempt.test.ts`,
+  `learningContext.test.ts`, browser `games-smoke.cjs` and `learning-flow.cjs`.
+
+## Unreleased: Android client, phase 1 (2026-12-16)
+
+Details: `docs/ANDROID_CLIENT.md`; verification in `docs/TEST_REPORT.md`
+("Android-клиент, фаза 1").
+
+### Added
+
+* Android client built with Tauri 2.13 (`mathlingo-frontend/src-tauri`):
+  package `space.mathlingo.app`, version 0.1.0 (versionCode 1), minSdk 26,
+  target/compile SDK 37, arm64-v8a (plus x86_64 in debug builds for
+  emulators). The shared React frontend is bundled into the APK
+  (`npm run build:android` → `dist-android`) and served locally from
+  `https://app.mathlingo.space`.
+* Launcher and adaptive icons generated from the approved Chubzik app icon;
+  splash and system bars use the app background.
+* Platform layer `src/platform`: a build-time `IS_ANDROID_APP` flag, so the
+  web bundle carries no Tauri code. Android-only behaviour:
+  * system Back closes an open modal, asks for a second press to leave an
+    exercise or to exit from the root screen, otherwise goes back in history;
+  * external https links open in the system browser;
+  * offline / server-unreachable banner with retry;
+  * on resume after 30 s in background the session is revalidated, and CSS
+    animations pause while the app is hidden.
+* Native shell: the webview may only load the app's own origin (other https
+  pages open in the browser, other schemes are dropped); insets for system
+  bars, display cutouts and the keyboard; the cookie store is flushed on
+  pause; app data backup and device transfer are disabled.
+* npm scripts: `build:android`, `dev:android`, `android:init`,
+  `android:dev`, `android:studio`, `android:build:debug`,
+  `android:build:release`.
+* `tests/e2e/android-origin.cjs` with `android_origin_proxy.py`: the
+  session flow (login, CSRF, restart, expiry, logout, account switch, CSP)
+  in the app's origin model, in Chromium.
+
+### Changed
+
+* Production config: `CORS_ORIGINS=https://app.mathlingo.space` in
+  `docker-compose.prod.yml` and `render.yaml`. This is the only backend-side
+  change, and it is configuration only: the app is the same site as the API,
+  so the existing `SameSite=Strict` HttpOnly cookie and CSRF flow work
+  unchanged.
+* `vite.config.ts`: in `android` mode, stale files under `public/temp` are
+  left out of the app bundle. ESLint ignores `dist-android` and `src-tauri`.
+
 ## Unreleased: Chubzik motion refinement (2026-12-16)
 
 Details: `docs/MASCOT_SYSTEM.md` ("Один Чубзик — много мест", "Анимация"),

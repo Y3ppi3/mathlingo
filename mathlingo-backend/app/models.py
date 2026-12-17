@@ -461,6 +461,11 @@ class GameScenario(Base):
     # сохранении строки — иначе preview/checklist сами себя делают
     # "устаревшими" сразу после прохождения (onupdate сработал бы и на них).
     updated_at = Column(DateTime, nullable=True)
+    # Встроенный сценарий (app/services/builtin_scenarios.py): ключ вида
+    # "derivfall" или "mathlab:limits". NULL — сценарий создан администратором.
+    # По нему игра без настройки получает контент по умолчанию, а архив
+    # встроенного сценария считается явным решением администратора.
+    builtin_key = Column(String(40), nullable=True, unique=True)
 
     created_by_admin = relationship("Admin")
     skill = relationship("Skill")
@@ -891,3 +896,144 @@ class TutorContent(Base):
     answer = Column(String, nullable=True)          # ответ (для kind=task, самопроверка)
     attachment_url = Column(String, nullable=True)  # внешняя ссылка на файл
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+# ---------------------------------------------------------------------------
+# Учебная архитектура (docs/LEARNING_ARCHITECTURE.md): доступность игр,
+# группы учеников, учебные карты с версиями и назначения. Игры исполняются
+# без карт и назначений — эти таблицы организуют и требуют контент, но не
+# управляют его запуском.
+# ---------------------------------------------------------------------------
+
+class GameSetting(Base):
+    """
+    Решение администратора о доступности игры каталога. Нет строки — игра
+    опубликована (каталог в коде — источник того, ЧТО существует; эта таблица —
+    только отклонения). archived — снята с публикации: не показывается ученикам
+    и не принимает результаты, история результатов при этом сохраняется.
+    """
+    __tablename__ = "game_settings"
+
+    STATUSES = ("published", "archived")
+
+    game_id = Column(String(64), primary_key=True)
+    status = Column(String(16), nullable=False, default="published")
+    note = Column(String(500), nullable=True)
+    updated_by_admin_id = Column(Integer, ForeignKey("admins.id"), nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class StudentGroup(Base):
+    """Учебная группа (класс). Ученик состоит не более чем в одной группе."""
+    __tablename__ = "student_groups"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(120), nullable=False)
+    description = Column(String(500), nullable=True)
+    archived_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class StudentGroupMember(Base):
+    """Членство в группе. user_id уникален: перевод в другую группу — замена строки."""
+    __tablename__ = "student_group_members"
+
+    id = Column(Integer, primary_key=True, index=True)
+    group_id = Column(Integer, ForeignKey("student_groups.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
+    joined_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    group = relationship("StudentGroup")
+    user = relationship("User")
+
+
+class LearningMap(Base):
+    """
+    Учебная карта — маршрут из этапов. draft_stages правятся свободно; ученики
+    видят только опубликованную версию (learning_map_versions), поэтому правка
+    черновика не ломает маршрут, по которому уже идут. Этап:
+    {"key": стабильный id, "title": str, "content": {"type": "game", "id": id
+    каталога}, "requires": [ключи этапов]}.
+    """
+    __tablename__ = "learning_maps"
+
+    STATUSES = ("draft", "published", "archived")
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(160), nullable=False)
+    description = Column(String(1000), nullable=True)
+    # Учебный уровень (User.LEVELS) для выбора карты по умолчанию; NULL — любой.
+    level = Column(String(16), nullable=True)
+    status = Column(String(16), nullable=False, default="draft")
+    # Карта по умолчанию для учеников без назначенной карты (не больше одной на уровень).
+    is_default = Column(Boolean, nullable=False, default=False)
+    draft_stages = Column(JSON, nullable=False, default=list)
+    # Номер последней опубликованной версии; 0 — ещё не публиковалась.
+    published_version = Column(Integer, nullable=False, default=0)
+    published_at = Column(DateTime, nullable=True)
+    archived_at = Column(DateTime, nullable=True)
+    created_by_admin_id = Column(Integer, ForeignKey("admins.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class LearningMapVersion(Base):
+    """Неизменяемый снимок опубликованной карты. Назначение ссылается на версию."""
+    __tablename__ = "learning_map_versions"
+    __table_args__ = (UniqueConstraint("map_id", "version", name="uq_learning_map_versions_map_version"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    map_id = Column(Integer, ForeignKey("learning_maps.id", ondelete="CASCADE"), nullable=False, index=True)
+    version = Column(Integer, nullable=False)
+    title = Column(String(160), nullable=False)
+    stages = Column(JSON, nullable=False)
+    published_by_admin_id = Column(Integer, ForeignKey("admins.id"), nullable=True)
+    published_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class Assignment(Base):
+    """
+    Назначение администратора: игра или учебная карта — ученику или группе.
+    Для карты фиксируется версия на момент назначения: последующие
+    публикации не меняют требований задним числом. Новые участники группы
+    получают её активные назначения (назначение группе вычисляется по
+    текущему составу); выполненное остаётся за учеником и при переводе.
+    """
+    __tablename__ = "assignments"
+
+    TARGET_TYPES = ("user", "group")
+    CONTENT_TYPES = ("game", "map")
+    STATUSES = ("active", "withdrawn")
+
+    id = Column(Integer, primary_key=True, index=True)
+    target_type = Column(String(8), nullable=False)
+    target_id = Column(Integer, nullable=False, index=True)
+    content_type = Column(String(8), nullable=False)
+    content_id = Column(String(64), nullable=False)
+    map_version = Column(Integer, nullable=True)
+    title = Column(String(200), nullable=False)
+    note = Column(String(1000), nullable=True)
+    due_at = Column(DateTime, nullable=True)
+    status = Column(String(16), nullable=False, default="active")
+    created_by_admin_id = Column(Integer, ForeignKey("admins.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    withdrawn_at = Column(DateTime, nullable=True)
+
+
+class AssignmentProgress(Base):
+    """
+    Выполнение назначения учеником. Пишется ТОЛЬКО результатом, полученным в
+    контексте этого назначения (игра открыта из назначения): самостоятельная
+    практика назначение не закрывает. done — выполненные этапы (для игры —
+    один этап "game"), evidence — что именно засчитано.
+    """
+    __tablename__ = "assignment_progress"
+    __table_args__ = (UniqueConstraint("assignment_id", "user_id", name="uq_assignment_progress_assignment_user"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    assignment_id = Column(Integer, ForeignKey("assignments.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    done = Column(JSON, nullable=False, default=list)
+    evidence = Column(JSON, nullable=False, default=list)
+    completed_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)

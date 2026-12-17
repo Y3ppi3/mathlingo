@@ -4,6 +4,8 @@ import { purgeLegacyUserStorage } from "../utils/legacyStorage";
 import { notifySessionExpired } from "../context/authSignal";
 import { API_BASE } from "../config/apiBase";
 import { fetchCsrfToken, installCsrf } from "./csrf";
+import { assignmentContext, isPreviewMode } from "../games/learningContext";
+import { previewAdapter } from "./previewAdapter";
 
 const API_URL = API_BASE;
 
@@ -21,6 +23,17 @@ export const api = axios.create({
 // здесь же в заголовок Authorization подставлялись токены из localStorage:
 // админский Bearer-токен, доступный любому XSS (SEC-004).
 installCsrf(api);
+
+// Предпросмотр администратора (src/games/learningContext.ts): запросы игры
+// обслуживает previewAdapter — без записи прогресса, телеметрии и попыток.
+// Перехватчик CSRF асинхронный, поэтому цепочка идёт в микрозадаче после
+// вызова. Наш зарегистрирован последним и выполняется первым; PreviewScope
+// снимает флаг только макрозадачей позже — запрос, выпущенный при закрытии
+// предпросмотра, всё равно попадёт сюда.
+api.interceptors.request.use((config) => {
+    if (isPreviewMode()) config.adapter = previewAdapter;
+    return config;
+});
 
 api.interceptors.response.use(
     (response) => response,
@@ -514,8 +527,15 @@ export const fetchActiveGameScenario = async <TConfig,>(templateKey: string, mod
 
 // R3 task 6: одна попытка на всю сыгранную сессию (не на каждый
 // внутриигровой ответ) — см. app/services/game_attempts.py на бэкенде.
+export interface AssignmentRecordResult {
+    recorded: boolean;
+    completed?: boolean;
+    reason?: string;
+}
+
 export interface GameAttemptSubmission {
     is_correct: boolean;
+    assignment?: AssignmentRecordResult | null;
 }
 
 export const submitGameAttempt = async (
@@ -525,7 +545,7 @@ export const submitGameAttempt = async (
     timeSpentMs?: number,
 ): Promise<GameAttemptSubmission> => {
     const response = await api.post(`/gamification/game-scenarios/${scenarioId}/submit-attempt`, {
-        score, max_score: maxScore, time_spent_ms: timeSpentMs,
+        score, max_score: maxScore, time_spent_ms: timeSpentMs, ...assignmentContext(),
     });
     return response.data;
 };
@@ -645,6 +665,8 @@ export interface GameProgress {
     best_stars: number;
     best_metric: number | null;
     completed_at: string | null;
+    /** Только в ответе на запись: что стало с назначением (если игра открыта из него). */
+    assignment?: AssignmentRecordResult | null;
 }
 
 export const getGameProgress = async (gameId?: GameId): Promise<GameProgress[]> => {
@@ -659,7 +681,7 @@ export const upsertGameProgress = async (
     metric?: number,
 ): Promise<GameProgress> => {
     const response = await api.post('/api/games/progress', {
-        game_id: gameId, level_id: levelId, stars, metric,
+        game_id: gameId, level_id: levelId, stars, metric, ...assignmentContext(),
     });
     return response.data;
 };
@@ -912,3 +934,60 @@ export const updateMascotPreferences = async (prefs: MascotPreferencesPayload): 
     const response = await api.put<MascotPreferencesPayload>('/api/me/mascot', prefs);
     return response.data;
 };
+
+
+// --- Учебный маршрут и назначения (docs/LEARNING_ARCHITECTURE.md) ---
+
+export type RouteSource = 'individual' | 'group' | 'default' | 'auto' | 'catalog';
+export type StageStatus = 'done' | 'available' | 'locked' | 'unavailable';
+
+export interface LearningGameBrief {
+    id: GameId;
+    title: string;
+    icon: string;
+    launch: { kind: 'internal' | 'subject'; subject_hint?: string };
+}
+
+export interface LearningStage {
+    key: string;
+    title: string;
+    content: { type: 'game'; id: GameId };
+    requires: string[];
+    status: StageStatus;
+    game: LearningGameBrief | null;
+    category?: string;
+}
+
+export interface LearningIssue {
+    code: string;
+    message: string;
+    assignment_id?: number;
+}
+
+export interface LearningRoute {
+    source: RouteSource;
+    map: { id: number; version: number; title: string } | null;
+    assignment_id: number | null;
+    stages: LearningStage[];
+    warnings: LearningIssue[];
+}
+
+export interface MyAssignment {
+    id: number;
+    title: string;
+    note: string | null;
+    due_at: string | null;
+    content_type: 'game' | 'map';
+    content_id: string;
+    status: 'active' | 'completed' | 'unavailable' | 'withdrawn';
+    problem: LearningIssue | null;
+    stages: LearningStage[];
+    done_count: number;
+    total_count: number;
+    completed_at: string | null;
+    /** Только в профиле для админа: назначение прежней группы, по которому есть выполненное. */
+    former?: boolean;
+}
+
+export const getLearningRoute = async (): Promise<LearningRoute> => (await api.get('/api/learning/route')).data;
+export const getMyAssignments = async (): Promise<MyAssignment[]> => (await api.get('/api/learning/assignments')).data;

@@ -20,11 +20,20 @@ from app.services import cache
 from main import app
 
 
-engine = create_engine(
-    "sqlite://",
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
+# По умолчанию — SQLite в памяти. TEST_DATABASE_URL=postgresql://… прогоняет те
+# же тесты на настоящем PostgreSQL: SQLite прощает то, на чём Postgres падает
+# (например, DISTINCT по колонке json — у json нет оператора равенства).
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
+IS_SQLITE = not TEST_DATABASE_URL
+
+if IS_SQLITE:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+else:
+    engine = create_engine(TEST_DATABASE_URL)
 
 
 # SQLite не проверяет FK-констрейнты (в т.ч. ON DELETE CASCADE/SET NULL) без
@@ -32,11 +41,14 @@ engine = create_engine(
 # который здесь чинится (R4: DELETE /admin/tasks/{id} падал 500 на
 # Postgres из-за отсутствовавшего ON DELETE, но в тестах на SQLite
 # ничего не отражало проблему).
-@event.listens_for(engine, "connect")
 def _enable_sqlite_foreign_keys(dbapi_connection, _):
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
+
+
+if IS_SQLITE:
+    event.listen(engine, "connect", _enable_sqlite_foreign_keys)
 
 
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

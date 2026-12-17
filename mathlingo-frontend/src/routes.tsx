@@ -25,6 +25,7 @@ const AccountDeactivatedPage = lazy(() => import("./pages/AccountDeactivatedPage
 const DiagnosticSolver = lazy(() => import("./components/adventure/DiagnosticSolver"));
 const GamificationPanel = lazy(() => import("./components/admin/GamificationPanel"));
 const GameLauncherPage = lazy(() => import("./pages/GameLauncherPage"));
+import AssignmentNotice from './components/learning/AssignmentNotice';
 const GamePage = lazy(() => import("./pages/GamePage"));
 // Матричные мини-игры (Фаза 0) — отдельный хаб верхнего уровня /games, не
 // привязанный к subject: семейство живёт своим набором игр вне subject-навигации.
@@ -76,7 +77,17 @@ const TutorMaterialPage = lazy(() => import("./pages/TutorMaterialPage"));
 const AdminLogin = lazy(() => import("./pages/AdminLogin"));
 const AdminLayout = lazy(() => import("./pages/AdminLayout"));
 const AdminTaskForm = lazy(() => import("./pages/AdminTaskForm"));
-const AdminOverviewPanel = lazy(() => import("./components/admin/AdminOverviewPanel"));
+const OverviewPage = lazy(() => import("./components/admin/learning/OverviewPage"));
+const GamesRegistryPanel = lazy(() => import("./components/admin/learning/GamesRegistryPanel"));
+const MapsPanel = lazy(() => import("./components/admin/learning/MapsPanel"));
+const MapEditor = lazy(() => import("./components/admin/learning/MapEditor"));
+const GroupsPanel = lazy(() => import("./components/admin/learning/GroupsPanel").then((m) => ({ default: m.GroupsPanel })));
+const GroupDetailPanel = lazy(() => import("./components/admin/learning/GroupsPanel").then((m) => ({ default: m.GroupDetailPanel })));
+const AssignmentsPanel = lazy(() => import("./components/admin/learning/AssignmentsPanel").then((m) => ({ default: m.AssignmentsPanel })));
+const AssignmentDetailPanel = lazy(() => import("./components/admin/learning/AssignmentsPanel").then((m) => ({ default: m.AssignmentDetailPanel })));
+const StudentsPanel = lazy(() => import("./components/admin/learning/StudentsPanel").then((m) => ({ default: m.StudentsPanel })));
+const StudentProfilePanel = lazy(() => import("./components/admin/learning/StudentsPanel").then((m) => ({ default: m.StudentProfilePanel })));
+const GamePreviewPage = lazy(() => import("./pages/admin/GamePreviewPage"));
 const ContentZonePanel = lazy(() => import("./components/admin/ContentZonePanel"));
 const UsersPanel = lazy(() => import("./components/admin/UsersPanel"));
 const StaffPanel = lazy(() => import("./components/admin/StaffPanel"));
@@ -108,8 +119,14 @@ function AdminProtectedRoute({ children }: { children: JSX.Element }) {
 // Диспетчер игр, живущих на внутреннем маршруте /games/{id} (launch.kind =
 // "internal"): матричные (Гаусс-Жордан, «Стрелка Судьбы») и школьные (Ф4).
 // Заглушка остаётся запасным вариантом на случай будущих незаконченных game_id.
+const SCENARIO_GAME_IDS = new Set(['deriv-fall', 'integral-builder', 'limits-approach', 'series-filling', 'slope-field']);
+
 function InternalGameRoute() {
     const { gameId } = useParams<{ gameId: string }>();
+    return <>{internalGame(gameId)}<AssignmentNotice /></>;
+}
+
+function internalGame(gameId: string | undefined) {
     if (gameId === 'gauss_jordan') return <GaussJordanGamePage />;
     if (gameId === 'eigen_arrow') return <EigenArrowGamePage />;
     if (gameId === 'breach_echelon') return <BreachEchelonGamePage />;
@@ -130,6 +147,8 @@ function InternalGameRoute() {
     if (gameId === 'brake_line') return <BrakeLineGamePage />;
     if (gameId === 'wind_throw') return <WindThrowGamePage />;
     if (gameId === 'tangent_beat') return <TangentBeatGamePage />;
+    // Сценарные игры: предмет им не нужен, задания — из сценария.
+    if (gameId && SCENARIO_GAME_IDS.has(gameId)) return <GamePage />;
     return <MatrixGameStubPage />;
 }
 
@@ -334,6 +353,15 @@ function AppRoutes() {
             {/* Обратная совместимость со старыми путями */}
             <Route path="/admin/dashboard" element={<Navigate to="/admin/overview" replace />} />
             <Route path="/admin/gamification" element={<Navigate to="/admin/games" replace />} />
+            {/* Предпросмотр игры: тот же компонент, что у ученика, без записи прогресса */}
+            <Route
+                path="/admin/preview/games/:gameId"
+                element={
+                    <AdminProtectedRoute>
+                        <GamePreviewPage><InternalGameRoute /></GamePreviewPage>
+                    </AdminProtectedRoute>
+                }
+            />
 
             <Route
                 path="/admin"
@@ -344,12 +372,21 @@ function AppRoutes() {
                 }
             >
                 <Route index element={<Navigate to="overview" replace />} />
-                <Route path="overview" element={<AdminOverviewPanel />} />
+                <Route path="overview" element={<OverviewPage />} />
                 <Route path="content" element={<ContentZonePanel />} />
                 <Route path="ai-queue" element={<AiQueuePanel />} />
                 <Route path="games" element={<GamificationPanel />} />
                 <Route path="game-scenarios" element={<GameScenariosPanel />} />
-                <Route path="students" element={<UsersPanel />} />
+                <Route path="students" element={<StudentsPanel />} />
+                <Route path="students/:studentId" element={<StudentProfilePanel />} />
+                <Route path="groups" element={<GroupsPanel />} />
+                <Route path="groups/:groupId" element={<GroupDetailPanel />} />
+                <Route path="assignments" element={<AssignmentsPanel />} />
+                <Route path="assignments/:assignmentId" element={<AssignmentDetailPanel />} />
+                <Route path="catalog" element={<GamesRegistryPanel />} />
+                <Route path="maps" element={<MapsPanel />} />
+                <Route path="maps/:mapId" element={<MapEditor />} />
+                <Route path="accounts" element={<UsersPanel />} />
                 <Route path="quality" element={<QualityPanel />} />
                 <Route path="games-analytics" element={<GamesAnalyticsPanel />} />
                 <Route path="tutors" element={<TutorsPanel />} />

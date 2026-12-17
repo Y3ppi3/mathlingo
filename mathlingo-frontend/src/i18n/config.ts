@@ -20,7 +20,7 @@ export function reportMissingKey(lngs: readonly string[], ns: string, key: strin
 
 export const NAMESPACES = [
     'common', 'navigation', 'auth', 'landing', 'dashboard', 'profile',
-    'exam', 'cookies', 'mascot', 'assistant', 'errors',
+    'exam', 'cookies', 'mascot', 'assistant', 'errors', 'learning', 'adminLearning',
 ] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 

@@ -1,0 +1,91 @@
+{
+  "practice": {
+    "hintTitle": "Not quite. Hint:",
+    "firstTry": "Correct! +{{points}}",
+    "afterHint": "Correct on the second try: +{{points}}",
+    "revealed": "Correct answer: {{answer}}",
+    "fallback": {
+      "limits": "Look at the values on both sides of the point, not at the point itself.",
+      "series": "Look at the terms themselves: do they tend to zero, and how fast?",
+      "slope": "Compare the curve with the field marks not only at the marked point but also away from it."
+    }
+  },
+  "route": {
+    "title": "My route",
+    "source": {
+      "individual": "Map assigned to you",
+      "group": "Your group's map",
+      "default": "Recommended map",
+      "auto": "Picked for your level",
+      "catalog": "All games"
+    },
+    "autoNote": "No learning map is assigned, so here are games for your level. Your progress is saved either way.",
+    "progress": "{{done}} of {{total}} done",
+    "requires": "First: {{stages}}",
+    "status": {
+      "done": "Done",
+      "available": "Ready to start",
+      "locked": "Locked for now",
+      "unavailable": "Temporarily unavailable"
+    },
+    "empty": "There are no games for the route yet. Check the catalog below.",
+    "error": "The route could not be loaded right now. Games are available in the catalog below, and progress is saved.",
+    "showAll": "Show the whole route ({{count}})",
+    "collapse": "Collapse",
+    "warning": {
+      "assigned_map_missing": "The assigned map no longer exists, so a fallback route is shown for now.",
+      "assigned_map_archived": "The assigned map was archived, so a fallback route is shown for now. Your teacher can see this.",
+      "assigned_map_version_missing": "The assigned map version is unavailable, so a fallback route is shown for now."
+    }
+  },
+  "assignments": {
+    "title": "Assignments",
+    "due": "due {{date}}",
+    "progress": "{{done}} of {{total}}",
+    "status": {
+      "active": "In progress",
+      "completed": "Completed",
+      "unavailable": "Has a problem",
+      "withdrawn": "Withdrawn"
+    },
+    "problem": {
+      "content_missing": "The game in this assignment is no longer in the catalog. Your teacher can see this and will fix it.",
+      "content_archived": "Part of this assignment is temporarily unavailable. You can still do the rest, and it will count.",
+      "version_missing": "The map version for this assignment is unavailable. Your teacher can see this.",
+      "map_archived": "The map for this assignment was archived. Your teacher can see this.",
+      "unsupported_content": "This assignment contains something the app cannot show yet."
+    }
+  },
+  "game": {
+    "unavailable": {
+      "game_archived": "This game has been temporarily unpublished. Pick another one in the catalog.",
+      "scenario_withdrawn": "The tasks for this game were withdrawn by an administrator. Pick another game.",
+      "scenario_missing": "There are no tasks for this game mode yet."
+    },
+    "loadFailed": "The game could not be loaded. Check your connection and try again.",
+    "backToGames": "Back to games",
+    "assignment": {
+      "pending": "Saving the result for your assignment…",
+      "recorded": "This step counts toward your assignment.",
+      "completed": "Assignment completed!",
+      "reason": {
+        "not_passed": "You need to pass the game for the assignment. Try again.",
+        "stage_locked": "This step of the assignment is still locked. Finish the earlier steps first.",
+        "assignment_inactive": "The assignment was withdrawn; the result is saved as regular practice.",
+        "not_assigned": "This assignment is not yours; the result is saved as regular practice.",
+        "stage_mismatch": "This game is not part of the assignment; the result is saved as regular practice.",
+        "content_archived": "The game was unpublished, so it did not count toward the assignment.",
+        "other": "The result is saved but did not count toward the assignment."
+      }
+    }
+  },
+  "hub": {
+    "catalogFailed": "The game catalog could not be loaded. This is a connection problem, not an empty catalog.",
+    "retry": "Retry"
+  },
+  "map": {
+    "noMaps": "This subject has no adventure map yet.",
+    "noMapsHint": "Games on this topic are already in the catalog, and your progress is saved.",
+    "toGames": "Open games"
+  }
+}

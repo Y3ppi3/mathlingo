@@ -11,6 +11,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { math } from '../../utils/mathEngine';
 import Button from '../ui/Button';
 import { FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import PracticeFeedback from './PracticeFeedback';
+import { seriesAnswerValue } from '../../games/seriesAnswer';
+import { answer, initialAttempt, OPTION_LOOK_CLASS, optionLook, type AttemptState } from '../../games/practiceAttempt';
 
 export interface SeriesTask {
     id: string;
@@ -68,8 +71,8 @@ const SeriesFilling = ({ difficulty = 3, tasksSource, onComplete }: SeriesFillin
     const [usedTaskIds, setUsedTaskIds] = useState<Set<string>>(new Set());
     const [currentTask, setCurrentTask] = useState<SeriesTask | null>(null);
     const [visibleTerms, setVisibleTerms] = useState(0);
-    const [selected, setSelected] = useState<string | null>(null);
-    const [showFeedback, setShowFeedback] = useState(false);
+    const [attempt, setAttempt] = useState<AttemptState>(initialAttempt);
+    const showFeedback = attempt.phase === 'resolved';
     const revealTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
     const totalRounds = Math.min(TOTAL_ROUNDS, tasksSource.length || TOTAL_ROUNDS);
@@ -85,8 +88,7 @@ const SeriesFilling = ({ difficulty = 3, tasksSource, onComplete }: SeriesFillin
     const startRound = (tier: number, used: Set<string>) => {
         const task = pickNextTask(tier, used);
         setCurrentTask(task);
-        setSelected(null);
-        setShowFeedback(false);
+        setAttempt(initialAttempt());
         setVisibleTerms(0);
     };
 
@@ -124,7 +126,9 @@ const SeriesFilling = ({ difficulty = 3, tasksSource, onComplete }: SeriesFillin
     // (тогда уровень естественно доходит до края = "переливается").
     const scale = useMemo(() => {
         if (!currentTask) return 1;
-        const parsedAnswer = parseFloat(currentTask.correctAnswer);
+        // «π²/6», «ln 2», «0.5»: значение ответа, а не parseFloat — тот видел в
+        // «π²/6» NaN, и сосуд сходящегося ряда рисовался «переливающимся».
+        const parsedAnswer = seriesAnswerValue(currentTask.correctAnswer) ?? NaN;
         if (!isNaN(parsedAnswer) && isFinite(parsedAnswer) && parsedAnswer !== 0) {
             return Math.max(Math.abs(parsedAnswer) * 1.6, 0.1);
         }
@@ -141,12 +145,11 @@ const SeriesFilling = ({ difficulty = 3, tasksSource, onComplete }: SeriesFillin
         if (revealTimerRef.current) clearInterval(revealTimerRef.current);
         setVisibleTerms(TERMS_TO_SHOW);
 
-        setSelected(option);
-        setShowFeedback(true);
-
-        const isCorrect = option === currentTask.correctAnswer;
-        if (isCorrect) {
-            setScore(s => s + POINTS_PER_ROUND);
+        const step = answer(attempt, option, currentTask.correctAnswer);
+        if (step.state === attempt) return;
+        setAttempt(step.state);
+        if (step.points) setScore(s => s + step.points);
+        if (step.streak === 'grow') {
             setStreak(s => {
                 const next = s + 1;
                 if (next >= STREAK_TO_LEVEL_UP) {
@@ -155,7 +158,7 @@ const SeriesFilling = ({ difficulty = 3, tasksSource, onComplete }: SeriesFillin
                 }
                 return next;
             });
-        } else {
+        } else if (step.streak === 'reset') {
             setStreak(0);
             setCurrentTier(t => Math.max(1, t - 1));
         }
@@ -271,28 +274,24 @@ const SeriesFilling = ({ difficulty = 3, tasksSource, onComplete }: SeriesFillin
             {/* Варианты ответа */}
             <div className="flex-shrink-0 p-4 grid grid-cols-2 gap-2">
                 {currentTask.options.map(option => {
-                    const isSelected = selected === option;
-                    const isCorrectOption = option === currentTask.correctAnswer;
-                    let variantClass = 'bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-white';
-                    if (showFeedback && isCorrectOption) {
-                        variantClass = 'bg-feather/10 border-feather text-feather-shade dark:text-feather';
-                    } else if (showFeedback && isSelected && !isCorrectOption) {
-                        variantClass = 'bg-cardinal/10 border-cardinal text-cardinal dark:text-cardinal';
-                    }
+                    const look = optionLook(attempt, option, currentTask.correctAnswer);
                     return (
                         <button
                             key={option}
                             type="button"
-                            disabled={showFeedback}
+                            disabled={look !== 'idle'}
+                            aria-pressed={attempt.selected === option}
                             onClick={() => handleAnswer(option)}
                             style={{ padding: '0.75rem' }}
-                            className={`border-2 rounded-2xl text-sm font-bold transition-colors ${variantClass} ${!showFeedback ? 'hover:border-brand' : ''}`}
+                            className={`border-2 rounded-2xl text-sm font-bold transition-colors ${OPTION_LOOK_CLASS[look]}`}
                         >
                             {option}
                         </button>
                     );
                 })}
             </div>
+
+            <PracticeFeedback attempt={attempt} hints={currentTask.hints} kind="series" correctAnswer={currentTask.correctAnswer} />
 
             {showFeedback && (
                 <div className="flex-shrink-0 px-4 pb-4">

@@ -9,6 +9,8 @@ import { useMemo, useState } from 'react';
 import { math } from '../../utils/mathEngine';
 import Button from '../ui/Button';
 import { FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import PracticeFeedback from './PracticeFeedback';
+import { answer, initialAttempt, OPTION_LOOK_CLASS, optionLook, type AttemptState } from '../../games/practiceAttempt';
 
 export interface SlopeFieldTask {
     id: string;
@@ -115,8 +117,8 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
     const [score, setScore] = useState(0);
     const [usedTaskIds, setUsedTaskIds] = useState<Set<string>>(new Set());
     const [currentTask, setCurrentTask] = useState<SlopeFieldTask | null>(null);
-    const [selected, setSelected] = useState<string | null>(null);
-    const [showFeedback, setShowFeedback] = useState(false);
+    const [attempt, setAttempt] = useState<AttemptState>(initialAttempt);
+    const showFeedback = attempt.phase === 'resolved';
 
     const totalRounds = Math.min(TOTAL_ROUNDS, tasksSource.length || TOTAL_ROUNDS);
     const maxScore = totalRounds * POINTS_PER_ROUND;
@@ -131,8 +133,7 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
     const startRound = (tier: number, used: Set<string>) => {
         const task = pickNextTask(tier, used);
         setCurrentTask(task);
-        setSelected(null);
-        setShowFeedback(false);
+        setAttempt(initialAttempt());
     };
 
     const handleStart = () => {
@@ -163,12 +164,11 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
 
     const handleAnswer = (option: string) => {
         if (showFeedback || !currentTask) return;
-        setSelected(option);
-        setShowFeedback(true);
-
-        const isCorrect = option === currentTask.correctAnswer;
-        if (isCorrect) {
-            setScore(s => s + POINTS_PER_ROUND);
+        const step = answer(attempt, option, currentTask.correctAnswer);
+        if (step.state === attempt) return;
+        setAttempt(step.state);
+        if (step.points) setScore(s => s + step.points);
+        if (step.streak === 'grow') {
             setStreak(s => {
                 const next = s + 1;
                 if (next >= STREAK_TO_LEVEL_UP) {
@@ -177,7 +177,7 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
                 }
                 return next;
             });
-        } else {
+        } else if (step.streak === 'reset') {
             setStreak(0);
             setCurrentTier(t => Math.max(1, t - 1));
         }
@@ -279,7 +279,8 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
                         <line key={i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke="currentColor" className="text-gray-300 dark:text-slate-600" strokeWidth={1.5} strokeLinecap="round" />
                     ))}
                     {currentTask.options.map((opt, i) => {
-                        const dimmed = showFeedback && opt !== selected && opt !== currentTask.correctAnswer;
+                        // Отвергнутая кривая гаснет сразу; после ответа остаётся только верная.
+                        const dimmed = attempt.wrong.includes(opt) || (showFeedback && opt !== currentTask.correctAnswer);
                         return (
                             <path
                                 key={opt}
@@ -299,22 +300,16 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
             {/* Варианты ответа */}
             <div className="flex-shrink-0 p-4 grid grid-cols-1 gap-2">
                 {currentTask.options.map((option, i) => {
-                    const isSelected = selected === option;
-                    const isCorrectOption = option === currentTask.correctAnswer;
-                    let variantClass = 'bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-white';
-                    if (showFeedback && isCorrectOption) {
-                        variantClass = 'bg-feather/10 border-feather text-feather-shade dark:text-feather';
-                    } else if (showFeedback && isSelected && !isCorrectOption) {
-                        variantClass = 'bg-cardinal/10 border-cardinal text-cardinal dark:text-cardinal';
-                    }
+                    const look = optionLook(attempt, option, currentTask.correctAnswer);
                     return (
                         <button
                             key={option}
                             type="button"
-                            disabled={showFeedback}
+                            disabled={look !== 'idle'}
+                            aria-pressed={attempt.selected === option}
                             onClick={() => handleAnswer(option)}
                             style={{ padding: '0.6rem 0.75rem' }}
-                            className={`flex items-center gap-2.5 border-2 rounded-2xl text-sm font-bold transition-colors ${variantClass} ${!showFeedback ? 'hover:border-brand' : ''}`}
+                            className={`flex items-center gap-2.5 border-2 rounded-2xl text-sm font-bold transition-colors ${OPTION_LOOK_CLASS[look]}`}
                         >
                             <span
                                 className="w-5 h-5 flex-shrink-0 rounded-full flex items-center justify-center text-[11px] font-bold text-white"
@@ -327,6 +322,8 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
                     );
                 })}
             </div>
+
+            <PracticeFeedback attempt={attempt} hints={currentTask.hints} kind="slope" correctAnswer={currentTask.correctAnswer} />
 
             {showFeedback && (
                 <div className="flex-shrink-0 px-4 pb-4">

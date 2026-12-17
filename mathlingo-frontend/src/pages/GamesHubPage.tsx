@@ -9,10 +9,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-    api, getAssessmentStatus, getGameCatalog, getMyLevel, setMyLevel,
+    getAssessmentStatus, getGameCatalog, getMyLevel, setMyLevel,
     type AssessmentStatus, type GameCatalogEntry, type LearnerLevel,
 } from '../api/studentApi';
 import { guideOf } from '../games/guide';
+import { useTranslation } from 'react-i18next';
+import MyLearning from '../components/learning/MyLearning';
+import { buildGameLink } from '../utils/gameLink';
 
 const LEVELS: Array<{ id: LearnerLevel; label: string; hint: string }> = [
     { id: 'school', label: 'Школьник', hint: 'Школьная программа' },
@@ -21,28 +24,10 @@ const LEVELS: Array<{ id: LearnerLevel; label: string; hint: string }> = [
 ];
 const LEVEL_LABEL: Record<string, string> = Object.fromEntries(LEVELS.map((l) => [l.id, l.label]));
 
-interface SubjectLite { id: number; name: string }
 
 // Тематические игры (анализ) не привязаны жёстко к предмету — движок грузит
 // игру по gameId. Ищем подходящий предмет по названию, иначе берём первый:
 // standalone-игры (пределы/ряды/наклон) subjectId всё равно игнорируют.
-const HINT_KEYWORDS: Record<string, string[]> = {
-    derivatives: ['производ', 'дифференц'],
-    integrals: ['интеграл'],
-    limits: ['предел'],
-    series: ['ряд'],
-    slopefield: ['наклон', 'уравнен', 'поле'],
-};
-
-const resolveSubjectId = (hint: string | undefined, subjects: SubjectLite[]): number => {
-    if (hint && subjects.length) {
-        const kws = HINT_KEYWORDS[hint] ?? [];
-        const match = subjects.find((s) => kws.some((kw) => s.name.toLowerCase().includes(kw)));
-        if (match) return match.id;
-    }
-    return subjects[0]?.id ?? 1;
-};
-
 const QuizNudge = ({ status, onGo }: { status: AssessmentStatus; onGo: (t: 'pre' | 'post') => void }) => {
     const quizType: 'pre' | 'post' | null =
         !status.pre_taken ? 'pre' : !status.post_taken ? 'post' : null;
@@ -69,8 +54,10 @@ const QuizNudge = ({ status, onGo }: { status: AssessmentStatus; onGo: (t: 'pre'
 
 const GamesHubPage = () => {
     const navigate = useNavigate();
+    const { t } = useTranslation('learning');
     const [catalog, setCatalog] = useState<GameCatalogEntry[]>([]);
-    const [subjects, setSubjects] = useState<SubjectLite[]>([]);
+    // Каталог не загрузился — это сбой, а не «игр нет»: говорим честно.
+    const [catalogFailed, setCatalogFailed] = useState(false);
     const [level, setLevel] = useState<LearnerLevel | null>(null);
     const [quizStatus, setQuizStatus] = useState<AssessmentStatus | null>(null);
     const [showAll, setShowAll] = useState(false);
@@ -78,13 +65,12 @@ const GamesHubPage = () => {
 
     useEffect(() => {
         Promise.all([
-            getGameCatalog().catch(() => [] as GameCatalogEntry[]),
+            getGameCatalog().catch(() => null),
             getMyLevel().catch(() => null),
-            api.get('/api/subjects').then((r) => r.data).catch(() => []),
-        ]).then(([cat, lvl, subs]) => {
-            setCatalog(cat);
+        ]).then(([cat, lvl]) => {
+            setCatalog(cat ?? []);
+            setCatalogFailed(cat === null);
             setLevel(lvl);
-            setSubjects(Array.isArray(subs) ? subs : []);
             setLoading(false);
         });
         getAssessmentStatus().then(setQuizStatus).catch(() => undefined);
@@ -100,14 +86,7 @@ const GamesHubPage = () => {
         }
     }, []);
 
-    const launch = useCallback((entry: GameCatalogEntry) => {
-        if (entry.launch.kind === 'internal') {
-            navigate(`/games/${entry.id}`);
-        } else {
-            const sid = resolveSubjectId(entry.launch.subject_hint, subjects);
-            navigate(`/subject/${sid}/game/${entry.id}`);
-        }
-    }, [navigate, subjects]);
+    const launch = useCallback((entry: GameCatalogEntry) => navigate(buildGameLink(entry)), [navigate]);
 
     const visible = useMemo(() => {
         if (!level || showAll) return catalog;
@@ -196,8 +175,18 @@ const GamesHubPage = () => {
                     </div>
                 )}
 
+                <MyLearning />
+
                 {loading ? (
                     <div className="text-sm text-gray-400 dark:text-gray-500">Загрузка...</div>
+                ) : catalogFailed ? (
+                    <div className="card-soft p-8 text-center" role="alert">
+                        <p className="text-gray-600 dark:text-gray-300">{t('hub.catalogFailed')}</p>
+                        <button type="button" onClick={() => window.location.reload()}
+                                className="btn-3d mt-4 bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm px-4 py-2 focus-visible:ring-brand-light">
+                            {t('hub.retry')}
+                        </button>
+                    </div>
                 ) : grouped.length === 0 ? (
                     <div className="card-soft p-8 text-center">
                         <p className="text-gray-500 dark:text-gray-400">

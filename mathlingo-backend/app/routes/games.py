@@ -34,7 +34,8 @@ from app.schemas import (
     GameStateResponse, GameStateSaveRequest,
     LeaderboardResponse,
 )
-from app.services.game_catalog import catalog_ids, get_catalog
+from app.services import game_registry, learning
+from app.services.game_catalog import catalog_ids
 from app.services.leaderboard import compute_leaderboard
 
 router = APIRouter(prefix="/api/games", tags=["games"])
@@ -63,10 +64,10 @@ _MOCK_LEVELS = {
 
 
 @router.get("/catalog", response_model=GameCatalogResponse)
-def get_games_catalog(current_user: User = Depends(get_current_user)):
-    """Единый каталог всех игр с тегами уровней. Фильтрация по уровню ученика —
-    на фронте (одна выборка + тумблер «показать все»)."""
-    return GameCatalogResponse(entries=get_catalog())
+def get_games_catalog(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Каталог опубликованных игр с тегами уровней (снятые администратором —
+    скрыты). Фильтрация по уровню ученика — на фронте."""
+    return GameCatalogResponse(entries=game_registry.published_catalog(db))
 
 
 @router.get("/leaderboard", response_model=LeaderboardResponse)
@@ -233,7 +234,14 @@ def upsert_game_progress(
     Апсерт лучшего результата на уровне. «Лучше» = больше звёзд; при равных
     звёздах — меньше метрика (ходы/итерации). Худший результат не затирает
     прошлый рекорд.
+
+    Снятая с публикации игра результатов не принимает (409). С assignment_id
+    пройденный уровень (≥1 звезды) засчитывается в назначение — именно этим
+    результатом, а не прошлыми рекордами.
     """
+    if not game_registry.is_available(db, body.game_id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail={"code": "game_archived", "message": "Игра снята с публикации"})
     row = (
         db.query(UserGameProgress)
         .filter(
@@ -268,4 +276,13 @@ def upsert_game_progress(
 
     db.commit()
     db.refresh(row)
-    return row
+    response = GameProgressResponse.model_validate(row, from_attributes=True)
+    if body.assignment_id is not None:
+        if body.stars >= 1:
+            response.assignment = learning.record_evidence(
+                db, current_user, body.assignment_id, body.game_id, body.stage_key,
+                {"level_id": body.level_id, "stars": body.stars},
+            )
+        else:
+            response.assignment = {"recorded": False, "reason": "not_passed"}
+    return response

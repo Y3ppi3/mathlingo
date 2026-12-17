@@ -6,6 +6,7 @@
 // Раньше каждая игра объясняла себя сама, и получалось неровно: механику
 // описывали все, а математику за метафорой называли единицы. Эти два блока
 // вставляются в интро любой игры одной строкой.
+import { isPreviewMode } from '../../games/learningContext';
 import { useEffect, useRef, useState } from 'react';
 import type { GameId } from '../../api/studentApi';
 import { guideOf } from '../../games/guide';
@@ -25,7 +26,8 @@ const wasSeen = (gameId: GameId): boolean => {
 
 const markSeen = (gameId: GameId): void => {
     try {
-        localStorage.setItem(seenKey(gameId), 'done');
+        // Предпросмотр администратора не отмечает подсказку прочитанной за ученика.
+        if (!isPreviewMode()) localStorage.setItem(seenKey(gameId), 'done');
     } catch {
         /* не сохранилось — подсказка просто появится в следующий раз */
     }

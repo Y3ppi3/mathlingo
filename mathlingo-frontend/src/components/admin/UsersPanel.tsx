@@ -155,7 +155,7 @@ const UsersPanel = () => {
             )}
 
             {/* Таблица */}
-            <div className="rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden transition-colors">
+            <div className="rounded-2xl border border-gray-200 dark:border-gray-700 overflow-x-auto transition-colors">
                 <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700 transition-colors">
                     <thead>
                     <tr className="bg-gray-50 dark:bg-gray-700/50 transition-colors">
@@ -196,9 +196,9 @@ const UsersPanel = () => {
                                                     {user.username.charAt(0).toUpperCase()}
                                                 </span>
                                         </div>
-                                        <span className="text-sm font-medium text-gray-900 dark:text-white transition-colors">
+                                        <Link to={`/admin/students/${user.id}`} className="text-sm font-medium text-gray-900 dark:text-white hover:underline transition-colors">
                                                 {user.username}
-                                            </span>
+                                            </Link>
                                         {user.tutor_status && (
                                             canManageAccounts ? (
                                                 <Link

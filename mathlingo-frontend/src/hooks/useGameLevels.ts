@@ -14,6 +14,7 @@
 // Что осталось за пределами хука намеренно: сам игровой цикл (он у каждой игры
 // свой) и вычисление метрики рекорда — у «Тормози по касательной» метрика
 // «больше = лучше» и в неё уходит par − score, а не score.
+import { announceAssignmentResult } from '../games/learningContext';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     getGameProgress, upsertGameProgress,
@@ -112,6 +113,7 @@ export const useGameLevels = <L extends LevelLike>(
         try {
             const saved = await upsertGameProgress(gameId, level.level_id, stars, metric);
             setProgress((prev) => ({ ...prev, [level.level_id]: saved }));
+            if (saved.assignment) announceAssignmentResult(saved.assignment);
         } catch {
             /* прогресс не сохранился — рекорд просто не обновится */
         }

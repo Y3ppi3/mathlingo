@@ -12,6 +12,8 @@ import { math } from '../../utils/mathEngine';
 import { CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, XAxis, YAxis } from 'recharts';
 import Button from '../ui/Button';
 import { FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import PracticeFeedback from './PracticeFeedback';
+import { answer, initialAttempt, OPTION_LOOK_CLASS, optionLook, type AttemptState } from '../../games/practiceAttempt';
 
 export interface LimitTask {
     id: string;
@@ -91,8 +93,9 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
     const [score, setScore] = useState(0);
     const [usedTaskIds, setUsedTaskIds] = useState<Set<string>>(new Set());
     const [currentTask, setCurrentTask] = useState<LimitTask | null>(null);
-    const [selected, setSelected] = useState<string | null>(null);
-    const [showFeedback, setShowFeedback] = useState(false);
+    const [attempt, setAttempt] = useState<AttemptState>(initialAttempt);
+    // Вопрос закрыт (верно или после разбора) — дальше только «Дальше».
+    const showFeedback = attempt.phase === 'resolved';
     const [zoomStep, setZoomStep] = useState(0);
     const zoomTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -111,8 +114,7 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
     const startRound = (tier: number, used: Set<string>) => {
         const task = pickNextTask(tier, used);
         setCurrentTask(task);
-        setSelected(null);
-        setShowFeedback(false);
+        setAttempt(initialAttempt());
         setZoomStep(0);
     };
 
@@ -146,14 +148,12 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
 
     const handleAnswer = (option: string) => {
         if (showFeedback || !currentTask) return;
-        if (zoomTimerRef.current) clearInterval(zoomTimerRef.current);
-
-        setSelected(option);
-        setShowFeedback(true);
-
-        const isCorrect = option === currentTask.correctAnswer;
-        if (isCorrect) {
-            setScore(s => s + POINTS_PER_ROUND);
+        const step = answer(attempt, option, currentTask.correctAnswer);
+        if (step.state === attempt) return;
+        if (step.state.phase === 'resolved' && zoomTimerRef.current) clearInterval(zoomTimerRef.current);
+        setAttempt(step.state);
+        if (step.points) setScore(s => s + step.points);
+        if (step.streak === 'grow') {
             setStreak(s => {
                 const next = s + 1;
                 if (next >= STREAK_TO_LEVEL_UP) {
@@ -162,7 +162,7 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
                 }
                 return next;
             });
-        } else {
+        } else if (step.streak === 'reset') {
             setStreak(0);
             setCurrentTier(t => Math.max(1, t - 1));
         }
@@ -274,28 +274,24 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
             {/* Варианты ответа */}
             <div className="flex-shrink-0 p-4 grid grid-cols-2 gap-2">
                 {currentTask.options.map(option => {
-                    const isSelected = selected === option;
-                    const isCorrectOption = option === currentTask.correctAnswer;
-                    let variantClass = 'bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-white';
-                    if (showFeedback && isCorrectOption) {
-                        variantClass = 'bg-feather/10 border-feather text-feather-shade dark:text-feather';
-                    } else if (showFeedback && isSelected && !isCorrectOption) {
-                        variantClass = 'bg-cardinal/10 border-cardinal text-cardinal dark:text-cardinal';
-                    }
+                    const look = optionLook(attempt, option, currentTask.correctAnswer);
                     return (
                         <button
                             key={option}
                             type="button"
-                            disabled={showFeedback}
+                            disabled={look !== 'idle'}
+                            aria-pressed={attempt.selected === option}
                             onClick={() => handleAnswer(option)}
                             style={{ padding: '0.75rem' }}
-                            className={`border-2 rounded-2xl text-sm font-bold transition-colors ${variantClass} ${!showFeedback ? 'hover:border-brand' : ''}`}
+                            className={`border-2 rounded-2xl text-sm font-bold transition-colors ${OPTION_LOOK_CLASS[look]}`}
                         >
                             {option}
                         </button>
                     );
                 })}
             </div>
+
+            <PracticeFeedback attempt={attempt} hints={currentTask.hints} kind="limits" correctAnswer={currentTask.correctAnswer} />
 
             {showFeedback && (
                 <div className="flex-shrink-0 px-4 pb-4">

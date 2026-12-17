@@ -12,6 +12,8 @@ import type cookies from './locales/ru/cookies.json';
 import type mascot from './locales/ru/mascot.json';
 import type assistant from './locales/ru/assistant.json';
 import type errors from './locales/ru/errors.json';
+import type learning from './locales/ru/learning.json';
+import type adminLearning from './locales/ru/adminLearning.json';
 
 declare module 'i18next' {
     interface CustomTypeOptions {
@@ -28,6 +30,8 @@ declare module 'i18next' {
             mascot: typeof mascot;
             assistant: typeof assistant;
             errors: typeof errors;
+            learning: typeof learning;
+            adminLearning: typeof adminLearning;
         };
     }
 }
