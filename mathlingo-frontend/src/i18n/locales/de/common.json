@@ -18,5 +18,11 @@
     "tagline": "Mathe lernen – kostenlos und im eigenen Tempo",
     "cookieSettings": "Cookie-Einstellungen",
     "language": "Sprache der Oberfläche"
+  },
+  "nativeApp": {
+    "offline": "Keine Internetverbindung. Prüfe dein Netzwerk – sobald es wieder da ist, geht es weiter.",
+    "unreachable": "Der MathLingo-Server ist gerade nicht erreichbar. Prüfe die Verbindung und versuche es erneut.",
+    "backAgainToExit": "Drücke noch einmal „Zurück“, um die App zu schließen",
+    "backAgainToLeave": "Drücke noch einmal „Zurück“, um die Übung zu verlassen"
   }
 }

@@ -1,5 +1,5 @@
 // src/main.tsx
-import { StrictMode } from "react";
+import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import "./index.css";
@@ -13,6 +13,14 @@ import { readStoredLocale, resolveLocale } from "./i18n/locales";
 import { CookieConsentProvider } from "./features/cookies/CookieConsent";
 import { MascotPreferencesProvider } from "./features/mascot/MascotPreferences";
 import { MascotJourneyProvider } from "./features/mascot/journey/MascotJourney";
+import { IS_ANDROID_APP } from "./platform";
+
+// Android-клиент (docs/ANDROID_CLIENT.md): кнопка «Назад», внешние ссылки,
+// состояние сети. IS_ANDROID_APP — константа сборки: в веб-бандле этой ветки
+// (и @tauri-apps/*) нет.
+const AndroidPlatformBridge = IS_ANDROID_APP
+    ? lazy(() => import("./platform/android/AndroidPlatformBridge"))
+    : null;
 
 // Язык до ответа /api/me: сохранённый на устройстве → браузерный → русский.
 // Язык аккаунта применит LocaleProvider, когда профиль загрузится.
@@ -34,6 +42,9 @@ function render() {
                                     <CookieConsentProvider>
                                         <ErrorBoundary>
                                             <App />
+                                            {AndroidPlatformBridge && (
+                                                <Suspense fallback={null}><AndroidPlatformBridge /></Suspense>
+                                            )}
                                         </ErrorBoundary>
                                     </CookieConsentProvider>
                                 </MascotJourneyProvider>

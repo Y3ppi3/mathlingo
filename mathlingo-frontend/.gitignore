@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Android-клиент (Tauri): сборка фронта для APK и артефакты Gradle/Rust
+dist-android

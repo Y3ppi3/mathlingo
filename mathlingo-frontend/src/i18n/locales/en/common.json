@@ -18,5 +18,11 @@
     "tagline": "Learn maths for free, at your own pace",
     "cookieSettings": "Cookie settings",
     "language": "Interface language"
+  },
+  "nativeApp": {
+    "offline": "No internet connection. Check your network — we'll continue as soon as it's back.",
+    "unreachable": "The MathLingo server is unavailable right now. Check your connection and try again.",
+    "backAgainToExit": "Press Back again to exit the app",
+    "backAgainToLeave": "Press Back again to leave the exercise"
   }
 }

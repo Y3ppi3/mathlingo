@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark system theme: matches the app's dark background (gray-900). -->
+    <color name="app_background">#FF111827</color>
+</resources>

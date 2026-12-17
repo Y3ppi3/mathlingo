@@ -159,6 +159,12 @@
 - **KaTeX + MathJS** — формулы и вычисления
 - **Vitest** — тесты игровых движков
 
+### Android-клиент
+
+- **Tauri 2** — оболочка: тот же React-фронтенд внутри APK, отдаётся локально
+- **Rust + Kotlin** — тонкий нативный слой (навигация, отступы, жизненный цикл)
+- Подробно — [docs/ANDROID_CLIENT.md](docs/ANDROID_CLIENT.md)
+
 ---
 
 ## 🚀 Установка и запуск
@@ -186,6 +192,23 @@ npm run dev                   # http://localhost:5173
 ```
 
 Для сборки продакшн-версии — `npm run build`.
+
+### Android (фаза 1, отладочный APK)
+
+Нужны Android Studio (SDK 37, NDK 28.2), JDK 21 и Rust с целями
+`aarch64-linux-android`, `x86_64-linux-android`; переменные `JAVA_HOME`,
+`ANDROID_HOME`, `NDK_HOME` — в [docs/ANDROID_CLIENT.md](docs/ANDROID_CLIENT.md).
+
+```bash
+cd mathlingo-frontend
+npm run android:dev           # разработка на телефоне/эмуляторе
+npm run android:build:debug   # APK: src-tauri/gen/android/app/build/outputs/apk/universal/debug/
+adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+```
+
+Приложение отдаётся с `https://app.mathlingo.space` (тот же сайт, что и API),
+поэтому сессионная кука и CSRF работают как в вебе; бэкенду нужен
+`CORS_ORIGINS=https://app.mathlingo.space`.
 
 > **Доступ с телефона в той же сети.** Поднимите фронт как
 > `npm run dev -- --host 0.0.0.0` и задайте `APP_ENV=local` бэкенду: это

@@ -59,6 +59,12 @@ services:
       # заголовке, без него лимиты на вход считались бы по адресу туннеля.
       TRUSTED_CLIENT_IP_HEADER: CF-Connecting-IP
       HSTS_ENABLED: ${HSTS_ENABLED:-false}
+      # Android-клиент (docs/ANDROID_CLIENT.md) отдаёт свой собранный фронт с
+      # https://app.mathlingo.space — тот же сайт, что и API, поэтому кука
+      # SameSite=strict доходит без послаблений. Этому origin нужны CORS с
+      # учётными данными и проверка Origin в CSRF; браузерный веб — по-прежнему
+      # один origin и CORS не задействует.
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://app.mathlingo.space}
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
       DB_POOL_SIZE: 5
       DB_MAX_OVERFLOW: 5

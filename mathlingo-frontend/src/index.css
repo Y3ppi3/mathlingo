@@ -73,3 +73,14 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Android-клиент (src/platform/android): приложение в фоне — CSS-анимации
+   (Чубзик, декор) на паузе; системная подсветка нажатия не нужна. */
+html.app-hidden *,
+html.app-hidden *::before,
+html.app-hidden *::after {
+  animation-play-state: paused !important;
+}
+html.platform-android {
+  -webkit-tap-highlight-color: transparent;
+}

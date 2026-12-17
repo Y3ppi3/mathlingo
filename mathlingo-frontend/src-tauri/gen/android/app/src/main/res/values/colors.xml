@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- MathLingo brand (public/manifest.webmanifest, docs/BRAND_IDENTITY.md). -->
+    <color name="brand_teal">#FF3DD5C7</color>
+    <!-- Behind system bars and on the launch screen: the app background. -->
+    <color name="app_background">#FFFFFFFF</color>
+</resources>

@@ -1,0 +1,12 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- App theme. Launch screen (Android 12+ splash API and older windowBackground):
+         app background with the Chubzik launcher icon; light system bar icons
+         on the light background. -->
+    <style name="Theme.mathlingo" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/brand_teal</item>
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/app_background</item>
+    </style>
+</resources>

@@ -1,0 +1,56 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "MathLingo",
+  "version": "0.1.0",
+  "identifier": "space.mathlingo.app",
+  "build": {
+    "frontendDist": "../dist-android",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "npm run dev:android",
+    "beforeBuildCommand": "npm run build:android"
+  },
+  "app": {
+    "androidTauriProtocolHostname": "app.mathlingo.space",
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "MathLingo",
+        "useHttpsScheme": true,
+        "width": 400,
+        "height": 800,
+        "create": false
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' https://fonts.googleapis.com",
+        "style-src-attr": "'unsafe-inline'",
+        "font-src": "'self' https://fonts.gstatic.com data:",
+        "img-src": "'self' data: blob:",
+        "connect-src": "'self' ipc: https://ipc.localhost https://mathlingo.space",
+        "base-uri": "'self'",
+        "form-action": "'self'",
+        "object-src": "'none'"
+      },
+      "devCsp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png"
+    ],
+    "android": {
+      "minSdkVersion": 26,
+      "versionCode": 1,
+      "debugApplicationIdSuffix": ".debug"
+    }
+  }
+}

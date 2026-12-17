@@ -18,5 +18,11 @@
     "tagline": "免费学数学，按自己的节奏来",
     "cookieSettings": "Cookie 设置",
     "language": "界面语言"
+  },
+  "nativeApp": {
+    "offline": "没有网络连接。请检查网络，恢复后我们会继续。",
+    "unreachable": "MathLingo 服务器暂时无法访问。请检查网络连接后重试。",
+    "backAgainToExit": "再按一次“返回”退出应用",
+    "backAgainToLeave": "再按一次“返回”退出练习"
   }
 }
