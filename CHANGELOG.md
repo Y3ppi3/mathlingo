@@ -1,5 +1,44 @@
 # Changelog
 
+## Unreleased: AI Gateway, Chubzik 3.0, platform features (2026-12-19)
+
+Details: `docs/PLATFORM_AUDIT.md` (audit, defect list, work log), `docs/AI_*.md`,
+`docs/FEATURE_FLAGS.md`, `docs/SYSTEM_HEALTH.md`, `docs/PRODUCTION_READINESS.md`;
+verification in `docs/TEST_REPORT.md`. Migrations: `b7c1d2e3f4a5`, `c8d3e4f5a6b7`, `d9e4f5a6b7c8`.
+
+### Added
+
+* AI Gateway (`app/ai/`): 14 providers + a test adapter (OpenAI, Anthropic, DeepSeek, GigaChat, Gemini,
+  xAI, Mistral, Qwen/DashScope, YandexGPT, OpenRouter, Ollama, LM Studio, vLLM,
+  OpenAI-compatible, test adapter); AES-256-GCM secrets with key rotation; SSRF guard
+  with DNS pinning; model registry; per-purpose routes with bounded retries, jitter,
+  circuit breaker and fallback; atomic budgets; metadata-only request log.
+* Admin «Искусственный интеллект» section with 9 tabs, including Playground with a
+  deterministic math suite, prompt registry (versions, diff, preview, rollback),
+  usage and limits.
+* Chubzik 3.0: modes deterministic / hybrid / ai / off; AI explanations behind the
+  `ai_assistant` flag (off by default); cancel button; answer-leak filter.
+* Content Studio: `gateway` orders processed by `python -m app.worker`
+  (leases, attempts, recovery), math and duplicate checks, idempotency keys, retry.
+* Feature flags with role/group/user rules, change log and confirmation for critical
+  flags; maintenance mode.
+* Student feedback (7 categories), staff inbox, notification center.
+* `/readyz`, `X-Request-ID`, JSON logs (`LOG_FORMAT=json`), «Система» page.
+
+### Fixed
+
+* Theme inversion: `.dark` now means dark; the legacy `theme` value is migrated once.
+* AI order stuck in `processing` after an unexpected error (now `failed`).
+* Race in the monthly AI quota (conditional UPDATE).
+* SQL parameters could appear in error logs (`hide_parameters` outside local).
+* Teachers could read feedback from all students (now superadmin/content_manager only).
+
+### Changed
+
+* `/admin/ai-queue` redirects to `/admin/ai/content`.
+* Chubzik mode `off` now hides hints entirely (API answers 409 `assistant_off`).
+* Header: notification bell; nav link padding reduced on 640–1023 px.
+
 ## Unreleased: games audit, learning maps, admin panel (2026-12-16)
 
 Details: `docs/GAMES_AUDIT.md`, `docs/LEARNING_ARCHITECTURE.md`, `docs/ADMIN_PANEL.md`;
