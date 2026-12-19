@@ -429,7 +429,7 @@ describe('Язык интерфейса в меню профиля', () => {
         await click(container.querySelector('[data-testid="usermenu-language-de"]')!);
         await flush();
         // Только настройки (язык, тема) — без данных профиля.
-        expect(Object.keys(localStorage).filter((k) => k !== 'theme')).toEqual(['mathlingo.locale']);
+        expect(Object.keys(localStorage).filter((k) => k !== 'theme' && k !== 'mathlingo.theme')).toEqual(['mathlingo.locale']);
         expect(JSON.stringify({ ...localStorage })).not.toContain(BOB.email);
     });
 });

@@ -1,18 +1,25 @@
 // Applies the saved theme before the first paint, so the page does not flash.
 // A separate file rather than an inline <script>: the Content-Security-Policy
 // allows scripts from 'self' only (see mathlingo-backend/app/security.py).
-// Project convention: the .dark class means the LIGHT theme.
+// The .dark class means the DARK theme (standard Tailwind convention).
+// Mirrors src/context/themeStorage.ts: the new key "mathlingo.theme" wins; the
+// legacy key "theme" had inverted meaning and is read once, flipped.
 (function () {
   var root = document.documentElement;
-  var savedTheme = null;
-  try { savedTheme = localStorage.getItem('theme'); } catch (e) { /* storage blocked */ }
-  if (savedTheme === 'light') {
-    root.classList.add('dark');
-  } else if (savedTheme === 'dark') {
-    root.classList.remove('dark');
-  } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    root.classList.remove('dark');
-  } else {
-    root.classList.add('dark');
+  var theme = null;
+  try {
+    var saved = localStorage.getItem('mathlingo.theme');
+    if (saved === 'light' || saved === 'dark') {
+      theme = saved;
+    } else {
+      var legacy = localStorage.getItem('theme');
+      if (legacy === 'light') theme = 'dark';
+      else if (legacy === 'dark') theme = 'light';
+    }
+  } catch (e) { /* storage blocked */ }
+  if (!theme) {
+    theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
+  if (theme === 'dark') root.classList.add('dark');
+  else root.classList.remove('dark');
 })();

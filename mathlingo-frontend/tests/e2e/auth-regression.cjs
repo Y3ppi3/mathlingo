@@ -81,7 +81,7 @@ const LEGACY = ['mathlingo_user_data', 'mathlingo_update_lock', 'user_id', 'user
   // AVT-006 / NAV-004
   await p.evaluate(() => localStorage.setItem('mathlingo.assistant', JSON.stringify({ minimized: false, proactive: false })));
   await logout(); s = await st();
-  const kept = await p.evaluate(() => ['theme', 'mathlingo.locale', 'mathlingo.cookieConsent', 'mathlingo.assistant'].filter((k) => localStorage.getItem(k) === null));
+  const kept = await p.evaluate(() => ['mathlingo.theme', 'mathlingo.locale', 'mathlingo.cookieConsent', 'mathlingo.assistant'].filter((k) => localStorage.getItem(k) === null));
   r.ok('SET-001 после выхода настройки (тема, язык, cookie, помощник) сохранились', kept.length === 0, kept.join(', '));
   const ls = await p.evaluate((legacy) => Object.keys(localStorage).filter(k => legacy.includes(k) || /user/i.test(k)), LEGACY);
   r.ok('AVT-006 после выхода нет профиля', !s.img && !s.txt && ls.length === 0, JSON.stringify({ ...s, ls }));

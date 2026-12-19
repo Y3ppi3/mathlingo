@@ -1,7 +1,6 @@
 // src/context/ThemeContext.tsx
 import React, { createContext, useContext, useState, useEffect } from 'react';
-
-type Theme = 'light' | 'dark';
+import { applyTheme, readStoredTheme, writeStoredTheme, type Theme } from './themeStorage';
 
 interface ThemeContextType {
     theme: Theme;
@@ -12,10 +11,8 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [theme, setTheme] = useState<Theme>(() => {
-        const savedTheme = localStorage.getItem("theme");
-        if (savedTheme === "dark" || savedTheme === "light") {
-            return savedTheme as Theme;
-        }
+        const savedTheme = readStoredTheme();
+        if (savedTheme) return savedTheme;
         if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
             return "dark";
         }
@@ -23,16 +20,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
 
     useEffect(() => {
-        // ИСПРАВЛЕНО: в проекте base-классы — тёмные, dark:-классы — светлые.
-        // Поэтому .dark на <html> означает СВЕТЛУЮ тему.
-        // dark theme → убираем .dark → работают base-стили (тёмные) ✓
-        // light theme → добавляем .dark → работают dark:-стили (светлые) ✓
-        if (theme === "dark") {
-            document.documentElement.classList.remove("dark");
-        } else {
-            document.documentElement.classList.add("dark");
-        }
-        localStorage.setItem("theme", theme);
+        // .dark на <html> = тёмная тема (обычная схема Tailwind), см. themeStorage.ts.
+        applyTheme(theme);
+        writeStoredTheme(theme);
     }, [theme]);
 
     const toggleTheme = () => {

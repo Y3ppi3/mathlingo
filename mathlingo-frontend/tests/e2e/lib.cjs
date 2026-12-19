@@ -70,7 +70,8 @@ async function presetStorage(page, { locale, theme, consent = 'reject' } = {}) {
         if (sessionStorage.getItem('__e2e_preset')) return;
         sessionStorage.setItem('__e2e_preset', '1');
         if (locale) localStorage.setItem('mathlingo.locale', locale);
-        if (theme) localStorage.setItem('theme', theme);
+        // Новый ключ темы: .dark = тёмная (src/context/themeStorage.ts).
+        if (theme) localStorage.setItem('mathlingo.theme', theme);
         if (consent) {
             localStorage.setItem('mathlingo.cookieConsent', JSON.stringify({
                 version: 1, decidedAt: '2026-01-01', categories: { externalFonts: consent === 'accept' },
