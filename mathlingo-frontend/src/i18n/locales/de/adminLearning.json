@@ -39,13 +39,16 @@
     "scenarios": "Spielszenarien",
     "content": "Fächer und Aufgaben",
     "adventure": "Abenteuerkarten",
-    "aiQueue": "KI-Warteschlange",
     "quality": "Qualität",
     "engagement": "Spielnutzung",
     "accounts": "Konten",
     "tutors": "Nachhilfelehrkräfte",
     "staff": "Personal und Rollen",
-    "audit": "Protokoll"
+    "audit": "Protokoll",
+    "ai": "Künstliche Intelligenz",
+    "feedback": "Feedback",
+    "flags": "Feature-Flags",
+    "system": "System"
   },
   "role": {
     "superadmin": "Superadmin",

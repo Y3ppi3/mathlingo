@@ -79,6 +79,9 @@ def get_leaderboard(
 ):
     """Рейтинг по сумме звёзд. Без game_id — сводный по всем играм; с game_id —
     по одной игре. Всегда возвращает позицию текущего игрока (me), даже вне топа."""
+    from app.services import feature_flags
+    if not feature_flags.is_enabled(db, "leaderboard", user=current_user):
+        raise HTTPException(status_code=404, detail={"code": "feature_disabled", "feature": "leaderboard"})
     return compute_leaderboard(db, game_id=game_id, limit=limit, current_user_id=current_user.id)
 
 

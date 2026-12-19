@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, DateTime, UniqueConstraint, JSON
+from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, DateTime, UniqueConstraint, JSON, Numeric, Date, Text, Index
 from sqlalchemy.orm import relationship
 from datetime import datetime
 
@@ -315,6 +315,12 @@ class AIGenerationOrder(Base):
     requested_by_admin_id = Column(Integer, ForeignKey("admins.id"), nullable=True)
     status = Column(String, nullable=False, default="queued")
     created_at = Column(DateTime, default=datetime.utcnow)
+    # Content Studio (docs/AI_CONTENT_STUDIO.md): provider mock|gateway;
+    # заказы через шлюз обрабатывает фоновый воркер (python -m app.worker).
+    provider = Column(String(16), nullable=False, default="mock", server_default="mock")
+    idempotency_key = Column(String(64), nullable=True, unique=True)
+    instructions = Column(Text, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
 
     subject = relationship("Subject")
     skill = relationship("Skill")
@@ -337,12 +343,14 @@ class AIGenerationItem(Base):
     """
     __tablename__ = "ai_generation_items"
 
-    STATUSES = ("pending", "ready", "failed_generation", "failed_validation", "failed_answer_check")
+    STATUSES = ("pending", "processing", "ready", "failed_generation", "failed_validation",
+                "failed_answer_check", "failed_duplicate")
+    MAX_ATTEMPTS = 3
 
     id = Column(Integer, primary_key=True, index=True)
     order_id = Column(Integer, ForeignKey("ai_generation_orders.id"), nullable=False)
     index_in_order = Column(Integer, nullable=False)
-    status = Column(String, nullable=False, default="pending")
+    status = Column(String, nullable=False, default="pending", index=True)
     failure_reason = Column(String, nullable=True)
     draft_json = Column(JSON, nullable=True)
     validation_result = Column(JSON, nullable=True)
@@ -354,6 +362,12 @@ class AIGenerationItem(Base):
     # ценна сама по себе и переживает удаление итогового Task.
     task_id = Column(Integer, ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    # Очередь: захват воркером через условный UPDATE; истёкшая аренда —
+    # задание снова доступно (воркер упал посреди обработки).
+    attempts = Column(Integer, nullable=False, default=0, server_default="0")
+    locked_until = Column(DateTime, nullable=True)
+    duplicate_check_result = Column(JSON, nullable=True)
+    generation_meta = Column(JSON, nullable=True)  # модель, токены, стоимость, is_test — без текста промпта
 
     order = relationship("AIGenerationOrder", back_populates="items")
     task = relationship("Task")
@@ -1036,4 +1050,306 @@ class AssignmentProgress(Base):
     done = Column(JSON, nullable=False, default=list)
     evidence = Column(JSON, nullable=False, default=list)
     completed_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+# ---------------------------------------------------------------------------
+# AI Gateway (docs/AI_GATEWAY.md). Секреты — только шифртекст (app/ai/secrets.py);
+# тексты промптов и ответов в журнале не хранятся.
+# ---------------------------------------------------------------------------
+
+class AIConnection(Base):
+    """Подключение к провайдеру. Несколько подключений одного провайдера допустимы."""
+    __tablename__ = "ai_connections"
+
+    STATUSES = ("active", "disabled", "archived")
+
+    id = Column(Integer, primary_key=True, index=True)
+    uid = Column(String(36), nullable=False, unique=True)  # входит в AAD шифрования
+    provider = Column(String(32), nullable=False)
+    name = Column(String(120), nullable=False)
+    params = Column(JSON, nullable=False, default=dict)  # несекретные поля (регион, folder_id, base_url)
+    secrets = Column(JSON, nullable=False, default=dict)  # {поле: "v1:<шифртекст>"}
+    secret_hints = Column(JSON, nullable=False, default=dict)  # {поле: "…abcd"}
+    status = Column(String(16), nullable=False, default="active")
+    last_test_at = Column(DateTime, nullable=True)
+    last_test_ok = Column(Boolean, nullable=True)
+    last_test_message = Column(String(500), nullable=True)
+    created_by_admin_id = Column(Integer, ForeignKey("admins.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class AIModel(Base):
+    """
+    Модель в реестре. Характеристики и цены вводятся вручную или берутся из
+    ответа API провайдера; неизвестное остаётся NULL (не выдумывается).
+    Цены — за 1 млн токенов в валюте currency, с датой и источником.
+    """
+    __tablename__ = "ai_models"
+    __table_args__ = (UniqueConstraint("connection_id", "model_id", name="uq_ai_models_connection_model"),)
+
+    STATUSES = ("active", "disabled", "archived")
+
+    id = Column(Integer, primary_key=True, index=True)
+    connection_id = Column(Integer, ForeignKey("ai_connections.id", ondelete="CASCADE"), nullable=False, index=True)
+    model_id = Column(String(200), nullable=False)
+    display_name = Column(String(200), nullable=False)
+    status = Column(String(16), nullable=False, default="active")
+    capabilities = Column(JSON, nullable=False, default=dict)
+    context_window = Column(Integer, nullable=True)
+    max_output_tokens = Column(Integer, nullable=True)
+    default_params = Column(JSON, nullable=False, default=dict)
+    priority = Column(Integer, nullable=False, default=100)
+    input_price_per_mtok = Column(Numeric(14, 6), nullable=True)
+    output_price_per_mtok = Column(Numeric(14, 6), nullable=True)
+    currency = Column(String(3), nullable=True)
+    price_date = Column(Date, nullable=True)
+    price_source = Column(String(300), nullable=True)
+    rpm_limit = Column(Integer, nullable=True)
+    notes = Column(String(1000), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    connection = relationship("AIConnection")
+
+
+class AIRoute(Base):
+    """
+    Маршрут назначения (purpose): упорядоченная цепочка моделей. chain —
+    [{"model": id ai_models, "timeout_s": 20, "max_tokens": 600}], длина
+    ограничена кодом. allow_external=False — только локальные провайдеры
+    (данные не покидают инфраструктуру).
+    """
+    __tablename__ = "ai_routes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    purpose = Column(String(40), nullable=False, unique=True)
+    enabled = Column(Boolean, nullable=False, default=False)
+    chain = Column(JSON, nullable=False, default=list)
+    allow_fallback = Column(Boolean, nullable=False, default=True)
+    allow_external = Column(Boolean, nullable=False, default=True)
+    max_cost_per_request = Column(Numeric(14, 6), nullable=True)
+    updated_by_admin_id = Column(Integer, ForeignKey("admins.id"), nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class AISetting(Base):
+    """Настройки шлюза (лимиты, режим Чубзика). value — JSON, ключи фиксированы в коде."""
+    __tablename__ = "ai_settings"
+
+    key = Column(String(64), primary_key=True)
+    value = Column(JSON, nullable=False)
+    updated_by_admin_id = Column(Integer, ForeignKey("admins.id"), nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class AIUsageCounter(Base):
+    """
+    Счётчики бюджета: scope ("global", "purpose:hint", "user:<id>", "admin:<id>")
+    x период ("day:2026-12-19" / "month:2026-12"). Резервирование —
+    условный UPDATE (app/ai/budget.py), без гонок чтение-запись.
+    """
+    __tablename__ = "ai_usage_counters"
+    __table_args__ = (UniqueConstraint("scope", "period_key", name="uq_ai_usage_counters_scope_period"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    scope = Column(String(64), nullable=False)
+    period_key = Column(String(24), nullable=False)
+    requests = Column(Integer, nullable=False, default=0)
+    reserved_requests = Column(Integer, nullable=False, default=0)
+    cost = Column(Numeric(16, 6), nullable=False, default=0)
+    reserved_cost = Column(Numeric(16, 6), nullable=False, default=0)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class AIRequestLog(Base):
+    """
+    Журнал запросов к LLM: только метаданные. Тексты промптов и ответов не
+    хранятся; error_message очищен от секретов. Токены — только сообщённые
+    провайдером (NULL, если не сообщены); стоимость — по ценам реестра,
+    cost_known=False, если цена неизвестна.
+    """
+    __tablename__ = "ai_request_log"
+    __table_args__ = (Index("ix_ai_request_log_created", "created_at"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    request_id = Column(String(64), nullable=True)
+    purpose = Column(String(40), nullable=False)
+    connection_id = Column(Integer, ForeignKey("ai_connections.id", ondelete="SET NULL"), nullable=True)
+    model_db_id = Column(Integer, ForeignKey("ai_models.id", ondelete="SET NULL"), nullable=True)
+    provider = Column(String(32), nullable=True)
+    model = Column(String(200), nullable=True)
+    hop = Column(Integer, nullable=False, default=0)  # позиция в цепочке fallback
+    attempt = Column(Integer, nullable=False, default=1)
+    status = Column(String(16), nullable=False)  # ok | error | skipped | denied
+    error_kind = Column(String(24), nullable=True)
+    error_message = Column(String(500), nullable=True)
+    latency_ms = Column(Integer, nullable=True)
+    input_tokens = Column(Integer, nullable=True)
+    output_tokens = Column(Integer, nullable=True)
+    cost = Column(Numeric(16, 6), nullable=True)
+    currency = Column(String(3), nullable=True)
+    cost_known = Column(Boolean, nullable=False, default=False)
+    actor_kind = Column(String(16), nullable=True)  # student | admin | system
+    actor_ref = Column(String(32), nullable=True)  # «admin:5» или хэш ученика
+    is_test = Column(Boolean, nullable=False, default=False)  # mock-провайдер
+
+
+class AIPrompt(Base):
+    """Системный промпт назначения. Тексты — в версиях; активна опубликованная."""
+    __tablename__ = "ai_prompts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    key = Column(String(64), nullable=False, unique=True)
+    purpose = Column(String(40), nullable=False)
+    description = Column(String(500), nullable=True)
+    allowed_vars = Column(JSON, nullable=False, default=list)
+    published_version = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class AIPromptVersion(Base):
+    __tablename__ = "ai_prompt_versions"
+    __table_args__ = (UniqueConstraint("prompt_id", "version", name="uq_ai_prompt_versions_prompt_version"),)
+
+    STATUSES = ("draft", "published", "archived")
+
+    id = Column(Integer, primary_key=True, index=True)
+    prompt_id = Column(Integer, ForeignKey("ai_prompts.id", ondelete="CASCADE"), nullable=False, index=True)
+    version = Column(Integer, nullable=False)
+    content = Column(Text, nullable=False)
+    status = Column(String(16), nullable=False, default="draft")
+    note = Column(String(300), nullable=True)
+    author_admin_id = Column(Integer, ForeignKey("admins.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    published_at = Column(DateTime, nullable=True)
+
+
+class AIPlaygroundScenario(Base):
+    """Сохранённый сценарий сравнения моделей."""
+    __tablename__ = "ai_playground_scenarios"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(160), nullable=False)
+    system_prompt = Column(Text, nullable=True)
+    user_prompt = Column(Text, nullable=False)
+    params = Column(JSON, nullable=False, default=dict)
+    expected = Column(JSON, nullable=True)  # детерминированная проверка ответа
+    created_by_admin_id = Column(Integer, ForeignKey("admins.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class AIPlaygroundRun(Base):
+    """Результат прогона: по модели — текст (обрезанный), время, токены, стоимость, оценки."""
+    __tablename__ = "ai_playground_runs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    scenario_id = Column(Integer, ForeignKey("ai_playground_scenarios.id", ondelete="SET NULL"), nullable=True)
+    suite = Column(String(40), nullable=True)
+    results = Column(JSON, nullable=False, default=list)
+    created_by_admin_id = Column(Integer, ForeignKey("admins.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+# ---------------------------------------------------------------------------
+# Флаги функций (docs/FEATURE_FLAGS.md), обратная связь и уведомления.
+# ---------------------------------------------------------------------------
+
+class FeatureFlag(Base):
+    """
+    Состояние флага. Список флагов и значения по умолчанию — в коде
+    (app/services/feature_flags.py); строка здесь — только переопределение.
+    rules: {"roles": [роли сотрудников], "groups": [id групп], "users": [id учеников]}
+    — включение для части аудитории при выключенном глобальном значении.
+    """
+    __tablename__ = "feature_flags"
+
+    key = Column(String(48), primary_key=True)
+    enabled = Column(Boolean, nullable=False, default=False)
+    rules = Column(JSON, nullable=False, default=dict)
+    updated_by_admin_id = Column(Integer, ForeignKey("admins.id"), nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class FeatureFlagChange(Base):
+    __tablename__ = "feature_flag_changes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    key = Column(String(48), nullable=False, index=True)
+    old_value = Column(JSON, nullable=True)
+    new_value = Column(JSON, nullable=False)
+    reason = Column(String(300), nullable=True)
+    admin_id = Column(Integer, ForeignKey("admins.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class Feedback(Base):
+    """
+    Сообщение об ошибке или предложение. context — только безопасные поля
+    (id задания/игры, страница, язык, версия, тип устройства); куки, токены,
+    ответы и личные данные не принимаются (app/routes/feedback.py).
+    """
+    __tablename__ = "feedback"
+
+    CATEGORIES = ("math_error", "game_error", "technical", "bad_hint", "ui", "translation", "suggestion")
+    STATUSES = ("new", "in_progress", "resolved", "rejected", "duplicate")
+    PRIORITIES = ("low", "normal", "high", "critical")
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    reporter_admin_id = Column(Integer, ForeignKey("admins.id", ondelete="SET NULL"), nullable=True)
+    category = Column(String(24), nullable=False, index=True)
+    message = Column(String(2000), nullable=False)
+    context = Column(JSON, nullable=False, default=dict)
+    ref_type = Column(String(24), nullable=True)  # exam_task | task | game | scenario | page
+    ref_id = Column(String(64), nullable=True)
+    status = Column(String(16), nullable=False, default="new", index=True)
+    priority = Column(String(16), nullable=False, default="normal")
+    assignee_admin_id = Column(Integer, ForeignKey("admins.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class FeedbackEvent(Base):
+    """История обработки: смена статуса/приоритета/исполнителя, заметки, ответ автору."""
+    __tablename__ = "feedback_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    feedback_id = Column(Integer, ForeignKey("feedback.id", ondelete="CASCADE"), nullable=False, index=True)
+    admin_id = Column(Integer, ForeignKey("admins.id", ondelete="SET NULL"), nullable=True)
+    kind = Column(String(16), nullable=False)  # status | priority | assign | note | reply
+    payload = Column(JSON, nullable=False, default=dict)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class Notification(Base):
+    """
+    Уведомление ученика. Текст — ключ перевода + параметры (переводится на
+    языке интерфейса). kind: assignment_new | assignment_due | review_result |
+    feedback_reply | system | recommendation.
+    """
+    __tablename__ = "notifications"
+    __table_args__ = (Index("ix_notifications_user_created", "user_id", "created_at"),)
+
+    KINDS = ("assignment_new", "assignment_due", "review_result", "feedback_reply", "system", "recommendation")
+    # Обязательные (нельзя отключить): ответы на обращения и системные.
+    MANDATORY = ("feedback_reply", "system")
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    kind = Column(String(24), nullable=False)
+    params = Column(JSON, nullable=False, default=dict)
+    link = Column(String(200), nullable=True)
+    dedupe_key = Column(String(120), nullable=True)
+    read_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class NotificationPreference(Base):
+    __tablename__ = "notification_preferences"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    disabled_kinds = Column(JSON, nullable=False, default=list)
     updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)

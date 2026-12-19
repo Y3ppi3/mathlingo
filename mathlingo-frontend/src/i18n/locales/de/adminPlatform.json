@@ -1,0 +1,170 @@
+{
+  "common": {
+    "loadFailed": "Daten konnten nicht geladen werden",
+    "actionFailed": "Aktion fehlgeschlagen",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "edit": "Bearbeiten",
+    "open": "Öffnen",
+    "refresh": "Aktualisieren",
+    "all": "Alle",
+    "prev": "Zurück",
+    "next": "Weiter"
+  },
+  "flags": {
+    "title": "Feature-Flags",
+    "subtitle": "Funktionen für alle, Rollen, Gruppen oder einzelne Nutzer aktivieren. Die Prüfung erfolgt auf dem Server.",
+    "flag": "Funktion",
+    "state": "Zustand",
+    "audience": "Für wen",
+    "rules": "Einschränkungen",
+    "on": "an",
+    "off": "aus",
+    "default": "Standard",
+    "critical": "kritisch",
+    "everyone": "für alle",
+    "rolesShort": "Rollen",
+    "groupsShort": "Gruppen",
+    "usersShort": "Nutzer",
+    "changes": "Änderungsprotokoll",
+    "noChanges": "Noch keine Änderungen.",
+    "enabled": "Funktion aktiviert",
+    "rulesHint": "Ohne Einschränkungen ist eine aktivierte Funktion für alle verfügbar. Mit Einschränkungen nur für ausgewählte Rollen, Gruppen und Nutzer.",
+    "roles": "Rollen der Mitarbeitenden",
+    "groups": "Lerngruppen (ID)",
+    "users": "Nutzer (ID)",
+    "idsHint": "Durch Kommas getrennt",
+    "reason": "Grund der Änderung",
+    "confirm": "Ich verstehe die Folgen dieser Änderung",
+    "criticalWarnDefault": "Kritisches Flag: Die Änderung wirkt sofort auf alle Nutzer.",
+    "criticalWarn": {
+      "registration": "Ausschalten schließt die Registrierung neuer Lernender. Bestehende Nutzer können sich weiter anmelden.",
+      "maintenance_mode": "Einschalten versetzt die Plattform in den Wartungsmodus: Lernende sehen einen Wartungshinweis, der Adminbereich bleibt erreichbar."
+    },
+    "aud": {
+      "students": "Lernende",
+      "staff": "Mitarbeitende",
+      "all": "alle"
+    },
+    "role": {
+      "teacher": "Lehrkraft",
+      "content_manager": "Content-Manager",
+      "superadmin": "Superadmin"
+    },
+    "names": {
+      "ai_assistant": "KI-Assistent (Chubzik)",
+      "ai_content": "KI-Inhaltsgenerierung",
+      "ai_playground": "KI-Playground",
+      "experimental_games": "Experimentelle Spiele",
+      "adaptive_learning": "Adaptive Empfehlungen",
+      "tutors": "Nachhilfelehrkräfte",
+      "leaderboard": "Rangliste",
+      "registration": "Registrierung neuer Lernender",
+      "experimental_sections": "Experimentelle Bereiche",
+      "maintenance_mode": "Wartungsmodus"
+    },
+    "desc": {
+      "ai_assistant": "KI-Hinweise im Training. In Prüfungen und Diagnosen ist KI unabhängig vom Flag nicht verfügbar.",
+      "ai_content": "Aufträge zur Aufgabengenerierung über das KI-Gateway.",
+      "ai_playground": "Modellvergleich im KI-Bereich.",
+      "experimental_games": "Spiele, die noch nicht geprüft wurden.",
+      "adaptive_learning": "Nachvollziehbare Empfehlungen für den nächsten Schritt.",
+      "tutors": "Bereich für Nachhilfelehrkräfte.",
+      "leaderboard": "Rangliste der Lernenden in Spielen.",
+      "registration": "Anlegen neuer Konten für Lernende.",
+      "experimental_sections": "Bereiche in Entwicklung.",
+      "maintenance_mode": "Wartungshinweis statt Lernbereichen."
+    },
+    "notWired": "noch ohne Wirkung"
+  },
+  "feedback": {
+    "title": "Feedback",
+    "subtitle": "Fehlermeldungen und Vorschläge von Lernenden.",
+    "status": "Status",
+    "category": "Kategorie",
+    "priority": "Priorität",
+    "message": "Nachricht",
+    "when": "Wann",
+    "empty": "Keine Nachrichten",
+    "detailTitle": "Nachricht #{{id}}",
+    "ref": "Objekt",
+    "statusNotifies": "Bei „gelöst“ oder „abgelehnt“ erhält die lernende Person eine Benachrichtigung.",
+    "noteLabel": "Interne Notiz",
+    "replyLabel": "Antwort an die lernende Person",
+    "sendToUser": "Als Antwort an die lernende Person senden",
+    "addNote": "Notiz hinzufügen",
+    "sendReply": "Antwort senden",
+    "st": {
+      "new": "neu",
+      "in_progress": "in Bearbeitung",
+      "resolved": "gelöst",
+      "rejected": "abgelehnt",
+      "duplicate": "Duplikat"
+    },
+    "pr": {
+      "low": "niedrig",
+      "normal": "normal",
+      "high": "hoch",
+      "critical": "kritisch"
+    },
+    "cat": {
+      "math_error": "Mathematischer Fehler",
+      "game_error": "Fehler im Spiel",
+      "technical": "Technisches Problem",
+      "bad_hint": "Unpassender Hinweis",
+      "ui": "Oberfläche",
+      "translation": "Übersetzung",
+      "suggestion": "Vorschlag"
+    },
+    "ev": {
+      "status": "Status",
+      "priority": "Priorität",
+      "assign": "Zuweisung",
+      "note": "Notiz",
+      "reply": "Antwort an Lernende"
+    }
+  },
+  "system": {
+    "title": "System",
+    "subtitle": "Zustand der Dienste dieses Servers. Externe KI-Anbieter werden beim Öffnen nicht abgefragt.",
+    "downTitle": "Nicht erreichbar",
+    "migrationsBehind": "Die Datenbank ist nicht auf der neuesten Migration",
+    "version": "Version",
+    "environment": "Umgebung",
+    "uptime": "Laufzeit",
+    "migration": "DB-Migration",
+    "checks": "Prüfungen",
+    "component": "Komponente",
+    "status": "Status",
+    "detail": "Details",
+    "latency": "Latenz",
+    "requests": "Anfragen in {{minutes}} Min.",
+    "total": "Gesamt",
+    "slowest": "Langsamste Pfade",
+    "path": "Pfad",
+    "count": "Anfragen",
+    "processNote": "Daten eines Prozesses seit dem Start ({{started}}); bei mehreren Workern hat jeder eigene.",
+    "errors": "Unbehandelte Fehler nach Typ",
+    "noErrors": "Keine unbehandelten Fehler.",
+    "ai": "KI",
+    "aiFailing": "Fehlerhafte Verbindungen",
+    "aiBreakers": "Deaktivierte Modelle",
+    "aiErrors": "Fehler in 24 h",
+    "aiNote": "Nach Protokoll und letzten manuellen Prüfungen.",
+    "check": {
+      "database": "Datenbank",
+      "redis": "Redis",
+      "mail": "E-Mail",
+      "content_worker": "Generierungs-Worker",
+      "ai_secrets": "Verschlüsselung der KI-Geheimnisse",
+      "llm_providers": "KI-Anbieter"
+    },
+    "st": {
+      "ok": "in Ordnung",
+      "degraded": "eingeschränkt",
+      "down": "nicht erreichbar",
+      "unknown": "unbekannt",
+      "not_configured": "nicht eingerichtet"
+    }
+  }
+}

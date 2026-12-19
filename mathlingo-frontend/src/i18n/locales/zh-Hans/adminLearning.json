@@ -39,13 +39,16 @@
     "scenarios": "游戏题目集",
     "content": "科目与题目",
     "adventure": "冒险地图",
-    "aiQueue": "AI 队列",
     "quality": "质量",
     "engagement": "游戏参与度",
     "accounts": "账户",
     "tutors": "辅导老师",
     "staff": "员工与角色",
-    "audit": "操作日志"
+    "audit": "操作日志",
+    "ai": "人工智能",
+    "feedback": "用户反馈",
+    "flags": "功能开关",
+    "system": "系统"
   },
   "role": {
     "superadmin": "超级管理员",

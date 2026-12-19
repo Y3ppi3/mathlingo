@@ -14,6 +14,9 @@ import type assistant from './locales/ru/assistant.json';
 import type errors from './locales/ru/errors.json';
 import type learning from './locales/ru/learning.json';
 import type adminLearning from './locales/ru/adminLearning.json';
+import type adminAi from './locales/ru/adminAi.json';
+import type adminPlatform from './locales/ru/adminPlatform.json';
+import type studentPlatform from './locales/ru/studentPlatform.json';
 
 declare module 'i18next' {
     interface CustomTypeOptions {
@@ -32,6 +35,9 @@ declare module 'i18next' {
             errors: typeof errors;
             learning: typeof learning;
             adminLearning: typeof adminLearning;
+            adminAi: typeof adminAi;
+            adminPlatform: typeof adminPlatform;
+            studentPlatform: typeof studentPlatform;
         };
     }
 }

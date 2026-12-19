@@ -57,6 +57,10 @@ def login_user(user: UserLogin, request: Request, response: Response, db: Sessio
 
 @router.post("/register/")
 def register_user(user: UserCreate, request: Request, response: Response, db: Session = Depends(get_db)):
+    from app.services import feature_flags
+    if not feature_flags.is_enabled(db, "registration"):
+        raise HTTPException(status_code=403, detail={"code": "registration_closed",
+                                                     "message": "Регистрация временно закрыта"})
     rate_limit.check(request, [(rate_limit.REGISTER_PER_IP, rate_limit.client_ip(request))])
 
     existing_user = db.query(User).filter(User.email == user.email).first()

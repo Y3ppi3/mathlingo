@@ -353,7 +353,8 @@ class LevelOverrideRequest(BaseModel):
 # Схемы AI-конвейера (R2 task 5)
 TaskType = Literal["single_answer", "multiple_choice"]
 AIOrderStatus = Literal["queued", "processing", "completed", "failed"]
-AIItemStatus = Literal["pending", "ready", "failed_generation", "failed_validation", "failed_answer_check"]
+AIItemStatus = Literal["pending", "processing", "ready", "failed_generation", "failed_validation",
+                       "failed_answer_check", "failed_duplicate"]
 
 
 class PromptTemplateCreate(BaseModel):
@@ -383,6 +384,11 @@ class AIGenerationOrderCreate(BaseModel):
     count: int
     constraints: Optional[Dict[str, Any]] = None
     prompt_template_id: int
+    # Content Studio: "gateway" — через AI-шлюз в фоновой очереди; "mock" —
+    # прежний синхронный тестовый генератор.
+    provider: Literal["mock", "gateway"] = "mock"
+    idempotency_key: Optional[str] = Field(None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9\-_]+$")
+    instructions: Optional[str] = Field(None, max_length=1000)
 
 
 class AIGenerationItemResponse(BaseModel):
@@ -395,6 +401,9 @@ class AIGenerationItemResponse(BaseModel):
     sanitization_result: Optional[Dict[str, Any]] = None
     deterministic_check_result: Optional[Dict[str, Any]] = None
     ai_critic_result: Optional[Dict[str, Any]] = None
+    duplicate_check_result: Optional[Dict[str, Any]] = None
+    generation_meta: Optional[Dict[str, Any]] = None
+    attempts: int = 0
     task_id: Optional[int] = None
 
     class Config:
@@ -414,6 +423,8 @@ class AIGenerationOrderResponse(BaseModel):
     requested_by_admin_id: Optional[int] = None
     status: AIOrderStatus
     created_at: datetime
+    provider: str = "mock"
+    finished_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
@@ -1166,6 +1177,31 @@ class ExamHintRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     level: int = Field(ge=1, le=4)
+    # Чубзик 3.0: контекст для AI-пояснения. Свободного текста ученика нет —
+    # только последний ответ (фильтруется до цифр/знаков, ≤60 символов).
+    # Поля AI-контекста не должны ломать основную подсказку: неверные значения
+    # приводятся к допустимым, а не отклоняются (422 лишил бы ученика подсказки).
+    attempts: int = 0
+    last_answer: Optional[str] = None
+    locale: str = "ru"
+
+    @field_validator("attempts", mode="before")
+    @classmethod
+    def _clamp_attempts(cls, v):
+        try:
+            return max(0, min(100, int(v)))
+        except (TypeError, ValueError):
+            return 0
+
+    @field_validator("last_answer", mode="before")
+    @classmethod
+    def _cut_answer(cls, v):
+        return str(v)[:120] if v is not None else None
+
+    @field_validator("locale", mode="before")
+    @classmethod
+    def _known_locale(cls, v):
+        return v if v in ("ru", "en", "de", "zh-Hans") else "ru"
 
 
 class ExamHintResponse(BaseModel):
@@ -1178,6 +1214,13 @@ class ExamHintResponse(BaseModel):
     params: Dict[str, Union[int, str]] = {}
     animation: str
     has_more: bool
+    # AI-пояснение (если включено). Детерминированная подсказка выше — всегда
+    # есть и остаётся запасным вариантом. ai_status: ok | disabled | off |
+    # unavailable | limit | filtered.
+    mode: str = "deterministic"
+    ai_status: str = "disabled"
+    ai_text: Optional[str] = None
+    ai_is_test: bool = False
 
 
 class ExamAttemptResult(BaseModel):

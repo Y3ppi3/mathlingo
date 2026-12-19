@@ -7,6 +7,7 @@ app/services/ai_pipeline.py). Сброс периода — ленивый, пр
 """
 from datetime import datetime
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.models import AIQuota
@@ -43,11 +44,17 @@ def get_or_create_quota(db: Session, admin_id: int) -> AIQuota:
 def check_and_consume(db: Session, admin_id: int, amount: int) -> AIQuota:
     """Поднимает ValueError("quota_exceeded"), не трогая used, если лимит превышен."""
     quota = get_or_create_quota(db, admin_id)
-    if quota.used + amount > quota.monthly_limit:
-        raise ValueError("quota_exceeded")
-
-    quota.used += amount
+    # Условный UPDATE вместо read-modify-write (D10): два параллельных заказа
+    # не могут вместе превысить лимит — проверка и списание атомарны в БД.
+    res = db.execute(
+        update(AIQuota)
+        .where(AIQuota.id == quota.id, AIQuota.period == quota.period,
+               AIQuota.used + amount <= AIQuota.monthly_limit)
+        .values(used=AIQuota.used + amount)
+        .execution_options(synchronize_session=False))
     db.commit()
+    if res.rowcount != 1:
+        raise ValueError("quota_exceeded")
     db.refresh(quota)
     return quota
 

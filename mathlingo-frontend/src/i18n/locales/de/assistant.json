@@ -100,5 +100,14 @@
   "restricted": {
     "title": "Jetzt: Wissensüberprüfung",
     "text": "Hier gibt Chubzik keine Hinweise: Das Ergebnis soll zeigen, was du selbst weißt. Im Trainer gibt es wieder Hinweise."
-  }
+  },
+  "cancel": "Nicht warten",
+  "ai": {
+    "label": "Chubzik erklärt:",
+    "test": "Testantwort",
+    "limit": "Ausführliche Erklärungen sind für heute aufgebraucht — Schritt-Hinweise funktionieren wie gewohnt.",
+    "unavailable": "Eine ausführliche Erklärung ist gerade nicht verfügbar — hier ein Schritt-Hinweis.",
+    "filtered": "Die ausführliche Erklärung hat die Prüfung nicht bestanden — hier ein Schritt-Hinweis."
+  },
+  "off": "Hinweise sind gerade ausgeschaltet. Versuch es selbst — du schaffst das!"
 }

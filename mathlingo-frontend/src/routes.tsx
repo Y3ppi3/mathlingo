@@ -94,6 +94,18 @@ const StaffPanel = lazy(() => import("./components/admin/StaffPanel"));
 const TutorsPanel = lazy(() => import("./components/admin/TutorsPanel"));
 const AuditLogPanel = lazy(() => import("./components/admin/AuditLogPanel"));
 const AiQueuePanel = lazy(() => import("./components/admin/AiQueuePanel"));
+const AiSection = lazy(() => import("./components/admin/ai/AiSection"));
+const AiOverview = lazy(() => import("./components/admin/ai/AiOverview"));
+const AiProviders = lazy(() => import("./components/admin/ai/AiProviders"));
+const AiModels = lazy(() => import("./components/admin/ai/AiModels"));
+const AiRouting = lazy(() => import("./components/admin/ai/AiRouting"));
+const AiPrompts = lazy(() => import("./components/admin/ai/AiPrompts"));
+const AiTesting = lazy(() => import("./components/admin/ai/AiTesting"));
+const AiUsage = lazy(() => import("./components/admin/ai/AiUsage"));
+const AiLogs = lazy(() => import("./components/admin/ai/AiLogs"));
+const FeatureFlagsPanel = lazy(() => import("./components/admin/platform/FeatureFlagsPanel"));
+const FeedbackInboxPanel = lazy(() => import("./components/admin/platform/FeedbackInboxPanel"));
+const SystemPanel = lazy(() => import("./components/admin/platform/SystemPanel"));
 const QualityPanel = lazy(() => import("./components/admin/QualityPanel"));
 const GamesAnalyticsPanel = lazy(() => import("./components/admin/GamesAnalyticsPanel"));
 const GameScenariosPanel = lazy(() => import("./components/admin/GameScenariosPanel"));
@@ -374,7 +386,7 @@ function AppRoutes() {
                 <Route index element={<Navigate to="overview" replace />} />
                 <Route path="overview" element={<OverviewPage />} />
                 <Route path="content" element={<ContentZonePanel />} />
-                <Route path="ai-queue" element={<AiQueuePanel />} />
+                <Route path="ai-queue" element={<Navigate to="/admin/ai/content" replace />} />
                 <Route path="games" element={<GamificationPanel />} />
                 <Route path="game-scenarios" element={<GameScenariosPanel />} />
                 <Route path="students" element={<StudentsPanel />} />
@@ -392,6 +404,21 @@ function AppRoutes() {
                 <Route path="tutors" element={<TutorsPanel />} />
                 <Route path="staff" element={<StaffPanel />} />
                 <Route path="audit" element={<AuditLogPanel />} />
+                <Route path="ai" element={<AiSection />}>
+                    <Route index element={<Navigate to="overview" replace />} />
+                    <Route path="overview" element={<AiOverview />} />
+                    <Route path="providers" element={<AiProviders />} />
+                    <Route path="models" element={<AiModels />} />
+                    <Route path="routing" element={<AiRouting />} />
+                    <Route path="prompts" element={<AiPrompts />} />
+                    <Route path="content" element={<AiQueuePanel />} />
+                    <Route path="testing" element={<AiTesting />} />
+                    <Route path="usage" element={<AiUsage />} />
+                    <Route path="logs" element={<AiLogs />} />
+                </Route>
+                <Route path="feature-flags" element={<FeatureFlagsPanel />} />
+                <Route path="feedback" element={<FeedbackInboxPanel />} />
+                <Route path="system" element={<SystemPanel />} />
             </Route>
 
             {/* Любой не совпавший путь — дружелюбная 404, а не пустой экран */}

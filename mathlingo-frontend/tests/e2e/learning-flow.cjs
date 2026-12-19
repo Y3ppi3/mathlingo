@@ -91,7 +91,7 @@ const KIND = {
 
 async function clickOption(page, label) {
     const ok = await page.evaluate((label) => {
-        const b = [...document.querySelectorAll('button')].find((x) => x.innerText.replace(/\s+/g, ' ').trim().replace(/^[A-DА-Г] ?(?=y = )/, '') === label);
+        const b = [...document.querySelectorAll('button')].filter((x) => !x.closest('nav')).find((x) => x.innerText.replace(/\s+/g, ' ').trim().replace(/^[A-DА-Г] ?(?=y = )/, '') === label);
         if (!b || b.disabled) return false;
         b.click();
         return true;
@@ -110,7 +110,7 @@ async function playChoice(page, tasks, kind = 'limits', { firstWrong = false } =
         const view = await page.evaluate(() => ({
             body: document.body.innerText,
             fx: [...document.querySelectorAll('p')].map((p) => p.innerText).find((t) => t.startsWith('f(x) =')),
-            buttons: [...document.querySelectorAll('button')].map((b) => b.innerText.replace(/\s+/g, ' ').trim().replace(/^[A-DА-Г] ?(?=y = )/, '')),
+            buttons: [...document.querySelectorAll('button')].filter((x) => !x.closest('nav')).map((b) => b.innerText.replace(/\s+/g, ' ').trim().replace(/^[A-DА-Г] ?(?=y = )/, '')),
         }));
         const found = tasks.filter((t) => k.find(t, view));
         if (found.length !== 1) throw new Error(`${kind}: найдено задач ${found.length} для раунда ${round + 1}`);
@@ -121,7 +121,7 @@ async function playChoice(page, tasks, kind = 'limits', { firstWrong = false } =
             await page.waitForSelector('[data-practice-feedback="hint"]');
             log.hintShownWithoutAnswer = await page.evaluate((correct) => {
                 const fb = document.querySelector('[data-practice-feedback]').innerText;
-                const btn = [...document.querySelectorAll('button')].find((b) => b.innerText.replace(/\s+/g, ' ').trim().replace(/^[A-DА-Г] ?(?=y = )/, '') === correct);
+                const btn = [...document.querySelectorAll('button')].filter((x) => !x.closest('nav')).find((b) => b.innerText.replace(/\s+/g, ' ').trim().replace(/^[A-DА-Г] ?(?=y = )/, '') === correct);
                 return !fb.includes('Правильный ответ') && !!btn && !btn.disabled && !btn.className.includes('feather');
             }, k.label(task.correct_answer));
         }
@@ -209,7 +209,7 @@ const live = [];
     // Черновик с ошибками сохранить можно — опубликовать нельзя.
     await clickText(admin, 'Сохранить черновик');
     await admin.waitForFunction(() => /Черновик сохранён/.test(document.body.innerText), { timeout: 8000 });
-    const publishDisabled = await admin.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Опубликовать')?.disabled);
+    const publishDisabled = await admin.evaluate(() => [...document.querySelectorAll('button')].filter((x) => !x.closest('nav')).find((b) => b.innerText.trim() === 'Опубликовать')?.disabled);
     const direct = await call(admin, 'POST', `/admin/learning/maps/${mapId}/publish`, undefined, 'admin');
     await shot(admin, 'admin-map-invalid');
     r.ok('§5 ошибочная карта: ошибка на этапе, публикация заблокирована и в интерфейсе, и на сервере',
@@ -368,7 +368,7 @@ const live = [];
     await clickText(s2.page, 'Первое равновесие', { timeout: 15000 });
     await sleep(800);
     // Новый ученик впервые видит «Как играть» — закрываем, как сделал бы человек.
-    if (await s2.page.evaluate(() => [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Понятно'))) {
+    if (await s2.page.evaluate(() => [...document.querySelectorAll('button')].filter((x) => !x.closest('nav')).some((b) => b.innerText.trim() === 'Понятно'))) {
         await clickText(s2.page, 'Понятно', { exact: true });
     }
     for (let i = 0; i < 6 && !(await s2.page.$('[data-testid="solved"]')); i++) {

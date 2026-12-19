@@ -100,5 +100,14 @@
   "restricted": {
     "title": "This is a knowledge check",
     "text": "Chubzik doesn’t give hints here: the result should show what you know on your own. Hints are back in the trainer."
-  }
+  },
+  "cancel": "Stop waiting",
+  "ai": {
+    "label": "Chubzik explains:",
+    "test": "test answer",
+    "limit": "Detailed explanations are used up for today — step hints work as usual.",
+    "unavailable": "A detailed explanation is not available right now — here is a step hint.",
+    "filtered": "The detailed explanation did not pass the check — here is a step hint."
+  },
+  "off": "Hints are turned off right now. Give it a try on your own — you can do it!"
 }

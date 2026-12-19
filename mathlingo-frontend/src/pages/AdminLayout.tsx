@@ -10,7 +10,8 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
     BarChart3, BookOpen, ClipboardList, Compass, Gamepad2, GraduationCap, LayoutDashboard, LogOut, Map as MapIcon,
-    Menu, ScrollText, ShieldCheck, Sparkles, TrendingUp, UserCog, Users, UsersRound, Workflow, X,
+    Activity, Menu, MessageSquareWarning, ScrollText, ShieldCheck, Sparkles, ToggleRight, TrendingUp, UserCog, Users,
+    UsersRound, Workflow, X,
 } from 'lucide-react';
 import { adminLogout, getAdminRole, AdminRole } from '../utils/auth';
 import { fetchTutorQueueCounts, TUTOR_QUEUE_CHANGED } from '../api/adminApi';
@@ -18,7 +19,8 @@ import ThemeToggle from '../components/ui/ThemeToggle';
 
 type NavKey =
     | 'overview' | 'students' | 'groups' | 'assignments' | 'catalog' | 'maps' | 'scenarios' | 'content'
-    | 'adventure' | 'aiQueue' | 'quality' | 'engagement' | 'accounts' | 'tutors' | 'staff' | 'audit';
+    | 'adventure' | 'ai' | 'quality' | 'engagement' | 'accounts' | 'tutors' | 'staff' | 'audit'
+    | 'feedback' | 'flags' | 'system';
 
 interface Zone {
     path: string;
@@ -46,7 +48,7 @@ const NAV: ZoneGroup[] = [
             { path: 'game-scenarios', key: 'scenarios', icon: Workflow, roles: null },
             { path: 'content', key: 'content', icon: BookOpen, roles: null },
             { path: 'games', key: 'adventure', icon: Compass, roles: ['superadmin', 'content_manager'] },
-            { path: 'ai-queue', key: 'aiQueue', icon: Sparkles, roles: ['superadmin', 'content_manager'] },
+            { path: 'ai', key: 'ai', icon: Sparkles, roles: ['superadmin', 'content_manager'] },
         ],
     },
     {
@@ -61,6 +63,9 @@ const NAV: ZoneGroup[] = [
             { path: 'tutors', key: 'tutors', icon: GraduationCap, roles: ['superadmin'] },
             { path: 'staff', key: 'staff', icon: ShieldCheck, roles: ['superadmin'] },
             { path: 'audit', key: 'audit', icon: ScrollText, roles: ['superadmin', 'content_manager'] },
+            { path: 'feedback', key: 'feedback', icon: MessageSquareWarning, roles: ['superadmin', 'content_manager'] },
+            { path: 'feature-flags', key: 'flags', icon: ToggleRight, roles: ['superadmin'] },
+            { path: 'system', key: 'system', icon: Activity, roles: ['superadmin'] },
         ],
     },
 ];

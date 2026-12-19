@@ -552,8 +552,11 @@ export interface PromptTemplate {
 export interface AIGenerationItem {
     id: number;
     index_in_order: number;
-    status: 'pending' | 'ready' | 'failed_generation' | 'failed_validation' | 'failed_answer_check';
+    status: 'pending' | 'processing' | 'ready' | 'failed_generation' | 'failed_validation' | 'failed_answer_check' | 'failed_duplicate';
     failure_reason?: string | null;
+    attempts?: number;
+    duplicate_check_result?: Record<string, unknown> | null;
+    generation_meta?: { model?: string; provider?: string; input_tokens?: number | null; output_tokens?: number | null; cost?: string | null; currency?: string | null; is_test?: boolean } | null;
     draft_json?: Record<string, unknown> | null;
     validation_result?: Record<string, unknown> | null;
     sanitization_result?: Record<string, unknown> | null;
@@ -573,6 +576,8 @@ export interface AIGenerationOrder {
     model_version: string;
     status: 'queued' | 'processing' | 'completed' | 'failed';
     created_at: string;
+    provider?: 'mock' | 'gateway';
+    finished_at?: string | null;
 }
 
 export interface AIGenerationOrderDetail extends AIGenerationOrder {
@@ -606,8 +611,16 @@ export const createAiOrder = async (data: {
     task_type: TaskAnswerType;
     count: number;
     prompt_template_id: number;
+    provider?: 'mock' | 'gateway';
+    idempotency_key?: string;
+    instructions?: string;
 }): Promise<AIGenerationOrderDetail> => {
     const response = await adminApi.post('/admin/ai/orders', data);
+    return response.data;
+};
+
+export const retryAiItem = async (orderId: number, itemId: number): Promise<AIGenerationOrderDetail> => {
+    const response = await adminApi.post(`/admin/ai/orders/${orderId}/items/${itemId}/retry`);
     return response.data;
 };
 

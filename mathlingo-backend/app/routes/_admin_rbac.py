@@ -20,3 +20,8 @@ CAN_VIEW_QUALITY = require_role("superadmin", "content_manager", "teacher")
 # ученикам, а не судьба текста, поэтому teacher/content_manager не подходят:
 # право уровня «кто работает на платформе» остаётся за superadmin.
 CAN_MANAGE_TUTORS = require_role("superadmin")
+# AI Gateway (docs/AI_SECURITY.md). Подключения, ключи, маршруты, лимиты и
+# платные проверки — только superadmin: это деньги и передача данных третьим
+# лицам. Просмотр сводки и промптов — ещё и content_manager.
+CAN_MANAGE_AI = require_role("superadmin")
+CAN_VIEW_AI = require_role("superadmin", "content_manager")

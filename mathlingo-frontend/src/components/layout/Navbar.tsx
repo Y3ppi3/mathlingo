@@ -10,6 +10,8 @@ import UserAvatar from "../ui/UserAvatar";
 import UserMenu from "./UserMenu";
 import { useUser } from "../../hooks/useUser";
 import { useTranslation } from "react-i18next";
+import NotificationBell from "../../features/notifications/NotificationBell";
+import MaintenanceBanner from "../../features/notifications/MaintenanceBanner";
 
 // Основная навигация — единый источник и для десктопа, и для мобильного меню,
 // чтобы ссылки не разъезжались (раньше на мобилке «Экзамен» и «Лидерборд»
@@ -52,7 +54,7 @@ function Navbar() {
             <div className="max-w-7xl mx-auto px-4">
                 <div className="flex justify-between items-center gap-2 h-16">
                     {/* Левая часть: бургер (моб.) + лого + название + основная навигация */}
-                    <div className="flex items-center gap-2 sm:gap-5 min-w-0">
+                    <div className="flex items-center gap-2 sm:gap-3 lg:gap-5 min-w-0">
                         {isAuthenticated && (
                             <button
                                 type="button"
@@ -88,7 +90,7 @@ function Navbar() {
                                         <Link
                                             key={link.to}
                                             to={link.to}
-                                            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-bold transition-colors ${
+                                            className={`inline-flex items-center gap-1.5 px-2 lg:px-3 py-2 rounded-xl text-sm font-bold transition-colors ${
                                                 active
                                                     ? 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
                                                     : 'text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-gray-100 dark:hover:bg-gray-800'
@@ -116,7 +118,8 @@ function Navbar() {
                                 aria-label={t('profileLoading')}
                             />
                         ) : isAuthenticated ? (
-                            <>
+                            <div className="flex items-center gap-1 sm:gap-2">
+                                <NotificationBell />
                                 <button
                                     type="button"
                                     onClick={toggleMenu}
@@ -146,7 +149,7 @@ function Navbar() {
                                         onLogout={logout}
                                     />
                                 )}
-                            </>
+                            </div>
                         ) : (
                             <div className="flex shrink-0 items-center gap-1 sm:gap-3">
                                 <Link
@@ -189,6 +192,7 @@ function Navbar() {
                     </div>
                 )}
             </div>
+            <MaintenanceBanner />
         </nav>
     );
 }

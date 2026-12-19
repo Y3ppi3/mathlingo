@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { AxiosError } from 'axios';
 import {
     fetchSubjects, fetchSkills, fetchPromptTemplates, createPromptTemplate,
-    fetchAiOrders, fetchAiOrder, createAiOrder,
+    fetchAiOrders, fetchAiOrder, createAiOrder, retryAiItem,
     fetchMyAiQuota, fetchAllAiQuotas, setAiQuota,
     Subject, Skill, TaskLevel, TaskAnswerType, PromptTemplate, AIGenerationOrder, AIGenerationOrderDetail, AIQuota,
 } from '../../api/adminApi';
@@ -18,13 +18,17 @@ const ITEM_STATUS_COLOR: Record<string, string> = {
     failed_generation: 'bg-cardinal/10 dark:bg-cardinal/20 text-cardinal dark:text-cardinal',
     failed_validation: 'bg-cardinal/10 dark:bg-cardinal/20 text-cardinal dark:text-cardinal',
     failed_answer_check: 'bg-cardinal/10 dark:bg-cardinal/20 text-cardinal dark:text-cardinal',
+    failed_duplicate: 'bg-cardinal/10 dark:bg-cardinal/20 text-cardinal dark:text-cardinal',
+    processing: 'bg-brand/10 dark:bg-brand/20 text-brand dark:text-brand-light',
 };
+const RETRYABLE = new Set(['failed_generation', 'failed_validation', 'failed_answer_check', 'failed_duplicate']);
+const newKey = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9-]/g, '');
 
-// R2 task 5: провайдер всегда мок (MockAIProvider) — выбор реального
-// провайдера не принят, это отдельный decision gate (см.
-// docs/roadmap/product-technical-plan.md, R2 §7). Заказ обрабатывается
-// синхронно на сервере, поэтому "Создать" может занять заметное время
-// при большом count — это ожидаемо для мока, не баг.
+// Генератор: «тестовый» (MockAIProvider, синхронно, для отработки конвейера)
+// или «AI-шлюз» (docs/AI_CONTENT_STUDIO.md): заказ ставится в фоновую
+// очередь, обрабатывает воркер `python -m app.worker`, панель опрашивает
+// статус. Ничего не публикуется автоматически — готовые задания попадают
+// в черновики и проходят обычную модерацию.
 const AiQueuePanel = () => {
     const [subjects, setSubjects] = useState<Subject[]>([]);
     const [subjectId, setSubjectId] = useState<number | null>(null);
@@ -38,6 +42,11 @@ const AiQueuePanel = () => {
     const [level, setLevel] = useState<TaskLevel>('standard');
     const [count, setCount] = useState('3');
     const [templateId, setTemplateId] = useState<number | null>(null);
+    const [provider, setProvider] = useState<'mock' | 'gateway'>('mock');
+    const [instructions, setInstructions] = useState('');
+    // Один ключ на одну попытку создания: повтор после сетевой ошибки не
+    // создаст второй заказ; после успеха — новый ключ.
+    const [idemKey, setIdemKey] = useState(newKey);
 
     const [showTemplateForm, setShowTemplateForm] = useState(false);
     const [templateName, setTemplateName] = useState('');
@@ -106,7 +115,9 @@ const AiQueuePanel = () => {
             const order = await createAiOrder({
                 subject_id: subjectId, skill_id: skillId, level, task_type: taskType,
                 count: parseInt(count) || 1, prompt_template_id: templateId,
+                provider, idempotency_key: idemKey, instructions: instructions.trim() || undefined,
             });
+            setIdemKey(newKey());
             setSelectedOrder(order);
             loadOrders();
             loadMyQuota();
@@ -115,6 +126,28 @@ const AiQueuePanel = () => {
             setError(typeof detail === 'string' ? detail : 'Не удалось создать заказ');
         } finally {
             setSubmitting(false);
+        }
+    };
+
+    // Фоновый заказ: обновляем, пока он в очереди или в работе.
+    const selectedId = selectedOrder?.id;
+    const selectedActive = selectedOrder ? ['queued', 'processing'].includes(selectedOrder.status) : false;
+    useEffect(() => {
+        if (!selectedId || !selectedActive) return;
+        const timer = window.setInterval(() => {
+            fetchAiOrder(selectedId).then(setSelectedOrder).catch(() => {});
+        }, 4000);
+        return () => window.clearInterval(timer);
+    }, [selectedId, selectedActive]);
+
+    const handleRetry = async (itemId: number) => {
+        if (!selectedOrder) return;
+        try {
+            setSelectedOrder(await retryAiItem(selectedOrder.id, itemId));
+            loadMyQuota();
+        } catch (err) {
+            const detail = (err as AxiosError<{ detail?: string }>).response?.data?.detail;
+            setError(typeof detail === 'string' ? detail : 'Не удалось повторить');
         }
     };
 
@@ -134,7 +167,7 @@ const AiQueuePanel = () => {
     };
 
     return (
-        <div className="p-6 space-y-6">
+        <div className="space-y-6">
             <div className="flex items-center justify-between flex-wrap gap-3">
                 <h2 className="text-lg font-semibold text-gray-900 dark:text-white">AI-очередь</h2>
                 <div className="flex items-center gap-2">
@@ -173,6 +206,13 @@ const AiQueuePanel = () => {
                 <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Новый заказ</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div>
+                        <label className={labelCls} htmlFor="ai-order-provider">Генератор</label>
+                        <select id="ai-order-provider" className={inputCls} value={provider} onChange={e => setProvider(e.target.value as 'mock' | 'gateway')}>
+                            <option value="mock">Тестовый (без AI)</option>
+                            <option value="gateway">AI-шлюз (фоновая очередь)</option>
+                        </select>
+                    </div>
+                    <div>
                         <label className={labelCls}>Тип ответа</label>
                         <select className={inputCls} value={taskType} onChange={e => setTaskType(e.target.value as TaskAnswerType)}>
                             <option value="single_answer">Ответ строкой</option>
@@ -205,6 +245,17 @@ const AiQueuePanel = () => {
                     </div>
                 </div>
 
+                {provider === 'gateway' && (
+                    <div>
+                        <label className={labelCls} htmlFor="ai-order-instructions">Дополнительные указания (необязательно)</label>
+                        <textarea id="ai-order-instructions" rows={2} maxLength={1000} className={inputCls + " w-full"} value={instructions} onChange={e => setInstructions(e.target.value)} />
+                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            Заказ обработает фоновый воркер через маршрут «Генерация упражнений». Возможны расходы у провайдера.
+                            Готовые задания станут черновиками — публикация только после проверки человеком.
+                        </p>
+                    </div>
+                )}
+
                 {showTemplateForm && (
                     <form onSubmit={handleCreateTemplate} className="flex items-end gap-3 pt-2 border-t border-gray-200 dark:border-gray-600">
                         <div className="flex-1">
@@ -227,7 +278,7 @@ const AiQueuePanel = () => {
                     style={{ padding: '0.5rem 1.25rem' }}
                     className="bg-brand hover:bg-brand-dark disabled:opacity-50 text-white rounded-xl text-sm font-medium transition-colors"
                 >
-                    {submitting ? 'Генерация...' : 'Создать заказ'}
+                    {submitting ? (provider === 'gateway' ? 'Постановка в очередь...' : 'Генерация...') : 'Создать заказ'}
                 </button>
             </div>
 
@@ -246,6 +297,7 @@ const AiQueuePanel = () => {
                             >
                                 <span className="text-sm text-gray-700 dark:text-gray-300">
                                     #{o.id} — {o.count} шт., {o.task_type === 'multiple_choice' ? 'варианты' : 'строкой'}, {o.level}
+                                    {o.provider === 'gateway' ? ' · AI-шлюз' : ' · тестовый'}
                                 </span>
                                 <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
                                     {o.status}
@@ -257,12 +309,17 @@ const AiQueuePanel = () => {
             </div>
 
             {/* Детали выбранного заказа */}
+            {selectedOrder && selectedActive && (
+                <p className="text-xs text-gray-500 dark:text-gray-400" role="status">
+                    Заказ #{selectedOrder.id} в обработке — статус обновляется автоматически. Если долго нет изменений, проверьте, запущен ли воркер (раздел «Система»).
+                </p>
+            )}
             {selectedOrder && (
                 <div className="rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
                     <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                         <thead>
                         <tr className="bg-gray-50 dark:bg-gray-700/50">
-                            {['#', 'Статус', 'Заголовок', 'Причина отказа', 'Критик'].map(h => (
+                            {['#', 'Статус', 'Заголовок', 'Причина отказа', 'Критик', ''].map(h => (
                                 <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{h}</th>
                             ))}
                         </tr>
@@ -280,6 +337,12 @@ const AiQueuePanel = () => {
                                 <td className="px-4 py-2.5 text-xs text-cardinal dark:text-cardinal">{item.failure_reason ?? ''}</td>
                                 <td className="px-4 py-2.5 text-xs text-gray-500 dark:text-gray-400">
                                     {(item.ai_critic_result?.verdict as string) ?? '—'}
+                                    {item.generation_meta?.is_test && <span className="ml-1 rounded bg-amber-100 px-1 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">тестовый ответ</span>}
+                                </td>
+                                <td className="px-4 py-2.5 text-right">
+                                    {selectedOrder.provider === 'gateway' && RETRYABLE.has(item.status) && !item.task_id && (
+                                        <button type="button" onClick={() => void handleRetry(item.id)} className="text-xs font-semibold text-brand hover:underline">Повторить</button>
+                                    )}
                                 </td>
                             </tr>
                         ))}

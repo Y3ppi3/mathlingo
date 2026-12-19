@@ -1,0 +1,53 @@
+{
+  "feedback": {
+    "open": "报告问题",
+    "title": "报告问题",
+    "category": "发生了什么？",
+    "message": "请详细描述",
+    "privacy": "请不要在此填写密码、电话或地址。随消息只发送页面、语言和设备类型。",
+    "send": "发送",
+    "sending": "正在发送…",
+    "sent": "谢谢！消息已发送，我们会查看。",
+    "error": "发送失败，请重试。",
+    "limit": "连续发送的消息过多，请稍后再试。",
+    "cancel": "取消",
+    "close": "关闭",
+    "cat": {
+      "math_error": "数学错误",
+      "bad_hint": "提示不佳",
+      "game_error": "游戏错误",
+      "technical": "功能异常",
+      "ui": "不好用",
+      "translation": "翻译错误",
+      "suggestion": "建议"
+    }
+  },
+  "notifications": {
+    "label": "通知",
+    "labelUnread": "通知，未读：{{n}}",
+    "title": "通知",
+    "readAll": "全部标为已读",
+    "empty": "没有新通知",
+    "error": "无法加载通知",
+    "feedback_status": "你的消息：{{status}}",
+    "kinds": {
+      "assignment_new": "新作业：{{title}}",
+      "assignment_due": "作业即将到期：{{title}}",
+      "review_result": "作业已批改：{{title}}",
+      "feedback_reply": "你的消息有了回复",
+      "system": "来自 MathLingo 的消息",
+      "recommendation": "推荐：{{title}}"
+    },
+    "status": {
+      "resolved": "已修复",
+      "rejected": "已拒绝",
+      "in_progress": "处理中",
+      "new": "已收到",
+      "duplicate": "已知问题"
+    }
+  },
+  "maintenance": {
+    "text": "正在进行维护。学习板块很快将恢复。",
+    "retry": "刷新"
+  }
+}

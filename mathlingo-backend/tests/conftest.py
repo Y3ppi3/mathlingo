@@ -16,7 +16,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.models import Admin, Subject, User
-from app.services import cache
+from app.services import cache, feature_flags
 from main import app
 
 
@@ -68,6 +68,7 @@ def client():
     # Тесты не поднимают реальный Redis — fakeredis подменяет клиент
     # cache.get_client() так же, как override_get_db подменяет БД.
     cache._client = fakeredis.FakeRedis(decode_responses=True)
+    feature_flags.invalidate()  # кэш флагов на процесс не должен переживать тест
     app.dependency_overrides[get_db] = override_get_db
 
     with TestClient(app) as test_client:

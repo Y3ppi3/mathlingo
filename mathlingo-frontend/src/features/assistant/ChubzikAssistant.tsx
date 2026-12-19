@@ -15,8 +15,9 @@ import { hintReducer, initialHintState, nextLevel, type HintSessionState } from 
 import { readAssistantPrefs, writeAssistantPrefs } from './prefs';
 
 export interface ChubzikAssistantHandle {
-    /** Сообщить о проверенном ответе (для реакции и проактивной подсказки). */
-    reportAnswer: (correct: boolean) => void;
+    /** Сообщить о проверенном ответе (для реакции, проактивной подсказки и
+     *  разбора ошибки AI-пояснением; ответ уходит на сервер только с запросом подсказки). */
+    reportAnswer: (correct: boolean, answer?: string) => void;
     /** Сколько подсказок открыто в этой попытке (уходит в /attempt). */
     hintsUsed: () => number;
 }
@@ -52,17 +53,22 @@ function animationFor(state: HintSessionState): ChubzikState {
 const ChubzikAssistant = forwardRef<ChubzikAssistantHandle, Props>(function ChubzikAssistant(
     { taskId, userId, solvedInSession = 0 }, ref,
 ) {
-    const { t } = useTranslation('assistant');
+    const { t, i18n } = useTranslation('assistant');
     const scope = `${userId ?? 'guest'}:${taskId}`;
     const [state, dispatch] = useReducer(hintReducer, scope, (s) => initialHintState(s));
     const [prefs, setPrefs] = useState(readAssistantPrefs);
     const scopeRef = useRef(scope);
+    const lastAnswerRef = useRef<string | undefined>(undefined);
+    const abortRef = useRef<AbortController | null>(null);
 
     // Новое задание или другой аккаунт — новая попытка.
     useEffect(() => {
         scopeRef.current = scope;
+        lastAnswerRef.current = undefined;
+        abortRef.current?.abort();
         dispatch({ type: 'reset', scope });
     }, [scope]);
+    useEffect(() => () => abortRef.current?.abort(), []);
 
     const level = nextLevel(state);
 
@@ -70,26 +76,37 @@ const ChubzikAssistant = forwardRef<ChubzikAssistantHandle, Props>(function Chub
         if (level === null || state.loading) return;
         const requestedScope = scope;
         dispatch({ type: 'request' });
+        const controller = new AbortController();
+        abortRef.current = controller;
         try {
-            const hint = await requestExamHint(taskId, level);
+            const hint = await requestExamHint(taskId, level, {
+                attempts: state.wrongAttempts, last_answer: lastAnswerRef.current, locale: i18n.language,
+            }, controller.signal);
             // Ответ для уже сменившегося задания/аккаунта не показываем.
             if (scopeRef.current !== requestedScope) return;
             dispatch({ type: 'received', hint });
         } catch (err) {
             if (scopeRef.current !== requestedScope) return;
-            const status = (err as { response?: { status?: number } })?.response?.status;
-            dispatch({ type: 'failed', rateLimited: status === 429 });
+            if (controller.signal.aborted) {
+                dispatch({ type: 'cancelled' });
+                return;
+            }
+            const res = (err as { response?: { status?: number; data?: { detail?: { code?: string } } } })?.response;
+            dispatch({ type: 'failed', rateLimited: res?.status === 429, off: res?.status === 409 && res.data?.detail?.code === 'assistant_off' });
+        } finally {
+            if (abortRef.current === controller) abortRef.current = null;
         }
-    }, [level, state.loading, scope, taskId]);
+    }, [level, state.loading, state.wrongAttempts, scope, taskId, i18n.language]);
 
     const stateRef = useRef(state);
     const prefsRef = useRef(prefs);
     useEffect(() => { stateRef.current = state; }, [state]);
     useEffect(() => { prefsRef.current = prefs; }, [prefs]);
     useImperativeHandle(ref, () => ({
-        reportAnswer: (correct: boolean) => dispatch({
-            type: 'answered', correct, proactive: prefsRef.current.proactive, now: Date.now(),
-        }),
+        reportAnswer: (correct: boolean, answer?: string) => {
+            lastAnswerRef.current = correct ? undefined : answer;
+            dispatch({ type: 'answered', correct, proactive: prefsRef.current.proactive, now: Date.now() });
+        },
         hintsUsed: () => stateRef.current.hints.length,
     }), []);
 
@@ -103,7 +120,7 @@ const ChubzikAssistant = forwardRef<ChubzikAssistantHandle, Props>(function Chub
     // подсказки показываются отдельным списком и не пропадают после ответа.
     let status: string | null = null;
     if (state.loading) status = t('loading');
-    else if (state.error) status = t(state.error === 'rateLimited' ? 'rateLimited' : 'error');
+    else if (state.error) status = t(state.error === 'rateLimited' ? 'rateLimited' : state.error === 'off' ? 'off' : 'error');
     else if (state.offerVisible) status = t('offer.text');
     else if (state.reaction === 'correct' && solvedInSession > 1) status = t('reactions.session', { count: solvedInSession });
     else if (state.reaction && !(state.reaction === 'open' && state.hints.length)) status = t(`reactions.${state.reaction}`);
@@ -175,7 +192,27 @@ const ChubzikAssistant = forwardRef<ChubzikAssistantHandle, Props>(function Chub
                                     }`}
                                 >
                                     <span className="sr-only">{t('levelOf', { level: h.level, max: h.max_level })}: </span>
-                                    {hintText(h)}
+                                    {/* Режим «ai»: основной текст — от модели, подсказка по правилам —
+                                        запасной вариант и показывается, только если модель не ответила. */}
+                                    {!(h.mode === 'ai' && h.ai_status === 'ok' && h.ai_text) && hintText(h)}
+                                    {h.ai_status === 'ok' && h.ai_text && (
+                                        // Текст модели — недоверенный: только текстовый узел, без HTML/Markdown.
+                                        <span className={h.mode === 'ai' ? 'block' : 'mt-1.5 block border-t border-gray-100 pt-1.5 dark:border-gray-700'} data-testid="assistant-ai-text">
+                                            <span className="mr-1.5 text-xs font-bold text-gray-500 dark:text-gray-400">{t('ai.label')}</span>
+                                            {h.ai_is_test && (
+                                                <span className="mr-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200" data-testid="assistant-ai-test">
+                                                    {t('ai.test')}
+                                                </span>
+                                            )}
+                                            <span className="whitespace-pre-line">{h.ai_text}</span>
+                                        </span>
+                                    )}
+                                    {h === lastHint && h.mode && h.mode !== 'deterministic' && h.mode !== 'off'
+                                        && (h.ai_status === 'limit' || h.ai_status === 'unavailable' || h.ai_status === 'filtered') && (
+                                        <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400" data-testid="assistant-ai-fallback">
+                                            {t(`ai.${h.ai_status}`)}
+                                        </span>
+                                    )}
                                 </li>
                             ))}
                         </ol>
@@ -191,6 +228,12 @@ const ChubzikAssistant = forwardRef<ChubzikAssistantHandle, Props>(function Chub
                     )}
 
                     <div className="mt-2 flex flex-wrap items-center gap-2">
+                        {state.loading && (
+                            <button type="button" onClick={() => abortRef.current?.abort()} data-testid="assistant-cancel"
+                                className="text-sm font-bold text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 px-2 py-1.5">
+                                {t('cancel')}
+                            </button>
+                        )}
                         {state.offerVisible ? (
                             <>
                                 <button type="button" onClick={() => void ask()} data-testid="assistant-offer-yes"
@@ -203,7 +246,7 @@ const ChubzikAssistant = forwardRef<ChubzikAssistantHandle, Props>(function Chub
                                 </button>
                             </>
                         ) : level !== null ? (
-                            !state.solved && (
+                            !state.solved && state.error !== 'off' && (
                                 <button
                                     type="button"
                                     onClick={() => void ask()}

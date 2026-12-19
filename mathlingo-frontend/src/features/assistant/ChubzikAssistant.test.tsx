@@ -68,7 +68,7 @@ describe('ChubzikAssistant', () => {
         expect(q('assistant-message')!.textContent).toMatch(/Подсказка/);
         for (const level of [1, 2, 3, 4]) {
             await click('assistant-ask');
-            expect(apiMock.requestExamHint).toHaveBeenLastCalledWith(11, level);
+            expect(apiMock.requestExamHint).toHaveBeenLastCalledWith(11, level, expect.objectContaining({ attempts: 0, locale: 'ru' }), expect.any(AbortSignal));
         }
         expect(hints()).toHaveLength(4);
         expect(q('assistant-ask')).toBeNull();
@@ -94,7 +94,7 @@ describe('ChubzikAssistant', () => {
         await render(12, 2);
         expect(hints()).toHaveLength(0);
         await click('assistant-ask');
-        expect(apiMock.requestExamHint).toHaveBeenLastCalledWith(12, 1);
+        expect(apiMock.requestExamHint).toHaveBeenLastCalledWith(12, 1, expect.objectContaining({ attempts: 0 }), expect.any(AbortSignal));
     });
 
     it('ответ для уже сменившегося задания не показывается', async () => {
@@ -178,5 +178,83 @@ describe('ChubzikAssistant', () => {
         expect(hints()).toHaveLength(4);
         expect(text).not.toMatch(/{{|}}/);
         for (const h of hints()) expect(h.split(/[^0-9]+/)).not.toContain(ANSWER);
+    });
+});
+
+describe('Чубзик 3.0: AI-пояснение', () => {
+    it('текст модели выводится только как текст и помечается, если ответ тестовый', async () => {
+        apiMock.requestExamHint.mockImplementation(async (taskId: number, level: number) => ({
+            ...serverHint(taskId, level), mode: 'hybrid', ai_status: 'ok', ai_is_test: true,
+            ai_text: '<img src=x onerror="window.__xss=1"> Сначала умножение',
+        }));
+        await render(1);
+        await click('assistant-ask');
+        const ai = q('assistant-ai-text')!;
+        expect(ai.textContent).toContain('<img src=x');
+        expect(ai.querySelector('img')).toBeNull();
+        expect((window as { __xss?: number }).__xss).toBeUndefined();
+        expect(q('assistant-ai-test')).not.toBeNull();
+    });
+
+    it('при лимите или недоступности — тихий запасной вариант с обычной подсказкой', async () => {
+        apiMock.requestExamHint.mockImplementation(async (taskId: number, level: number) => ({
+            ...serverHint(taskId, level), mode: 'hybrid', ai_status: 'limit', ai_text: null,
+        }));
+        await render(1);
+        await click('assistant-ask');
+        expect(hints()).toHaveLength(1);
+        expect(q('assistant-ai-text')).toBeNull();
+        expect(q('assistant-ai-fallback')).not.toBeNull();
+    });
+
+    it('в режиме без AI служебных пометок нет', async () => {
+        await render(1);
+        await click('assistant-ask');
+        expect(q('assistant-ai-fallback')).toBeNull();
+        expect(q('assistant-ai-text')).toBeNull();
+    });
+
+    it('передаёт число попыток, последний неверный ответ и язык; верный ответ не отправляется', async () => {
+        await render(1);
+        await act(async () => { ref.current!.reportAnswer(false, '30'); });
+        await click('assistant-ask');
+        expect(apiMock.requestExamHint).toHaveBeenLastCalledWith(1, 1, { attempts: 1, last_answer: '30', locale: 'ru' }, expect.any(AbortSignal));
+        await act(async () => { ref.current!.reportAnswer(true, '33'); });
+    });
+
+    it('режим «ai»: основной текст от модели, подсказка по правилам — только запасная', async () => {
+        apiMock.requestExamHint.mockImplementation(async (taskId: number, level: number) => ({
+            ...serverHint(taskId, level), mode: 'ai', ai_status: level === 1 ? 'ok' : 'unavailable',
+            ai_text: level === 1 ? 'Вспомни порядок действий' : null, ai_is_test: false,
+        }));
+        await render(1);
+        await click('assistant-ask');
+        expect(hints()[0]).toContain('Вспомни порядок действий');
+        expect(hints()[0]).not.toContain('В выражении есть сложение и умножение');
+        await click('assistant-ask');
+        // Модель не ответила — ученик всё равно получает подсказку по правилам.
+        expect(hints()[1]).toContain('7 · 3');
+        expect(q('assistant-ai-fallback')).not.toBeNull();
+    });
+
+    it('помощник выключен администратором (409 assistant_off): сообщение, кнопки подсказки нет', async () => {
+        apiMock.requestExamHint.mockRejectedValue({ response: { status: 409, data: { detail: { code: 'assistant_off' } } } });
+        await render(1);
+        await click('assistant-ask');
+        expect(q('assistant-message')?.textContent).toContain('выключены');
+        expect(q('assistant-ask')).toBeNull();
+        expect(hints()).toHaveLength(0);
+    });
+
+    it('ожидание можно отменить: без ошибки, подсказку можно запросить снова', async () => {
+        apiMock.requestExamHint.mockImplementation((_t: number, _l: number, _c: unknown, signal: AbortSignal) =>
+            new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')))));
+        await render(1);
+        await act(async () => { q('assistant-ask')!.click(); });
+        expect(q('assistant-cancel')).not.toBeNull();
+        await click('assistant-cancel');
+        expect(q('assistant-cancel')).toBeNull();
+        expect(q('assistant-message')?.textContent ?? '').not.toContain('Не удалось');
+        expect((q('assistant-ask') as HTMLButtonElement).disabled).toBe(false);
     });
 });

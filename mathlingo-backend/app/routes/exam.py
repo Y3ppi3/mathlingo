@@ -8,6 +8,7 @@
 Ф3 добавила тренажёр: /next (что решать дальше), /attempt (проверка + разбор),
 /progress (прогресс курса по номерам заданий).
 """
+import logging
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -21,7 +22,10 @@ from app.schemas import (
     ExamAttemptRequest, ExamAttemptResult, ExamHintRequest, ExamHintResponse, ExamProgress,
     ExamTaskList, ExamTaskPublic, ExamTopicFacet,
 )
+from app.ai.gateway import Gateway, get_gateway
 from app.services import exam_hints, exam_trainer, rate_limit
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/exam", tags=["exam"])
 
@@ -119,6 +123,7 @@ def get_exam_hint(
         request: Request,
         db: Session = Depends(get_db),
         current_user: User = Depends(get_current_user),
+        gateway: Gateway = Depends(get_gateway),
 ):
     """Подсказка Чубзика уровня 1..4. Ни ответ, ни разбор сюда не попадают:
     только ключ перевода и числа из условия (см. app/services/exam_hints.py).
@@ -127,8 +132,32 @@ def get_exam_hint(
     task = db.query(ExamTask).filter(ExamTask.id == task_id).first()
     if task is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Задание не найдено")
+    from app.ai import settings as ai_settings
+    from app.services import assistant_ai, feature_flags
+    mode = "deterministic"
+    try:
+        mode = ai_settings.get(db, "assistant")["mode"]
+    except Exception:  # настройки недоступны — работаем как с подсказками по правилам
+        logger.exception("exam_hint_settings_failed")
+        db.rollback()
+    if mode == "off":
+        # Помощник выключен администратором («ИИ → Маршрутизация → Помощник Чубзик»).
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail={"code": "assistant_off", "message": "Подсказки сейчас выключены"})
     hint = exam_hints.build_hint(task, body.level)
+    try:
+        ai = assistant_ai.ai_hint(
+            db, gateway, task, current_user.id, hint.level, attempts=body.attempts, last_answer=body.last_answer,
+            locale=body.locale, ai_allowed_by_flag=feature_flags.is_enabled(db, "ai_assistant", user=current_user))
+    except Exception:  # сбой AI-части не отменяет обычную подсказку
+        logger.exception("exam_hint_ai_failed")
+        db.rollback()
+        ai = assistant_ai.AIHint("unavailable")
     return ExamHintResponse(
+        mode=mode,
+        ai_status=ai.status,
+        ai_text=ai.text,
+        ai_is_test=ai.is_test,
         task_id=task.id,
         level=hint.level,
         max_level=exam_hints.MAX_LEVEL,

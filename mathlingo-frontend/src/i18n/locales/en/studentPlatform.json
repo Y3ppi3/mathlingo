@@ -1,0 +1,53 @@
+{
+  "feedback": {
+    "open": "Report a problem",
+    "title": "Report a problem",
+    "category": "What happened?",
+    "message": "Describe it in more detail",
+    "privacy": "Do not enter passwords, phone numbers or addresses here. Only the page, language and device type are sent with your message.",
+    "send": "Send",
+    "sending": "Sending…",
+    "sent": "Thank you! Your message has been sent — we will look into it.",
+    "error": "Could not send. Please try again.",
+    "limit": "Too many messages in a row. Please try later.",
+    "cancel": "Cancel",
+    "close": "Close",
+    "cat": {
+      "math_error": "Math error",
+      "bad_hint": "Unhelpful hint",
+      "game_error": "Game error",
+      "technical": "Something doesn't work",
+      "ui": "Hard to use",
+      "translation": "Translation error",
+      "suggestion": "Suggestion"
+    }
+  },
+  "notifications": {
+    "label": "Notifications",
+    "labelUnread": "Notifications, unread: {{n}}",
+    "title": "Notifications",
+    "readAll": "Mark all as read",
+    "empty": "No new notifications",
+    "error": "Could not load notifications",
+    "feedback_status": "Your message: {{status}}",
+    "kinds": {
+      "assignment_new": "New assignment: {{title}}",
+      "assignment_due": "Assignment due soon: {{title}}",
+      "review_result": "Assignment reviewed: {{title}}",
+      "feedback_reply": "Reply to your message",
+      "system": "Message from MathLingo",
+      "recommendation": "Recommendation: {{title}}"
+    },
+    "status": {
+      "resolved": "fixed",
+      "rejected": "declined",
+      "in_progress": "in progress",
+      "new": "received",
+      "duplicate": "already known"
+    }
+  },
+  "maintenance": {
+    "text": "Maintenance in progress. Learning sections will be available again soon.",
+    "retry": "Refresh"
+  }
+}

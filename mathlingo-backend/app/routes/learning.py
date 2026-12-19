@@ -592,7 +592,21 @@ def create_assignment(body: AssignmentCreate, db: Session = Depends(get_db), adm
     db.add(a)
     db.commit()
     db.refresh(a)
+    _notify_assignment(db, a)
     return _assignment_summary(db, a)
+
+
+def _notify_assignment(db: Session, a: Assignment) -> None:
+    """Уведомление ученикам о новом назначении (ошибка уведомления не отменяет назначение)."""
+    from app.models import StudentGroupMember
+    from app.services import notifications
+    if a.target_type == "user":
+        users = [a.target_id]
+    else:
+        users = [m.user_id for m in db.query(StudentGroupMember).filter_by(group_id=a.target_id).all()]
+    notifications.notify_many(db, users, "assignment_new",
+                              {"title": a.title, "due_at": a.due_at.isoformat() if a.due_at else None},
+                              link="/learning", dedupe_prefix=f"assignment:{a.id}")
 
 
 @router.get("/assignments/{assignment_id}")

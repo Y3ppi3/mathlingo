@@ -1,0 +1,53 @@
+{
+  "feedback": {
+    "open": "Problem melden",
+    "title": "Problem melden",
+    "category": "Was ist passiert?",
+    "message": "Beschreiben Sie es genauer",
+    "privacy": "Geben Sie hier keine Passwörter, Telefonnummern oder Adressen ein. Mit der Nachricht werden nur Seite, Sprache und Gerätetyp gesendet.",
+    "send": "Senden",
+    "sending": "Wird gesendet…",
+    "sent": "Danke! Die Nachricht wurde gesendet — wir sehen sie uns an.",
+    "error": "Senden fehlgeschlagen. Bitte erneut versuchen.",
+    "limit": "Zu viele Nachrichten hintereinander. Bitte später erneut versuchen.",
+    "cancel": "Abbrechen",
+    "close": "Schließen",
+    "cat": {
+      "math_error": "Mathematischer Fehler",
+      "bad_hint": "Unpassender Hinweis",
+      "game_error": "Fehler im Spiel",
+      "technical": "Etwas funktioniert nicht",
+      "ui": "Umständlich zu bedienen",
+      "translation": "Übersetzungsfehler",
+      "suggestion": "Vorschlag"
+    }
+  },
+  "notifications": {
+    "label": "Benachrichtigungen",
+    "labelUnread": "Benachrichtigungen, ungelesen: {{n}}",
+    "title": "Benachrichtigungen",
+    "readAll": "Alle als gelesen markieren",
+    "empty": "Keine neuen Benachrichtigungen",
+    "error": "Benachrichtigungen konnten nicht geladen werden",
+    "feedback_status": "Ihre Nachricht: {{status}}",
+    "kinds": {
+      "assignment_new": "Neue Aufgabe: {{title}}",
+      "assignment_due": "Aufgabe bald fällig: {{title}}",
+      "review_result": "Aufgabe geprüft: {{title}}",
+      "feedback_reply": "Antwort auf Ihre Nachricht",
+      "system": "Nachricht von MathLingo",
+      "recommendation": "Empfehlung: {{title}}"
+    },
+    "status": {
+      "resolved": "behoben",
+      "rejected": "abgelehnt",
+      "in_progress": "in Bearbeitung",
+      "new": "erhalten",
+      "duplicate": "bereits bekannt"
+    }
+  },
+  "maintenance": {
+    "text": "Wartungsarbeiten laufen. Die Lernbereiche sind bald wieder verfügbar.",
+    "retry": "Aktualisieren"
+  }
+}

@@ -22,7 +22,7 @@ export interface HintSessionState {
     hints: ExamHint[];
     maxLevel: number;
     loading: boolean;
-    error: 'rateLimited' | 'failed' | null;
+    error: 'rateLimited' | 'failed' | 'off' | null;
     wrongAttempts: number;
     offerVisible: boolean;
     offeredAt: number | null;   // когда последний раз предлагали (между заданиями)
@@ -39,7 +39,8 @@ export type HintAction =
     | { type: 'reset'; scope: string }
     | { type: 'request' }
     | { type: 'received'; hint: ExamHint }
-    | { type: 'failed'; rateLimited: boolean }
+    | { type: 'failed'; rateLimited: boolean; off?: boolean }
+    | { type: 'cancelled' }
     | { type: 'answered'; correct: boolean; proactive: boolean; now: number }
     | { type: 'dismissOffer' };
 
@@ -78,7 +79,11 @@ export function hintReducer(state: HintSessionState, action: HintAction): HintSe
             };
         }
         case 'failed':
-            return { ...state, loading: false, error: action.rateLimited ? 'rateLimited' : 'failed' };
+            // off — администратор выключил помощника: подсказки больше не предлагаем.
+            return { ...state, loading: false, offerVisible: false, error: action.off ? 'off' : action.rateLimited ? 'rateLimited' : 'failed' };
+        case 'cancelled':
+            // Ученик перестал ждать: без ошибки, кнопка подсказки снова доступна.
+            return { ...state, loading: false, error: null };
         case 'answered': {
             if (action.correct) {
                 return {

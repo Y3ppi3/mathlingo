@@ -6,6 +6,7 @@ import { API_BASE } from "../config/apiBase";
 import { fetchCsrfToken, installCsrf } from "./csrf";
 import { assignmentContext, isPreviewMode } from "../games/learningContext";
 import { previewAdapter } from "./previewAdapter";
+import { MAINTENANCE_EVENT } from "./events";
 
 const API_URL = API_BASE;
 
@@ -55,6 +56,12 @@ api.interceptors.response.use(
         // перепроверить её (он сам запросит /api/me и станет «гостем»).
         // /api/me исключён: это и есть проверка, иначе получится цикл;
         // эндпоинты входа/регистрации отвечают 401 на неверный пароль.
+        // Режим обслуживания (флаг maintenance_mode): сервер отвечает 503 с
+        // code=maintenance — показываем баннер вместо «непонятной ошибки».
+        if (error.response?.status === 503 && error.response.data?.code === 'maintenance') {
+            window.dispatchEvent(new CustomEvent(MAINTENANCE_EVENT));
+        }
+
         const url: string = error.config?.url ?? '';
         if (
             error.response?.status === 401 &&
@@ -914,10 +921,29 @@ export interface ExamHint {
     params: Record<string, number | string>;
     animation: string;
     has_more: boolean;
+    // Чубзик 3.0 (LEARNING_ASSISTANT.md): AI-пояснение в дополнение к
+    // подсказке выше. ai_text — недоверенный текст модели, выводится только
+    // как текст. ai_status: ok | disabled | off | unavailable | limit | filtered.
+    mode?: 'deterministic' | 'hybrid' | 'ai' | 'off';
+    ai_status?: string;
+    ai_text?: string | null;
+    ai_is_test?: boolean;
 }
 
-export const requestExamHint = async (taskId: number, level: number): Promise<ExamHint> => {
-    const response = await api.post(`/api/exam/tasks/${taskId}/hint`, { level });
+export interface ExamHintContext {
+    attempts?: number;
+    last_answer?: string;
+    locale?: string;
+}
+
+export const requestExamHint = async (
+    taskId: number, level: number, ctx: ExamHintContext = {}, signal?: AbortSignal,
+): Promise<ExamHint> => {
+    const body: Record<string, unknown> = { level };
+    if (ctx.attempts !== undefined) body.attempts = ctx.attempts;
+    if (ctx.last_answer) body.last_answer = ctx.last_answer.slice(0, 200);
+    if (ctx.locale) body.locale = ctx.locale;
+    const response = await api.post(`/api/exam/tasks/${taskId}/hint`, body, { signal });
     return response.data;
 };
 

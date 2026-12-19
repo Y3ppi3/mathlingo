@@ -39,13 +39,16 @@
     "scenarios": "Game scenarios",
     "content": "Subjects and tasks",
     "adventure": "Adventure maps",
-    "aiQueue": "AI queue",
     "quality": "Quality",
     "engagement": "Game engagement",
     "accounts": "Accounts",
     "tutors": "Tutors",
     "staff": "Staff and roles",
-    "audit": "Audit log"
+    "audit": "Audit log",
+    "ai": "Artificial intelligence",
+    "feedback": "Feedback",
+    "flags": "Feature flags",
+    "system": "System"
   },
   "role": {
     "superadmin": "superadmin",

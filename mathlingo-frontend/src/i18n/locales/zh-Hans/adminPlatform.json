@@ -1,0 +1,170 @@
+{
+  "common": {
+    "loadFailed": "无法加载数据",
+    "actionFailed": "操作失败",
+    "save": "保存",
+    "cancel": "取消",
+    "edit": "编辑",
+    "open": "打开",
+    "refresh": "刷新",
+    "all": "全部",
+    "prev": "上一页",
+    "next": "下一页"
+  },
+  "flags": {
+    "title": "功能开关",
+    "subtitle": "为所有人、角色、班级或个别用户启用功能。由服务器检查。",
+    "flag": "功能",
+    "state": "状态",
+    "audience": "面向",
+    "rules": "限制",
+    "on": "开启",
+    "off": "关闭",
+    "default": "默认",
+    "critical": "关键",
+    "everyone": "所有人",
+    "rolesShort": "角色",
+    "groupsShort": "班级",
+    "usersShort": "用户",
+    "changes": "变更日志",
+    "noChanges": "暂无变更。",
+    "enabled": "启用功能",
+    "rulesHint": "无限制时，启用的功能对所有人可用；有限制时，仅对所选角色、班级和用户可用。",
+    "roles": "员工角色",
+    "groups": "学生班级（ID）",
+    "users": "用户（ID）",
+    "idsHint": "用逗号分隔",
+    "reason": "变更原因",
+    "confirm": "我了解此变更的后果",
+    "criticalWarnDefault": "这是关键开关：变更会立即影响所有用户。",
+    "criticalWarn": {
+      "registration": "关闭后将停止新学生注册。已有用户仍可登录。",
+      "maintenance_mode": "开启后平台进入维护模式：学生会看到维护提示，管理后台仍可访问。"
+    },
+    "aud": {
+      "students": "学生",
+      "staff": "员工",
+      "all": "所有人"
+    },
+    "role": {
+      "teacher": "教师",
+      "content_manager": "内容管理员",
+      "superadmin": "超级管理员"
+    },
+    "names": {
+      "ai_assistant": "AI 助手（Chubzik）",
+      "ai_content": "AI 内容生成",
+      "ai_playground": "AI Playground",
+      "experimental_games": "实验性游戏",
+      "adaptive_learning": "自适应推荐",
+      "tutors": "辅导老师",
+      "leaderboard": "排行榜",
+      "registration": "新学生注册",
+      "experimental_sections": "实验性板块",
+      "maintenance_mode": "维护模式"
+    },
+    "desc": {
+      "ai_assistant": "练习中的 AI 提示。无论开关如何，考试和诊断中都不提供 AI。",
+      "ai_content": "通过 AI 网关提交题目生成订单。",
+      "ai_playground": "在 AI 板块中比较模型。",
+      "experimental_games": "尚未审核的游戏。",
+      "adaptive_learning": "可解释的下一步推荐。",
+      "tutors": "辅导老师板块。",
+      "leaderboard": "游戏中的学生排行榜。",
+      "registration": "创建新的学生账户。",
+      "experimental_sections": "开发中的板块。",
+      "maintenance_mode": "以维护提示代替学习板块。"
+    },
+    "notWired": "尚未生效"
+  },
+  "feedback": {
+    "title": "用户反馈",
+    "subtitle": "学生提交的错误报告和建议。",
+    "status": "状态",
+    "category": "类别",
+    "priority": "优先级",
+    "message": "内容",
+    "when": "时间",
+    "empty": "没有消息",
+    "detailTitle": "消息 #{{id}}",
+    "ref": "对象",
+    "statusNotifies": "设为“已解决”或“已拒绝”时，学生会收到通知。",
+    "noteLabel": "内部备注",
+    "replyLabel": "回复学生",
+    "sendToUser": "作为回复发送给学生",
+    "addNote": "添加备注",
+    "sendReply": "发送回复",
+    "st": {
+      "new": "新",
+      "in_progress": "处理中",
+      "resolved": "已解决",
+      "rejected": "已拒绝",
+      "duplicate": "重复"
+    },
+    "pr": {
+      "low": "低",
+      "normal": "普通",
+      "high": "高",
+      "critical": "紧急"
+    },
+    "cat": {
+      "math_error": "数学错误",
+      "game_error": "游戏错误",
+      "technical": "技术问题",
+      "bad_hint": "提示不佳",
+      "ui": "界面",
+      "translation": "翻译",
+      "suggestion": "建议"
+    },
+    "ev": {
+      "status": "状态",
+      "priority": "优先级",
+      "assign": "指派",
+      "note": "备注",
+      "reply": "回复学生"
+    }
+  },
+  "system": {
+    "title": "系统",
+    "subtitle": "本服务器各服务的状态。打开页面时不会轮询外部 AI 提供商。",
+    "downTitle": "不可用",
+    "migrationsBehind": "数据库不是最新迁移版本",
+    "version": "版本",
+    "environment": "环境",
+    "uptime": "运行时间",
+    "migration": "数据库迁移",
+    "checks": "检查",
+    "component": "组件",
+    "status": "状态",
+    "detail": "详情",
+    "latency": "延迟",
+    "requests": "{{minutes}} 分钟内的请求",
+    "total": "总计",
+    "slowest": "最慢的路径",
+    "path": "路径",
+    "count": "请求数",
+    "processNote": "单个进程自启动以来的数据（{{started}}）；多个 worker 各自统计。",
+    "errors": "按类型统计的未处理错误",
+    "noErrors": "没有未处理的错误。",
+    "ai": "AI",
+    "aiFailing": "异常连接",
+    "aiBreakers": "已停用模型",
+    "aiErrors": "24 小时错误数",
+    "aiNote": "依据日志和最近的手动检查。",
+    "check": {
+      "database": "数据库",
+      "redis": "Redis",
+      "mail": "邮件",
+      "content_worker": "生成 worker",
+      "ai_secrets": "AI 密钥加密",
+      "llm_providers": "AI 提供商"
+    },
+    "st": {
+      "ok": "正常",
+      "degraded": "降级",
+      "down": "不可用",
+      "unknown": "未知",
+      "not_configured": "未配置"
+    }
+  }
+}

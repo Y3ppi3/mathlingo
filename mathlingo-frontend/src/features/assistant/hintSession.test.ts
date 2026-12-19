@@ -84,3 +84,12 @@ describe('hintReducer', () => {
         expect(hintReducer(s, { type: 'failed', rateLimited: false }).error).toBe('failed');
     });
 });
+
+describe('hintReducer: отмена ожидания', () => {
+    it('cancelled снимает загрузку без ошибки', () => {
+        const s = hintReducer(initialHintState('1:1'), { type: 'request' });
+        const c = hintReducer(s, { type: 'cancelled' });
+        expect(c.loading).toBe(false);
+        expect(c.error).toBeNull();
+    });
+});

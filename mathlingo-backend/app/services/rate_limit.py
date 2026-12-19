@@ -60,6 +60,9 @@ PAYMENT_PER_ACCOUNT = Limit("payment:acct", _env_int("RL_PAYMENT_PER_ACCOUNT", 1
 # Подсказки Чубзика: 4 уровня на задание; 60 за 10 минут — с запасом для
 # честной работы и преграда для перебора банка скриптом.
 EXAM_HINT_PER_ACCOUNT = Limit("exam_hint:acct", _env_int("RL_EXAM_HINT_PER_ACCOUNT", 60), 10 * 60)
+# Обратная связь: защита от спама — 10 сообщений в час на аккаунт, 30 на IP.
+FEEDBACK_PER_ACCOUNT = Limit("feedback:acct", _env_int("RL_FEEDBACK_PER_ACCOUNT", 10), 60 * 60)
+FEEDBACK_PER_IP = Limit("feedback:ip", _env_int("RL_FEEDBACK_PER_IP", 30), 60 * 60)
 
 
 def client_ip(request: Request) -> str:

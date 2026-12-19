@@ -1,0 +1,170 @@
+{
+  "common": {
+    "loadFailed": "Could not load data",
+    "actionFailed": "Action failed",
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "open": "Open",
+    "refresh": "Refresh",
+    "all": "All",
+    "prev": "Previous",
+    "next": "Next"
+  },
+  "flags": {
+    "title": "Feature flags",
+    "subtitle": "Enable features for everyone, roles, groups or individual users. Checked on the server.",
+    "flag": "Feature",
+    "state": "State",
+    "audience": "Audience",
+    "rules": "Restrictions",
+    "on": "on",
+    "off": "off",
+    "default": "default",
+    "critical": "critical",
+    "everyone": "everyone",
+    "rolesShort": "roles",
+    "groupsShort": "groups",
+    "usersShort": "users",
+    "changes": "Change log",
+    "noChanges": "No changes yet.",
+    "enabled": "Feature enabled",
+    "rulesHint": "Without restrictions an enabled feature is available to everyone. With restrictions — only to the selected roles, groups and users.",
+    "roles": "Staff roles",
+    "groups": "Student groups (ID)",
+    "users": "Users (ID)",
+    "idsHint": "Comma-separated",
+    "reason": "Reason for the change",
+    "confirm": "I understand the consequences of this change",
+    "criticalWarnDefault": "This is a critical flag: the change affects all users immediately.",
+    "criticalWarn": {
+      "registration": "Turning this off closes sign-up for new students. Existing users can still log in.",
+      "maintenance_mode": "Turning this on puts the platform into maintenance: students see a maintenance message, the admin panel stays available."
+    },
+    "aud": {
+      "students": "students",
+      "staff": "staff",
+      "all": "everyone"
+    },
+    "role": {
+      "teacher": "teacher",
+      "content_manager": "content manager",
+      "superadmin": "superadmin"
+    },
+    "names": {
+      "ai_assistant": "AI assistant (Chubzik)",
+      "ai_content": "AI content generation",
+      "ai_playground": "AI Playground",
+      "experimental_games": "Experimental games",
+      "adaptive_learning": "Adaptive recommendations",
+      "tutors": "Tutors",
+      "leaderboard": "Leaderboard",
+      "registration": "New student sign-up",
+      "experimental_sections": "Experimental sections",
+      "maintenance_mode": "Maintenance mode"
+    },
+    "desc": {
+      "ai_assistant": "AI hints in practice. AI is unavailable in exams and diagnostics regardless of the flag.",
+      "ai_content": "Task generation orders through the AI gateway.",
+      "ai_playground": "Model comparison in the AI section.",
+      "experimental_games": "Games that have not been reviewed yet.",
+      "adaptive_learning": "Explainable next-step recommendations.",
+      "tutors": "Tutors section.",
+      "leaderboard": "Student leaderboard in games.",
+      "registration": "Creating new student accounts.",
+      "experimental_sections": "Sections under development.",
+      "maintenance_mode": "A maintenance message instead of learning sections."
+    },
+    "notWired": "not wired up yet"
+  },
+  "feedback": {
+    "title": "Feedback",
+    "subtitle": "Error reports and suggestions from students.",
+    "status": "Status",
+    "category": "Category",
+    "priority": "Priority",
+    "message": "Message",
+    "when": "When",
+    "empty": "No messages",
+    "detailTitle": "Message #{{id}}",
+    "ref": "Object",
+    "statusNotifies": "When set to “resolved” or “rejected”, the student receives a notification.",
+    "noteLabel": "Internal note",
+    "replyLabel": "Reply to the student",
+    "sendToUser": "Send to the student as a reply",
+    "addNote": "Add note",
+    "sendReply": "Send reply",
+    "st": {
+      "new": "new",
+      "in_progress": "in progress",
+      "resolved": "resolved",
+      "rejected": "rejected",
+      "duplicate": "duplicate"
+    },
+    "pr": {
+      "low": "low",
+      "normal": "normal",
+      "high": "high",
+      "critical": "critical"
+    },
+    "cat": {
+      "math_error": "Math error",
+      "game_error": "Game error",
+      "technical": "Technical problem",
+      "bad_hint": "Unhelpful hint",
+      "ui": "Interface",
+      "translation": "Translation",
+      "suggestion": "Suggestion"
+    },
+    "ev": {
+      "status": "status",
+      "priority": "priority",
+      "assign": "assignment",
+      "note": "note",
+      "reply": "reply to student"
+    }
+  },
+  "system": {
+    "title": "System",
+    "subtitle": "Status of this server's services. External AI providers are not polled when the page opens.",
+    "downTitle": "Unavailable",
+    "migrationsBehind": "The database is not on the latest migration",
+    "version": "Version",
+    "environment": "Environment",
+    "uptime": "Uptime",
+    "migration": "DB migration",
+    "checks": "Checks",
+    "component": "Component",
+    "status": "Status",
+    "detail": "Details",
+    "latency": "Latency",
+    "requests": "Requests in {{minutes}} min",
+    "total": "Total",
+    "slowest": "Slowest paths",
+    "path": "Path",
+    "count": "Requests",
+    "processNote": "Data from one process since start ({{started}}); with several workers each has its own.",
+    "errors": "Unhandled errors by type",
+    "noErrors": "No unhandled errors.",
+    "ai": "AI",
+    "aiFailing": "Failing connections",
+    "aiBreakers": "Models disabled",
+    "aiErrors": "Errors in 24 h",
+    "aiNote": "Based on the log and the latest manual checks.",
+    "check": {
+      "database": "Database",
+      "redis": "Redis",
+      "mail": "Mail",
+      "content_worker": "Generation worker",
+      "ai_secrets": "AI secrets encryption",
+      "llm_providers": "AI providers"
+    },
+    "st": {
+      "ok": "OK",
+      "degraded": "degraded",
+      "down": "down",
+      "unknown": "unknown",
+      "not_configured": "not configured"
+    }
+  }
+}

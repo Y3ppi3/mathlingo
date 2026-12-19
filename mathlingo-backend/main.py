@@ -1,10 +1,12 @@
 
 import logging
 import os
+import time
+from contextlib import contextmanager
 from contextlib import asynccontextmanager
 
 from anyio import to_thread
-from fastapi import FastAPI, Response, Request
+from fastapi import Depends, FastAPI, Response, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
@@ -15,15 +17,15 @@ from app.config import IS_LOCAL
 from app.database import get_db, MAX_DB_CONNECTIONS
 from app.models import AuditLog
 from app.auth import get_admin_current_user_optional
-from app.services import cache
+from app.services import cache, feature_flags, observability
 from app.static_site import make_admin_navigation_middleware, mount_frontend
 from app.security import make_csrf_middleware, make_security_headers_middleware
 from app.routes import (
-    users, tasks, admin, admin_tasks, admin_ai, admin_content_quality,
+    users, tasks, admin, admin_tasks, admin_ai, admin_ai_gateway, admin_ai_playground, admin_ai_prompts, admin_content_quality,
     gamification_maps, gamification_tasks, gamification_mastery,
     subjects, subject_operations, skills, game_scenarios, dashboard, password_reset,
     games, admin_games_analytics, assessment, exam, admin_exam,
-    tutors, admin_tutors, payments, learning,
+    tutors, admin_tutors, payments, learning, platform, system,
 )
 from app.routes.admin_gamification import router as admin_gamification_router
 
@@ -59,13 +61,18 @@ if not logging.getLogger().handlers:
     # Structured enough to grep, never with secrets: see app/security.py and
     # app/services/rate_limit.py for what is logged.
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+# request id в каждой строке лога; LOG_FORMAT=json — структурированные записи (docs/SYSTEM_HEALTH.md).
+observability.configure_logging(os.getenv("LOG_FORMAT", "text").strip().lower())
 
 
 @app.exception_handler(Exception)
 async def unhandled_exception(request: Request, exc: Exception):
     """No stack traces, SQL or file paths in responses; details go to the log."""
+    observability.record_error(exc)
     logging.getLogger("mathlingo.errors").exception("unhandled_error path=%s", request.url.path)
-    return JSONResponse({"detail": "Внутренняя ошибка сервера"}, status_code=500)
+    # request_id помогает найти запись в логе; других подробностей в ответе нет.
+    return JSONResponse({"detail": "Внутренняя ошибка сервера", "request_id": observability.request_id_var.get()},
+                        status_code=500)
 
 
 AUDIT_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
@@ -214,6 +221,20 @@ lan_origin_regex = (
 # (studentApi.ts retries once after refreshing the token).
 app.middleware("http")(make_csrf_middleware(origins, lan_origin_regex))
 
+
+@contextmanager
+def _flag_session():
+    gen = app.dependency_overrides.get(get_db, get_db)()
+    try:
+        yield next(gen)
+    finally:
+        gen.close()
+
+
+# Режим обслуживания (флаг maintenance_mode): ученический API отвечает 503,
+# админка и проверки здоровья работают. Внутри CSRF-слоя — отказ без побочных эффектов.
+app.middleware("http")(feature_flags.make_maintenance_middleware(_flag_session))
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
@@ -231,10 +252,33 @@ app.add_middleware(
 # CORS and CSRF rejections included.
 app.middleware("http")(make_security_headers_middleware())
 
+
+@app.middleware("http")
+async def request_context(request: Request, call_next):
+    """Самый внешний слой: request id и агрегаты времени ответа (observability)."""
+    rid = observability.new_request_id(request.headers.get("x-request-id"))
+    # Без reset: обработчик необработанных исключений (ServerErrorMiddleware)
+    # выполняется снаружи этого слоя и тоже должен видеть request id.
+    # Каждый запрос выполняется в своей копии контекста.
+    observability.request_id_var.set(rid)
+    started = time.perf_counter()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        response.headers["X-Request-ID"] = rid
+        return response
+    finally:
+        observability.record(observability.route_template(request), status_code,
+                             (time.perf_counter() - started) * 1000)
+
 # Regular routes
 app.include_router(admin.router)
 app.include_router(admin_tasks.router)
 app.include_router(admin_ai.router)
+app.include_router(admin_ai_gateway.router)
+app.include_router(admin_ai_playground.router)
+app.include_router(admin_ai_prompts.router)
 app.include_router(admin_content_quality.router)
 app.include_router(admin_tutors.router)
 app.include_router(users.router, prefix="/api", tags=["users"])
@@ -255,10 +299,14 @@ app.include_router(exam.router)
 app.include_router(admin_games_analytics.router)
 app.include_router(admin_exam.router)
 app.include_router(dashboard.router)
-app.include_router(tutors.router, prefix="/api", tags=["tutors"])
+app.include_router(tutors.router, prefix="/api", tags=["tutors"],
+                   dependencies=[Depends(feature_flags.require_feature("tutors"))])
 app.include_router(payments.router)
 app.include_router(learning.student_router)
 app.include_router(learning.router)
+app.include_router(platform.student_router)
+app.include_router(platform.admin_router)
+app.include_router(system.router)
 
 
 # --- Фронтенд ---

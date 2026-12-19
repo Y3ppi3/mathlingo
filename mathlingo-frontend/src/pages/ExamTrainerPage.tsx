@@ -8,6 +8,7 @@
 // (project_vision_design — спокойный тон, без вины).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import FeedbackButton from '../features/feedback/FeedbackButton';
 import ChubzikAssistant, { type ChubzikAssistantHandle } from '../features/assistant/ChubzikAssistant';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -85,7 +86,7 @@ const ExamTrainerPage = () => {
         try {
             const res = await submitExamAnswer(task.id, answer, Date.now() - startedAt, assistantRef.current?.hintsUsed() ?? 0);
             setResult(res);
-            assistantRef.current?.reportAnswer(res.correct);
+            assistantRef.current?.reportAnswer(res.correct, answer);
             if (res.correct) setSolvedNow((n) => n + 1);
         } catch {
             setError('checkFailed');
@@ -224,6 +225,9 @@ const ExamTrainerPage = () => {
                             userId={user?.id ?? null}
                             solvedInSession={solvedNow}
                         />
+                        <div className="mt-3 flex justify-end">
+                            <FeedbackButton refType="exam_task" refId={task.id} />
+                        </div>
                     </div>
                 )}
             </main>
