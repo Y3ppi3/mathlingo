@@ -35,7 +35,7 @@ export function useUser() {
             const message = axiosErr.response?.data?.detail
                 || axiosErr.message
                 || "Не удалось обновить профиль";
-            throw new Error(message);
+            throw new Error(message, { cause: err });
         }
     }, [user, setUser]);
 

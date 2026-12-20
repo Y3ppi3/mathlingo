@@ -141,7 +141,7 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
     };
 
     const launchGameDirectly = (group: TaskGroup) => {
-        let gameType = 'deriv-fall';
+        let gameType: string;
         if (mapSubjectType === 'integrals') {
             gameType = group.difficulty > 3 ? 'math-lab-integrals' : 'integral-builder';
         } else {

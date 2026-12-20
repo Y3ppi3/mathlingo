@@ -550,7 +550,7 @@ const BACK_PROPS: ReadonlySet<MascotActivity> = new Set(['laptop']);
 export function Prop({ kind, c, layer }: { kind: MascotActivity; c: MascotColors; layer: 'back' | 'front' }) {
     if (BACK_PROPS.has(kind) !== (layer === 'back')) return null;
     const o = { stroke: c.outline, strokeWidth: 4, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
-    let body: ReactNode = null;
+    let body: ReactNode;
     switch (kind) {
         case 'book':
             body = (
@@ -681,7 +681,7 @@ export function Prop({ kind, c, layer }: { kind: MascotActivity; c: MascotColors
 
 export function Mark({ kind, c }: { kind: MarkKind; c: MascotColors }) {
     const yl = { stroke: M.yellow, strokeWidth: 6, strokeLinecap: 'round' as const };
-    let body: ReactNode = null;
+    let body: ReactNode;
     switch (kind) {
         case 'sparkle':
             body = <><path d={spark(204, 56, 13)} fill={M.yellow} /><path d={spark(220, 86, 7)} fill={M.yellow} /></>;

@@ -206,7 +206,7 @@ export const buildSeason = (spec: SeasonSpec): Season => {
         try {
             shape = classify(spec.intensity, from, to);
         } catch (error) {
-            throw new Error(`${where}: ${(error as Error).message}.`);
+            throw new Error(`${where}: ${(error as Error).message}.`, { cause: error });
         }
 
         // Дополнительный замер должен реально спасать участок: обе половины
