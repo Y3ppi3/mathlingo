@@ -34,6 +34,59 @@ jobs:
       - name: Static analysis (high severity)
         run: bandit -q -r app main.py -lll
 
+  # Те же тесты на PostgreSQL: часть поведения (DISTINCT по JSON, блокировки
+  # очереди, миграции «с нуля», атомарное восстановление бэкапа, регрессия
+  # воркера) на SQLite не проверяется. Отдельные временные базы создаются на
+  # этом сервисе (tests/pg_isolated.py). Версия сервера = версии клиента
+  # PostgreSQL в образе раннера (pg_dump не работает с более новым сервером).
+  backend-postgres:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mathlingo_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/mathlingo_test
+      PG_BIN: /usr/lib/postgresql/16/bin
+      # Тест атомарного восстановления не пропускается, а падает, если клиента нет.
+      PG_CLIENT_REQUIRED: "1"
+    defaults:
+      run:
+        working-directory: mathlingo-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: mathlingo-backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: PostgreSQL client (pg_dump, pg_restore, psql) matches server major
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends postgresql-client-16
+          for tool in pg_dump pg_restore psql; do
+            if [ ! -x "$PG_BIN/$tool" ]; then
+              echo "::error::$PG_BIN/$tool не найден — тест восстановления не может выполниться"; exit 1
+            fi
+          done
+          server_major=$("$PG_BIN/psql" "$TEST_DATABASE_URL" -tAc "show server_version_num" | awk '{print int($1/10000)}')
+          for tool in pg_dump pg_restore psql; do
+            client_major=$("$PG_BIN/$tool" --version | awk 'NR==1{split($3, v, "."); print v[1]}')
+            echo "$tool: $client_major, server: $server_major"
+            if [ "$client_major" != "$server_major" ]; then
+              echo "::error::$tool $client_major не совпадает с сервером PostgreSQL $server_major"; exit 1
+            fi
+          done
+      - run: pytest -q -rs
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
