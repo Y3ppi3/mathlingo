@@ -55,6 +55,12 @@ config.json
 # Дамп и отладочный лог бэкенда: локальные артефакты, в репозитории им не место.
 mathlingo-backend/debug.log
 mathlingo-backend/backup.sql
+# Резервные копии scripts/backup.py (docs/BACKUP_RESTORE.md): содержат данные учеников.
+backups/
+mathlingo_*.dump
+mathlingo_*.dump.enc
+mathlingo_*.dump*.json
+restore-results.jsonl
 
 # Рабочее окружение Claude Code: настройки и навыки локальны для машины.
 .claude/
