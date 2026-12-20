@@ -48,7 +48,8 @@
     "ai": "人工智能",
     "feedback": "用户反馈",
     "flags": "功能开关",
-    "system": "系统"
+    "system": "系统",
+    "security": "登录安全"
   },
   "role": {
     "superadmin": "超级管理员",

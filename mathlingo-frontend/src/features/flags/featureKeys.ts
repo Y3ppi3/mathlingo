@@ -1,0 +1,8 @@
+// Ключи флагов, которые видит интерфейс ученика, и значения по умолчанию.
+export type FeatureKey = 'ai_assistant' | 'tutors' | 'leaderboard' | 'registration' | 'experimental_games' | 'adaptive_learning' | 'experimental_sections' | 'maintenance_mode';
+
+/** Совпадает с default в app/services/feature_flags.py (тест features.test.ts сверяет). */
+export const FALLBACK: Record<FeatureKey, boolean> = {
+    ai_assistant: false, tutors: true, leaderboard: true, registration: true,
+    experimental_games: false, adaptive_learning: false, experimental_sections: false, maintenance_mode: false,
+};

@@ -24,3 +24,5 @@ redis==8.1.0
 httpx==0.29.0
 cryptography==51.0.1
 certifi==2026.11.20
+# MFA сотрудников (docs/ADMIN_MFA.md): TOTP по RFC 6238, MIT, без зависимостей.
+pyotp==2.9.0

@@ -49,5 +49,10 @@
   "maintenance": {
     "text": "Wartungsarbeiten laufen. Die Lernbereiche sind bald wieder verfügbar.",
     "retry": "Aktualisieren"
+  },
+  "feature": {
+    "title": "Dieser Bereich ist vorübergehend nicht verfügbar",
+    "body": "Die Administratoren haben diesen Bereich ausgeschaltet. Fortschritt und Daten bleiben erhalten — der Bereich kehrt zurück, sobald er wieder eingeschaltet wird.",
+    "home": "Zur Startseite"
   }
 }

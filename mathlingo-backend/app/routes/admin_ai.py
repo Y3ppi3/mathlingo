@@ -4,6 +4,7 @@ AI-конвейер: промпт-шаблоны, заказы генераци�
 выделено из admin.py при разбиении по доменам (R4), см.
 docs/roadmap/product-technical-plan.md.
 """
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -212,3 +213,72 @@ def retry_ai_item(
     db.commit()
     db.refresh(order)
     return order
+
+
+def _cancel_items(db: Session, order: AIGenerationOrder, items) -> dict:
+    """pending → cancelled сразу (условный UPDATE: воркер мог успеть захватить);
+    processing → cancel_requested (воркер проверит между шагами). Квота
+    возвращается только за задания, отменённые до начала обработки."""
+    from sqlalchemy import update as sa_update
+    now = datetime.utcnow()
+    cancelled = requested = 0
+    for it in items:
+        if it.status == "pending":
+            res = db.execute(sa_update(AIGenerationItem)
+                             .where(AIGenerationItem.id == it.id, AIGenerationItem.status == "pending")
+                             .values(status="cancelled", failure_reason="Отменено администратором до начала обработки",
+                                     cancel_requested=True, finished_at=now)
+                             .execution_options(synchronize_session=False))
+            if res.rowcount == 1:
+                cancelled += 1
+                continue
+            db.refresh(it)
+        if it.status == "processing" and not it.cancel_requested:
+            res = db.execute(sa_update(AIGenerationItem)
+                             .where(AIGenerationItem.id == it.id, AIGenerationItem.status == "processing")
+                             .values(cancel_requested=True)
+                             .execution_options(synchronize_session=False))
+            requested += res.rowcount
+    db.commit()
+    refunded = bool(cancelled) and ai_quota.refund(db, order.requested_by_admin_id, cancelled)
+    open_left = db.query(AIGenerationItem).filter(AIGenerationItem.order_id == order.id,
+                                                  AIGenerationItem.status.in_(("pending", "processing"))).count()
+    if open_left == 0 and order.status in ("queued", "processing"):
+        has_ready = db.query(AIGenerationItem).filter(AIGenerationItem.order_id == order.id,
+                                                      AIGenerationItem.status == "ready").count()
+        order.status = "completed" if has_ready else "cancelled"
+        order.finished_at = now
+        db.commit()
+    return {"cancelled": cancelled, "cancel_requested": requested, "quota_refunded": cancelled if refunded else 0}
+
+
+def _gateway_order(db: Session, order_id: int) -> AIGenerationOrder:
+    order = db.query(AIGenerationOrder).filter(AIGenerationOrder.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Заказ не найден")
+    if order.provider != "gateway":
+        raise HTTPException(status_code=409, detail="Отмена доступна только для заказов через AI-шлюз")
+    return order
+
+
+@router.post("/ai/orders/{order_id}/items/{item_id}/cancel")
+def cancel_ai_item(order_id: int, item_id: int, db: Session = Depends(get_db),
+                   current_admin: Admin = Depends(CAN_MANAGE_CONTENT)):
+    """Отменить элемент. Повторный вызов безопасен (идемпотентен)."""
+    order = _gateway_order(db, order_id)
+    item = db.query(AIGenerationItem).filter_by(id=item_id, order_id=order_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Элемент не найден")
+    if item.status not in ("pending", "processing", "cancelled"):
+        raise HTTPException(status_code=409, detail="Элемент уже обработан — отменять нечего")
+    return _cancel_items(db, order, [item])
+
+
+@router.post("/ai/orders/{order_id}/cancel")
+def cancel_ai_order(order_id: int, db: Session = Depends(get_db),
+                    current_admin: Admin = Depends(CAN_MANAGE_CONTENT)):
+    """Отменить все незавершённые элементы заказа."""
+    order = _gateway_order(db, order_id)
+    items = db.query(AIGenerationItem).filter(AIGenerationItem.order_id == order_id,
+                                              AIGenerationItem.status.in_(("pending", "processing"))).all()
+    return _cancel_items(db, order, items)

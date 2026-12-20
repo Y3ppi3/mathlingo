@@ -5,6 +5,7 @@ import { BrowserRouter } from "react-router-dom";
 import "./index.css";
 import App from "./App";
 import { AuthProvider } from "./context/AuthContext";
+import { FeaturesProvider } from "./features/flags/FeaturesContext";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./context/ThemeContext";
 import { initI18n } from "./i18n/config";
@@ -37,18 +38,20 @@ function render() {
                 <ThemeProvider>
                     <AuthProvider>
                         <LocaleProvider>
-                            <MascotPreferencesProvider>
-                                <MascotJourneyProvider>
-                                    <CookieConsentProvider>
-                                        <ErrorBoundary>
-                                            <App />
-                                            {AndroidPlatformBridge && (
-                                                <Suspense fallback={null}><AndroidPlatformBridge /></Suspense>
-                                            )}
-                                        </ErrorBoundary>
-                                    </CookieConsentProvider>
-                                </MascotJourneyProvider>
-                            </MascotPreferencesProvider>
+                            <FeaturesProvider>
+                                <MascotPreferencesProvider>
+                                    <MascotJourneyProvider>
+                                        <CookieConsentProvider>
+                                            <ErrorBoundary>
+                                                <App />
+                                                {AndroidPlatformBridge && (
+                                                    <Suspense fallback={null}><AndroidPlatformBridge /></Suspense>
+                                                )}
+                                            </ErrorBoundary>
+                                        </CookieConsentProvider>
+                                    </MascotJourneyProvider>
+                                </MascotPreferencesProvider>
+                            </FeaturesProvider>
                         </LocaleProvider>
                     </AuthProvider>
                 </ThemeProvider>

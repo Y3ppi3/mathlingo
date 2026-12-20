@@ -291,7 +291,14 @@
     "unparsedOne": "未解析",
     "parsed": "解析出的答案",
     "rate": "讲解评分：",
-    "rateN": "评分 {{n}}"
+    "rateN": "评分 {{n}}",
+    "stop": "停止",
+    "stopping": "正在停止…",
+    "stoppingNote": "已请求停止。已发送给服务商的请求会等待其响应——它们可能已经计费。",
+    "cancelledNote": "运行已停止。未执行的请求：{{n}}。停止后收到的回答已保留并标注。",
+    "afterCancel": "停止后收到",
+    "skipped": "未执行",
+    "stoppedCell": "已停止"
   },
   "usage": {
     "title": "费用与限额",
@@ -315,7 +322,23 @@
     "costUnknown": "无价格：{{n}}",
     "note": "请与提供商账单核对总额：此处按报告的 token 计算。",
     "counters": "限额计数（当前周期）",
-    "counterLine": "请求 {{requests}}，预留 {{reserved}}，费用 {{cost}}"
+    "counterLine": "请求 {{requests}}，预留 {{reserved}}，费用 {{cost}}",
+    "periods": {
+      "today": "今天",
+      "7d": "7 天",
+      "30d": "30 天",
+      "month": "本月",
+      "custom": "自定义时间段"
+    },
+    "from": "从",
+    "to": "至",
+    "rangeNote": "时间段 {{from}} — {{to}}，按 UTC 自然日计算（与限额边界一致）。图表不含测试适配器。",
+    "chartRequests": "每日请求数",
+    "chartCost": "每日已知费用",
+    "fallbackShare": "来自备用模型的回答：{{pct}}%（{{n}}）。",
+    "mixedCurrency": "存在多种货币的支出——图表仅显示 {{currency}}",
+    "tableView": "按日表格",
+    "fallback": "来自备用模型"
   },
   "limits": {
     "title": "限额",
@@ -331,7 +354,11 @@
     "global_daily_cost": "每日支出",
     "global_monthly_cost": "每月支出",
     "emptyNoLimit": "留空——不限制",
-    "currency": "限额货币"
+    "currency": "限额货币",
+    "belowUsageTitle": "新限额低于本周期已用量",
+    "belowUsage": "“{{name}}”：已用 {{used}}，新限额 {{limit}}——在重置前新请求将被拒绝。",
+    "belowUsageStudents": "今天已达到或超过新限额 {{limit}} 的学生：{{n}}——重置前他们无法使用 AI 提示（内置提示仍可用）。",
+    "saveAnyway": "仍然保存"
   },
   "logs": {
     "title": "请求日志",
@@ -349,5 +376,37 @@
       "denied": "已拒绝",
       "skipped": "已跳过"
     }
+  },
+  "meter": {
+    "title": "当前限额",
+    "subtitle": "MathLingo 的限额，服务器在调用服务商之前检查。这不是 ChatGPT、Claude 等订阅配额。",
+    "mine": "我今天的请求（员工限额）",
+    "perPurpose": "每日请求：{{purpose}}",
+    "usedOf": "{{used}} / {{limit}}",
+    "usedNoLimit": "{{used}} · 无限额",
+    "noData": "无数据",
+    "remaining": "剩余 {{n}}",
+    "reserved": "进行中：{{n}}",
+    "reset": "重置于 {{utc}} UTC（你的时间 {{local}}），还有 {{h}} 小时 {{m}} 分钟",
+    "students": "每名学生限额 {{limit}}。今天活跃：{{active}}，达到限额：{{at}}，接近（≥70%）：{{near}}，单人最高用量：{{max}}。",
+    "tokens": "令牌",
+    "tokensLine": "今天 {{day}}，本月 {{month}}（输入 / 输出，按服务商报告）",
+    "noTokenLimit": "无令牌限额",
+    "missingPricing": "无价格的成功请求：{{n}}——其费用未计入",
+    "concurrency": "每个服务器进程最多 {{limit}} 个并发请求。当前所有进程进行中：{{now}}。",
+    "unsupported": "不支持每周限额、令牌预算和按模型限额。",
+    "external": "此处无法获取服务商一侧的限额和余额：请在服务商控制台查看。",
+    "timezone": "日和月按 UTC 计算。",
+    "state": {
+      "none": "尚未使用",
+      "ok": "正常",
+      "warning": "接近限额",
+      "critical": "即将用尽",
+      "exhausted": "已用尽",
+      "unlimited": "无限额",
+      "zero": "已禁止（限额 0）",
+      "unknown": "无数据"
+    },
+    "resetDays": "重置于 {{utc}} UTC（你的时间 {{local}}），还有 {{d}} 天 {{h}} 小时"
   }
 }

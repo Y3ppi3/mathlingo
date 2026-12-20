@@ -24,7 +24,7 @@ import calendar
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Optional, Tuple, Union
+from typing import Optional, Sequence, Tuple, Union
 
 import jwt
 from dotenv import load_dotenv
@@ -134,13 +134,31 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def create_admin_token(admin: Admin) -> str:
+def create_admin_token(admin: Admin, amr: Sequence[str] = ("pwd",), auth_time: Optional[int] = None) -> str:
     # "role": "admin" is the token type marker. The RBAC role is always read
     # from the database (require_role), never trusted from the token.
+    # amr — чем подтверждён вход (pwd, otp, recovery); auth_time — когда
+    # сотрудник последний раз вводил пароль (повторная аутентификация, ADMIN_MFA.md).
     return create_access_token(
-        {"sub": admin.email, "role": "admin"},
+        {"sub": admin.email, "role": "admin", "amr": list(amr),
+         "auth_time": int(auth_time if auth_time is not None else _now().timestamp())},
         expires_delta=timedelta(seconds=ADMIN_SESSION_SECONDS),
     )
+
+
+MFA_PENDING_COOKIE = "ml_admin_mfa"
+MFA_PENDING_SECONDS = 300
+
+
+def create_mfa_pending_token(admin: Admin) -> str:
+    """Промежуточный токен «пароль верен, ждём второй фактор» — не сессия."""
+    return create_access_token({"sub": admin.email, "purpose": "admin_mfa"},
+                               expires_delta=timedelta(seconds=MFA_PENDING_SECONDS))
+
+
+# Пути, доступные сотруднику, которому MFA обязательна, но ещё не включена.
+MFA_ENROLLMENT_PATHS = ("/admin/me", "/admin/logout", "/admin/mfa", "/admin/reauth")
+REAUTH_MAX_AGE_S = int(os.getenv("ADMIN_REAUTH_SECONDS", "900"))
 
 
 def decode_token(token: str) -> dict:
@@ -237,7 +255,35 @@ def get_admin_current_user(request: Request, db: Session = Depends(get_db)) -> A
         raise _unauthorized("Недействительный токен авторизации")
     if not admin.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Аккаунт деактивирован")
+    from app.services import mfa
+    enabled = mfa.is_enabled(db, admin.id)
+    if enabled and not ({"otp", "recovery"} & set(payload.get("amr") or [])):
+        # Сессия выдана без второго фактора, а он у сотрудника включён.
+        raise _unauthorized("Требуется второй фактор")
+    if not enabled and mfa.is_required(admin) and not request.url.path.startswith(MFA_ENROLLMENT_PATHS):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail={"code": "mfa_enrollment_required",
+                                    "message": "Для вашей роли нужна двухфакторная аутентификация — включите её в профиле"})
+    request.state.admin_token_payload = payload
     return admin
+
+
+def assert_recent_auth(request: Request) -> None:
+    """То же, что require_recent_auth, для проверки внутри обработчика (когда
+    чувствительность зависит от тела запроса)."""
+    payload = getattr(request.state, "admin_token_payload", None) or {}
+    auth_time = payload.get("auth_time")
+    if auth_time is None or _now().timestamp() - int(auth_time) > REAUTH_MAX_AGE_S:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail={"code": "reauth_required", "message": "Подтвердите вход, чтобы продолжить"})
+
+
+def require_recent_auth(request: Request, current_admin: Admin = Depends(get_admin_current_user)) -> Admin:
+    """Чувствительное действие: пароль (и второй фактор, если включён) вводился не
+    раньше REAUTH_MAX_AGE_S назад. Иначе 403 reauth_required — интерфейс попросит
+    подтвердить вход (POST /admin/reauth) и повторит действие."""
+    assert_recent_auth(request)
+    return current_admin
 
 
 def require_role(*roles: str):

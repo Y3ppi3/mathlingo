@@ -10,17 +10,18 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
     BarChart3, BookOpen, ClipboardList, Compass, Gamepad2, GraduationCap, LayoutDashboard, LogOut, Map as MapIcon,
-    Activity, Menu, MessageSquareWarning, ScrollText, ShieldCheck, Sparkles, ToggleRight, TrendingUp, UserCog, Users,
+    Activity, KeyRound, Menu, MessageSquareWarning, ScrollText, ShieldCheck, Sparkles, ToggleRight, TrendingUp, UserCog, Users,
     UsersRound, Workflow, X,
 } from 'lucide-react';
 import { adminLogout, getAdminRole, AdminRole } from '../utils/auth';
 import { fetchTutorQueueCounts, TUTOR_QUEUE_CHANGED } from '../api/adminApi';
 import ThemeToggle from '../components/ui/ThemeToggle';
+import ReauthDialog from '../features/adminAuth/ReauthDialog';
 
 type NavKey =
     | 'overview' | 'students' | 'groups' | 'assignments' | 'catalog' | 'maps' | 'scenarios' | 'content'
     | 'adventure' | 'ai' | 'quality' | 'engagement' | 'accounts' | 'tutors' | 'staff' | 'audit'
-    | 'feedback' | 'flags' | 'system';
+    | 'feedback' | 'flags' | 'system' | 'security';
 
 interface Zone {
     path: string;
@@ -66,6 +67,7 @@ const NAV: ZoneGroup[] = [
             { path: 'feedback', key: 'feedback', icon: MessageSquareWarning, roles: ['superadmin', 'content_manager'] },
             { path: 'feature-flags', key: 'flags', icon: ToggleRight, roles: ['superadmin'] },
             { path: 'system', key: 'system', icon: Activity, roles: ['superadmin'] },
+            { path: 'security', key: 'security', icon: KeyRound, roles: null },
         ],
     },
 ];
@@ -183,6 +185,7 @@ const AdminLayout = () => {
                     <div className="max-w-6xl mx-auto px-2 sm:px-4 py-4 sm:py-6">
                         <div className="card-soft overflow-hidden">
                             <Outlet />
+                            <ReauthDialog />
                         </div>
                     </div>
                 </main>

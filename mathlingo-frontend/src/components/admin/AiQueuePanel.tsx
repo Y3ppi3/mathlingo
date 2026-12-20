@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { AxiosError } from 'axios';
 import {
     fetchSubjects, fetchSkills, fetchPromptTemplates, createPromptTemplate,
-    fetchAiOrders, fetchAiOrder, createAiOrder, retryAiItem,
+    fetchAiOrders, fetchAiOrder, createAiOrder, retryAiItem, cancelAiItem, cancelAiOrder, AICancelResult,
     fetchMyAiQuota, fetchAllAiQuotas, setAiQuota,
     Subject, Skill, TaskLevel, TaskAnswerType, PromptTemplate, AIGenerationOrder, AIGenerationOrderDetail, AIQuota,
 } from '../../api/adminApi';
@@ -20,6 +20,7 @@ const ITEM_STATUS_COLOR: Record<string, string> = {
     failed_answer_check: 'bg-cardinal/10 dark:bg-cardinal/20 text-cardinal dark:text-cardinal',
     failed_duplicate: 'bg-cardinal/10 dark:bg-cardinal/20 text-cardinal dark:text-cardinal',
     processing: 'bg-brand/10 dark:bg-brand/20 text-brand dark:text-brand-light',
+    cancelled: 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 line-through',
 };
 const RETRYABLE = new Set(['failed_generation', 'failed_validation', 'failed_answer_check', 'failed_duplicate']);
 const newKey = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9-]/g, '');
@@ -151,7 +152,27 @@ const AiQueuePanel = () => {
         }
     };
 
+    const [cancelNote, setCancelNote] = useState<string | null>(null);
+    const describeCancel = (r: AICancelResult) => [
+        r.cancelled ? `Снято из очереди: ${r.cancelled}${r.quota_refunded ? ` (квота возвращена: ${r.quota_refunded})` : ''}.` : '',
+        r.cancel_requested ? `Остановка запрошена: ${r.cancel_requested} — воркер не создаст черновик; запрос, уже отправленный провайдеру, не прерывается и оплачивается.` : '',
+    ].filter(Boolean).join(' ') || 'Отменять нечего — задания уже обработаны.';
+    const handleCancel = async (itemId?: number) => {
+        if (!selectedOrder) return;
+        if (itemId === undefined && !window.confirm('Отменить все незавершённые задания заказа?')) return;
+        try {
+            const r = itemId === undefined ? await cancelAiOrder(selectedOrder.id) : await cancelAiItem(selectedOrder.id, itemId);
+            setCancelNote(describeCancel(r));
+            setSelectedOrder(await fetchAiOrder(selectedOrder.id));
+            loadMyQuota();
+        } catch (err) {
+            const detail = (err as AxiosError<{ detail?: string }>).response?.data?.detail;
+            setError(typeof detail === 'string' ? detail : 'Не удалось отменить');
+        }
+    };
+
     const openOrder = (id: number) => {
+        setCancelNote(null);
         fetchAiOrder(id).then(setSelectedOrder).catch(() => setError('Не удалось загрузить заказ'));
     };
 
@@ -312,8 +333,12 @@ const AiQueuePanel = () => {
             {selectedOrder && selectedActive && (
                 <p className="text-xs text-gray-500 dark:text-gray-400" role="status">
                     Заказ #{selectedOrder.id} в обработке — статус обновляется автоматически. Если долго нет изменений, проверьте, запущен ли воркер (раздел «Система»).
+                    {selectedOrder.provider === 'gateway' && (
+                        <button type="button" onClick={() => void handleCancel()} className="ml-2 font-semibold text-cardinal hover:underline">Отменить заказ</button>
+                    )}
                 </p>
             )}
+            {cancelNote && <p className="text-xs text-gray-600 dark:text-gray-300" role="status">{cancelNote}</p>}
             {selectedOrder && (
                 <div className="rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
                     <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
@@ -342,6 +367,11 @@ const AiQueuePanel = () => {
                                 <td className="px-4 py-2.5 text-right">
                                     {selectedOrder.provider === 'gateway' && RETRYABLE.has(item.status) && !item.task_id && (
                                         <button type="button" onClick={() => void handleRetry(item.id)} className="text-xs font-semibold text-brand hover:underline">Повторить</button>
+                                    )}
+                                    {selectedOrder.provider === 'gateway' && (item.status === 'pending' || item.status === 'processing') && (
+                                        item.cancel_requested
+                                            ? <span className="text-xs text-gray-500 dark:text-gray-400">Остановка запрошена…</span>
+                                            : <button type="button" onClick={() => void handleCancel(item.id)} className="text-xs font-semibold text-cardinal hover:underline">Отменить</button>
                                     )}
                                 </td>
                             </tr>

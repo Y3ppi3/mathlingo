@@ -165,6 +165,16 @@ def test_daily_user_limit_from_gateway(client, user, setup, db):
     assert ask(client, user, task, level=2).json()["ai_status"] == "limit"
 
 
+def test_deterministic_hint_still_returned_at_daily_limit(client, user, setup, db):
+    """Ученик упёрся в дневной лимит ИИ — встроенная подсказка всё равно приходит."""
+    task, model = setup
+    ai_settings.put(db, "limits", {"per_user_daily_requests": 0}, None)
+    r = ask(client, user, task, level=1)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ai_status"] == "limit" and body["key"] and body["ai_text"] is None
+
+
 def test_log_has_pseudonym_not_user_id(client, user, setup, db):
     task, _ = setup
     ask(client, user, task)

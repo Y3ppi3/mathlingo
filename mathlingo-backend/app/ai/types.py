@@ -71,8 +71,9 @@ RETRYABLE = {"rate_limit", "server", "timeout", "unavailable"}
 
 class ProviderError(Exception):
     """
-    kind: auth | rate_limit | quota | server | timeout | unavailable |
-          bad_response | bad_request | config | cancelled | blocked
+    kind: auth | permission | model_unavailable | rate_limit | quota | server |
+          timeout | unavailable (сеть) | tls | bad_response | bad_request |
+          config | cancelled | blocked — подписи в KIND_LABELS
     message уже очищен от секретов (см. app/ai/redact.py) — его можно писать
     в журнал и показывать администратору.
     """
@@ -93,15 +94,67 @@ class ProviderError(Exception):
         return f"ProviderError({self.kind!r}, status={self.status})"
 
 
-def classify_status(status: int) -> str:
-    if status in (401, 403):
+# Маркеры в теле ответа — только из официальной документации провайдеров
+# (docs/AI_GATEWAY.md, «Классификация ошибок»). Сопоставляются в нижнем регистре.
+QUOTA_MARKERS = (
+    "insufficient_quota",               # OpenAI: 429, исчерпан баланс/квота аккаунта
+    "enforced_spend_limit_reached",     # Anthropic: 429, достигнут месячный лимит расходов
+    "credit balance is too low",        # Anthropic: 400, нет кредитов
+    "insufficient balance",             # DeepSeek: 402
+)
+AUTH_MARKERS = ("api key not valid", "api_key_invalid", "invalid api key", "invalid_api_key")
+MODEL_MARKERS = ("model_not_found", "does not exist", "unknown model", "no such model")
+
+# Человекочитаемые классы — для проверки подключения и журнала.
+KIND_LABELS = {
+    "auth": "Неверный или отозванный ключ",
+    "permission": "Ключу не хватает прав на ресурс",
+    "model_unavailable": "Модель недоступна или не найдена",
+    "rate_limit": "Превышен лимит частоты запросов провайдера",
+    "quota": "Исчерпан баланс, квота или лимит расходов аккаунта",
+    "server": "Ошибка на стороне провайдера",
+    "timeout": "Превышено время ожидания",
+    "unavailable": "Сеть: провайдер недоступен",
+    "tls": "Ошибка TLS (сертификат или рукопожатие)",
+    "config": "Ошибка настройки подключения",
+    "bad_request": "Провайдер отклонил запрос",
+    "bad_response": "Некорректный ответ провайдера",
+    "blocked": "Адрес запрещён политикой безопасности",
+    "cancelled": "Отменено",
+}
+
+
+def classify_status(status: int, body: str = "") -> str:
+    b = (body or "").lower()
+    if any(m in b for m in QUOTA_MARKERS) and status in (400, 402, 403, 429):
+        return "quota"
+    if status == 401:
+        return "auth"
+    if status == 403:
+        return "permission"
+    if status == 404 or (status == 400 and any(m in b for m in MODEL_MARKERS)):
+        return "model_unavailable"
+    if status == 400 and any(m in b for m in AUTH_MARKERS):
         return "auth"
     if status == 429:
         return "rate_limit"
-    if status == 402:  # нет баланса/кредитов (DeepSeek, OpenRouter)
+    if status == 402:  # нет баланса/кредитов (DeepSeek, OpenRouter, Anthropic billing_error)
         return "quota"
     if status in (408, 504):
         return "timeout"
     if status >= 500:  # включая 529 (overloaded) у Anthropic
         return "server"
     return "bad_request"
+
+
+def transport_kind(exc: BaseException) -> str:
+    """tls — сбой проверки сертификата/рукопожатия; иначе unavailable (сеть)."""
+    import ssl
+    seen = 0
+    e: Optional[BaseException] = exc
+    while e is not None and seen < 8:
+        if isinstance(e, ssl.SSLError) or "CERTIFICATE_VERIFY_FAILED" in str(e) or "SSL:" in str(e):
+            return "tls"
+        e = e.__cause__ or e.__context__
+        seen += 1
+    return "unavailable"

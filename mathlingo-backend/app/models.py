@@ -1,4 +1,5 @@
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, DateTime, UniqueConstraint, JSON, Numeric, Date, Text, Index
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import relationship
 from datetime import datetime
 
@@ -24,6 +25,8 @@ class Admin(Base):
     # Tokens issued before this moment are rejected (password change/reset,
     # forced logout). NULL means no invalidation has happened yet.
     token_valid_after = Column(DateTime, nullable=True)
+    # Оформление админки этого сотрудника (app/appearance.py); NULL — не выбиралось.
+    appearance = Column(JSON, nullable=True)
 
 
 # Модель обычного пользователя
@@ -53,6 +56,8 @@ class User(Base):
     mascot_palette = Column(String(24), nullable=True)
     mascot_style = Column(String(24), nullable=True)
     mascot_animations = Column(Boolean, nullable=True)
+    # Оформление интерфейса (app/appearance.py); NULL — не выбиралось.
+    appearance = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     # See Admin.token_valid_after.
     token_valid_after = Column(DateTime, nullable=True)
@@ -301,7 +306,7 @@ class AIGenerationOrder(Base):
     """
     __tablename__ = "ai_generation_orders"
 
-    STATUSES = ("queued", "processing", "completed", "failed")
+    STATUSES = ("queued", "processing", "completed", "failed", "cancelled")
 
     id = Column(Integer, primary_key=True, index=True)
     subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False)
@@ -344,7 +349,7 @@ class AIGenerationItem(Base):
     __tablename__ = "ai_generation_items"
 
     STATUSES = ("pending", "processing", "ready", "failed_generation", "failed_validation",
-                "failed_answer_check", "failed_duplicate")
+                "failed_answer_check", "failed_duplicate", "cancelled")
     MAX_ATTEMPTS = 3
 
     id = Column(Integer, primary_key=True, index=True)
@@ -368,6 +373,12 @@ class AIGenerationItem(Base):
     locked_until = Column(DateTime, nullable=True)
     duplicate_check_result = Column(JSON, nullable=True)
     generation_meta = Column(JSON, nullable=True)  # модель, токены, стоимость, is_test — без текста промпта
+    # Отмена: pending отменяется сразу; для processing ставится флаг, воркер
+    # проверяет его между шагами (запрос, уже ушедший провайдеру, не прерывается).
+    cancel_requested = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    locked_by = Column(String(120), nullable=True)  # id воркера, захватившего задание
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
 
     order = relationship("AIGenerationOrder", back_populates="items")
     task = relationship("Task")
@@ -393,6 +404,26 @@ class AIQuota(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     admin = relationship("Admin")
+
+
+class AdminMFA(Base):
+    """
+    TOTP-фактор сотрудника (docs/ADMIN_MFA.md). Секрет хранится зашифрованным
+    (AES-GCM, связка AI_SECRETS_KEYS, отдельный AAD «admin_mfa:<id>:totp»), коды
+    восстановления — только хэши Argon2. enabled_at = NULL — привязка начата, но
+    не подтверждена кодом (вход не требует второго фактора).
+    """
+    __tablename__ = "admin_mfa"
+
+    id = Column(Integer, primary_key=True)
+    admin_id = Column(Integer, ForeignKey("admins.id", ondelete="CASCADE"), nullable=False, unique=True)
+    secret_enc = Column(String(400), nullable=False)
+    enabled_at = Column(DateTime, nullable=True)
+    last_step = Column(Integer, nullable=False, default=0, server_default="0")  # защита от повтора кода
+    recovery_hashes = Column(JSON, nullable=False, default=list)
+    recovery_version = Column(Integer, nullable=False, default=0, server_default="0")  # условный UPDATE (json без «=»)
+    recovery_generated_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 
 class AuditLog(Base):

@@ -15,6 +15,14 @@ from typing import Any, Dict, Iterator, List, Optional
 from app.ai.providers.base import ProviderAdapter, StreamItem, as_int
 from app.ai.types import ChatRequest, ChatResult, ProviderError, Usage
 
+# Типы ошибок Anthropic (platform.claude.com/docs/en/api/errors) → классы шлюза.
+# Нужны для ошибок посреди потока: там HTTP-статус уже 200.
+STREAM_ERROR_KINDS = {
+    "authentication_error": "auth", "permission_error": "permission", "not_found_error": "model_unavailable",
+    "rate_limit_error": "rate_limit", "billing_error": "quota", "overloaded_error": "server",
+    "api_error": "server", "timeout_error": "timeout", "invalid_request_error": "bad_request",
+}
+
 API_VERSION = "2026-10-21"
 
 
@@ -75,7 +83,9 @@ class AnthropicAdapter(ProviderAdapter):
                 out = as_int((ev.get("usage") or {}).get("output_tokens"))
             elif t == "error":
                 err = ev.get("error") or {}
-                kind = "server" if err.get("type") in ("overloaded_error", "api_error") else "bad_response"
+                kind = STREAM_ERROR_KINDS.get(str(err.get("type")), "bad_response")
+                if (err.get("details") or {}).get("error_code") == "enforced_spend_limit_reached":
+                    kind = "quota"
                 raise self._err(kind, f"Ошибка в потоке: {err.get('type')}")
             elif t == "message_stop":
                 break

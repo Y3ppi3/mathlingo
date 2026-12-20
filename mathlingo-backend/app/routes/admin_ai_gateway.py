@@ -27,13 +27,15 @@ from sqlalchemy.orm import Session
 
 from app.ai import breaker, netguard
 from app.ai import secrets as secretbox
+from app.auth import assert_recent_auth
 from app.ai import settings as ai_settings
 from app.ai.gateway import Actor, AIUnavailable, Gateway, connection_secrets, get_gateway, price_known
 from app.ai.providers import build_adapter
 from app.ai.providers.catalog import get as get_spec
 from app.ai.providers.catalog import validate_params, visible_providers
 from app.ai.redact import redact
-from app.ai.types import ChatMessage, ChatRequest, ProviderError
+from app.services import ai_limits
+from app.ai.types import KIND_LABELS, ChatMessage, ChatRequest, ProviderError
 from app.database import get_db
 from app.models import Admin, AIConnection, AIModel, AIRequestLog, AIRoute, AIUsageCounter
 from app.routes._admin_rbac import CAN_MANAGE_AI, CAN_VIEW_AI
@@ -256,8 +258,10 @@ def list_connections(include_archived: bool = False, db: Session = Depends(get_d
 
 
 @router.post("/connections", status_code=201)
-def create_connection(body: ConnectionIn, db: Session = Depends(get_db),
+def create_connection(body: ConnectionIn, request: Request, db: Session = Depends(get_db),
                       current_admin: Admin = Depends(CAN_MANAGE_AI)):
+    if any((v or "").strip() for v in body.secrets.values()):
+        assert_recent_auth(request)  # ввод ключа — чувствительное действие (docs/ADMIN_MFA.md)
     spec = get_spec(body.provider)
     if spec is None:
         raise HTTPException(422, "Неизвестный провайдер")
@@ -272,8 +276,10 @@ def create_connection(body: ConnectionIn, db: Session = Depends(get_db),
 
 
 @router.patch("/connections/{conn_id}")
-def update_connection(conn_id: int, body: ConnectionPatch, db: Session = Depends(get_db),
+def update_connection(conn_id: int, body: ConnectionPatch, request: Request, db: Session = Depends(get_db),
                       current_admin: Admin = Depends(CAN_MANAGE_AI)):
+    if body.clear_secrets or any((v or "").strip() for v in body.secrets.values()):
+        assert_recent_auth(request)  # замена или удаление ключа
     c = _get_conn(db, conn_id)
     spec = get_spec(c.provider)
     if c.status == "archived" and body.status != "active":
@@ -331,14 +337,16 @@ def test_connection(conn_id: int, db: Session = Depends(get_db), current_admin: 
         adapter = _adapter_for(c, gateway)
         result = adapter.test_connection()
         ok, message = result.get("ok"), result.get("note") or f"Доступно моделей: {result.get('models')}"
+        kind = None
     except ProviderError as e:
-        ok, message = False, f"{e.kind}: {e.message}"
+        kind = e.kind
+        ok, message = False, f"{e.kind} — {KIND_LABELS.get(e.kind, e.kind)}: {e.message}"
     finally:
         if adapter is not None:
             adapter.ctx.http.close()
     c.last_test_at, c.last_test_ok, c.last_test_message = _now(), ok, redact(message)[:500]
     db.commit()
-    return {"ok": ok, "message": c.last_test_message, "checked_at": c.last_test_at}
+    return {"ok": ok, "kind": kind, "message": c.last_test_message, "checked_at": c.last_test_at}
 
 
 @router.get("/connections/{conn_id}/remote-models")
@@ -350,7 +358,7 @@ def remote_models(conn_id: int, db: Session = Depends(get_db), current_admin: Ad
         adapter = _adapter_for(c, gateway)
         items = adapter.list_models()
     except ProviderError as e:
-        raise HTTPException(502, f"{e.kind}: {redact(e.message)}")
+        raise HTTPException(502, f"{e.kind} — {KIND_LABELS.get(e.kind, e.kind)}: {redact(e.message)}")
     finally:
         if adapter is not None:
             adapter.ctx.http.close()
@@ -359,8 +367,10 @@ def remote_models(conn_id: int, db: Session = Depends(get_db), current_admin: Ad
 
 
 @router.post("/secrets/rotate")
-def rotate_secrets(db: Session = Depends(get_db), current_admin: Admin = Depends(CAN_MANAGE_AI)):
-    """Перешифровать все секреты активным ключом (после добавления нового ключа в AI_SECRETS_KEYS)."""
+def rotate_secrets(request: Request, db: Session = Depends(get_db), current_admin: Admin = Depends(CAN_MANAGE_AI)):
+    """Перешифровать все секреты активным ключом (после добавления нового ключа в AI_SECRETS_KEYS):
+    ключи подключений AI и секреты MFA сотрудников."""
+    assert_recent_auth(request)
     st = secretbox.status()
     if not st["configured"]:
         raise HTTPException(409, "Шифрование секретов не настроено")
@@ -377,7 +387,14 @@ def rotate_secrets(db: Session = Depends(get_db), current_admin: Admin = Depends
                 failed += 1
         c.secrets = enc
     db.commit()
-    return {"rotated": rotated, "failed": failed, "active_version": st["active_version"]}
+    from app.services import mfa
+    try:
+        mfa_rotated = mfa.reencrypt_all(db)
+    except secretbox.SecretsUnavailable:
+        db.rollback()
+        mfa_rotated, failed = 0, failed + 1
+    return {"rotated": rotated + mfa_rotated, "mfa_rotated": mfa_rotated, "failed": failed,
+            "active_version": st["active_version"]}
 
 
 # ------------------------------------------------------------------ модели
@@ -507,6 +524,19 @@ def put_settings(key: str, body: Dict[str, Any], db: Session = Depends(get_db),
         raise HTTPException(422, str(e))
 
 
+@router.get("/limits")
+def limits_status(db: Session = Depends(get_db), current_admin: Admin = Depends(CAN_VIEW_AI)):
+    """Расход по каждому действующему лимиту, сброс (UTC) и явные «нет данных» (docs/AI_LIMITS.md)."""
+    return ai_limits.status(db, current_admin.id)
+
+
+@router.post("/limits/preview")
+def limits_preview(body: Dict[str, Any], db: Session = Depends(get_db),
+                   current_admin: Admin = Depends(CAN_MANAGE_AI)):
+    """Какие из предлагаемых лимитов ниже уже израсходованного — до сохранения."""
+    return {"warnings": ai_limits.warnings_for(db, body, current_admin.id)}
+
+
 # ------------------------------------------------------------------ тестирование
 @router.post("/test")
 def test_model(body: TestIn, db: Session = Depends(get_db), current_admin: Admin = Depends(CAN_MANAGE_AI),
@@ -535,6 +565,7 @@ def test_model(body: TestIn, db: Session = Depends(get_db), current_admin: Admin
 # ------------------------------------------------------------------ расходы и журнал
 @router.get("/usage")
 def usage(days: int = Query(30, ge=1, le=366), group_by: str = Query("model", pattern="^(model|provider|purpose|day)$"),
+          date_from: Optional[date] = Query(None), date_to: Optional[date] = Query(None),
           db: Session = Depends(get_db), current_admin: Admin = Depends(CAN_MANAGE_AI)):
     """
     Агрегаты по журналу; строки тестового адаптера (is_test) — отдельно от реальных.
@@ -543,7 +574,18 @@ def usage(days: int = Query(30, ge=1, le=366), group_by: str = Query("model", pa
     токенах. cost — сумма известных стоимостей; cost_unknown — число
     успешных запросов без цены.
     """
-    since = _now() - timedelta(days=days)
+    # Явный диапазон — календарные сутки UTC (те же границы, что у счётчиков
+    # лимитов); иначе — скользящие `days` суток (прежнее поведение).
+    until = None
+    if date_from or date_to:
+        d_to = date_to or _now().date()
+        d_from = date_from or d_to
+        if d_from > d_to or (d_to - d_from).days > 366:
+            raise HTTPException(422, "Некорректный период")
+        since = datetime(d_from.year, d_from.month, d_from.day)
+        until = datetime(d_to.year, d_to.month, d_to.day) + timedelta(days=1)
+    else:
+        since = _now() - timedelta(days=days)
     key = {"model": AIRequestLog.model, "provider": AIRequestLog.provider, "purpose": AIRequestLog.purpose,
            "day": func.date(AIRequestLog.created_at)}[group_by]
     ok = AIRequestLog.status == "ok"
@@ -558,7 +600,9 @@ def usage(days: int = Query(30, ge=1, le=366), group_by: str = Query("model", pa
         func.sum(case((ok & AIRequestLog.cost_known.is_(False), 1), else_=0)),
         func.avg(case((ok, AIRequestLog.latency_ms), else_=None)),
         AIRequestLog.is_test,
-    ).filter(AIRequestLog.created_at >= since).group_by(key, AIRequestLog.currency, AIRequestLog.is_test) \
+        func.sum(case((ok & (AIRequestLog.hop > 0), 1), else_=0)),
+    ).filter(AIRequestLog.created_at >= since, *( [AIRequestLog.created_at < until] if until else [])) \
+        .group_by(key, AIRequestLog.currency, AIRequestLog.is_test) \
         .order_by(AIRequestLog.is_test, key).all()
     day, month = (f"day:{_now():%Y-%m-%d}", f"month:{_now():%Y-%m}")
     counters = db.query(AIUsageCounter).filter(AIUsageCounter.scope == "global",
@@ -572,7 +616,10 @@ def usage(days: int = Query(30, ge=1, le=366), group_by: str = Query("model", pa
                   "ok_without_usage": int(r[7] or 0), "cost": str(r[8]) if r[8] is not None else None,
                   "ok_cost_unknown": int(r[9] or 0), "avg_latency_ms": int(r[10]) if r[10] is not None else None,
                   # Строки тестового адаптера: числа токенов — оценка mock, не данные провайдера.
-                  "is_test": bool(r[11])} for r in rows],
+                  "is_test": bool(r[11]),
+                  # успешные ответы не с первой модели цепочки
+                  "fallback_ok": int(r[12] or 0)} for r in rows],
+        "range": {"from": since.isoformat() + "Z", "to": (until or _now()).isoformat() + "Z", "timezone": "UTC"},
         "counters": {c.period_key: {"requests": c.requests, "reserved_requests": c.reserved_requests,
                                     "cost_charged": str(c.cost), "reserved_cost": str(c.reserved_cost)}
                      for c in counters},

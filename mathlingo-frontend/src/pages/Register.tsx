@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { GraduationCap, BookOpen, ArrowRight, ArrowLeft } from "lucide-react";
-import { registerUser } from "../api/studentApi";
+import { api, registerUser } from "../api/studentApi";
 import Chubzik from "../components/mascot/Chubzik";
 import { MascotAnchor } from "../features/mascot/journey/MascotJourney";
 import { useTranslation } from "react-i18next";
@@ -22,6 +22,16 @@ function Register() {
     const [message, setMessage] = useState("");
     const [isError, setIsError] = useState(false);
     const { t } = useTranslation('auth');
+    // Флаг registration (docs/FEATURE_FLAGS.md): публичный статус без деталей
+    // системы. Не ответил — форму не прячем: сервер всё равно проверит сам.
+    const [closed, setClosed] = useState(false);
+    useEffect(() => {
+        let alive = true;
+        api.get('/api/public/status')
+            .then((r) => { if (alive && r.data?.registration === false) setClosed(true); })
+            .catch(() => {});
+        return () => { alive = false; };
+    }, []);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setForm({ ...form, [e.target.name]: e.target.value });
@@ -38,7 +48,11 @@ function Register() {
             console.log("Ответ от API:", data);
             setMessage(t("register.success"));
         } catch (error: unknown) {
-            if (error instanceof Error) {
+            const detail = (error as { response?: { data?: { detail?: { code?: string } } } })?.response?.data?.detail;
+            if (detail && typeof detail === 'object' && detail.code === 'registration_closed') {
+                setClosed(true);
+                setMessage(t("register.closedTitle"));
+            } else if (error instanceof Error) {
                 console.error("Ошибка регистрации:", error.message);
                 setMessage(error.message);
             } else {
@@ -97,6 +111,13 @@ function Register() {
                             {t("register.step", { step, total: 2 })}
                         </p>
                     </div>
+
+                    {closed && (
+                        <div role="status" data-testid="registration-closed" className="mb-6 rounded-2xl border-2 border-fox/30 bg-fox/10 px-4 py-3 text-center text-sm text-gray-800 dark:text-gray-100">
+                            <p className="font-bold">{t("register.closedTitle")}</p>
+                            <p className="mt-1">{t("register.closedBody")}</p>
+                        </div>
+                    )}
 
                     {/* Прогресс-бар */}
                     <div className="flex gap-2 mb-8">
@@ -234,7 +255,8 @@ function Register() {
                                 </button>
                                 <button
                                     type="submit"
-                                    className="btn-3d flex-1 bg-brand hover:bg-brand-dark border-brand-deep text-white text-base py-3 focus-visible:ring-brand-light"
+                                    disabled={closed}
+                                    className="btn-3d flex-1 disabled:opacity-50 disabled:cursor-not-allowed bg-brand hover:bg-brand-dark border-brand-deep text-white text-base py-3 focus-visible:ring-brand-light"
                                 >
                                     {t("register.submit")}
                                 </button>

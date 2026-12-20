@@ -4,6 +4,7 @@ import { JSX, lazy, Suspense } from "react";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import FeatureGate from "./features/flags/FeatureGate";
 import Dashboard from "./pages/Dashboard";
 import LogoutPage from "./pages/LogoutPage";
 import AdventureMapPage from "./pages/AdventureMapPage";
@@ -106,6 +107,7 @@ const AiLogs = lazy(() => import("./components/admin/ai/AiLogs"));
 const FeatureFlagsPanel = lazy(() => import("./components/admin/platform/FeatureFlagsPanel"));
 const FeedbackInboxPanel = lazy(() => import("./components/admin/platform/FeedbackInboxPanel"));
 const SystemPanel = lazy(() => import("./components/admin/platform/SystemPanel"));
+const SecurityPanel = lazy(() => import("./components/admin/platform/SecurityPanel"));
 const QualityPanel = lazy(() => import("./components/admin/QualityPanel"));
 const GamesAnalyticsPanel = lazy(() => import("./components/admin/GamesAnalyticsPanel"));
 const GameScenariosPanel = lazy(() => import("./components/admin/GameScenariosPanel"));
@@ -289,7 +291,7 @@ function AppRoutes() {
                 path="/tutors"
                 element={
                     <ProtectedRoute>
-                        <TutorsMarketplacePage />
+                        <FeatureGate feature="tutors"><TutorsMarketplacePage /></FeatureGate>
                     </ProtectedRoute>
                 }
             />
@@ -297,7 +299,7 @@ function AppRoutes() {
                 path="/tutors/me"
                 element={
                     <ProtectedRoute>
-                        <TutorDashboardPage />
+                        <FeatureGate feature="tutors"><TutorDashboardPage /></FeatureGate>
                     </ProtectedRoute>
                 }
             />
@@ -305,7 +307,7 @@ function AppRoutes() {
                 path="/tutors/students/:studentId"
                 element={
                     <ProtectedRoute>
-                        <TutorStudentProgressPage />
+                        <FeatureGate feature="tutors"><TutorStudentProgressPage /></FeatureGate>
                     </ProtectedRoute>
                 }
             />
@@ -313,7 +315,7 @@ function AppRoutes() {
                 path="/tutors/material/:id"
                 element={
                     <ProtectedRoute>
-                        <TutorMaterialPage />
+                        <FeatureGate feature="tutors"><TutorMaterialPage /></FeatureGate>
                     </ProtectedRoute>
                 }
             />
@@ -339,7 +341,7 @@ function AppRoutes() {
                 path="/games/leaderboard"
                 element={
                     <ProtectedRoute>
-                        <LeaderboardPage />
+                        <FeatureGate feature="leaderboard"><LeaderboardPage /></FeatureGate>
                     </ProtectedRoute>
                 }
             />
@@ -419,6 +421,7 @@ function AppRoutes() {
                 <Route path="feature-flags" element={<FeatureFlagsPanel />} />
                 <Route path="feedback" element={<FeedbackInboxPanel />} />
                 <Route path="system" element={<SystemPanel />} />
+                <Route path="security" element={<SecurityPanel />} />
             </Route>
 
             {/* Любой не совпавший путь — дружелюбная 404, а не пустой экран */}

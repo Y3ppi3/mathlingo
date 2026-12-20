@@ -291,7 +291,14 @@
     "unparsedOne": "unparsed",
     "parsed": "Parsed answer",
     "rate": "Explanation rating:",
-    "rateN": "Rating {{n}}"
+    "rateN": "Rating {{n}}",
+    "stop": "Stop",
+    "stopping": "Stopping…",
+    "stoppingNote": "Stop requested. Requests already sent to the provider wait for their answer — they may have been billed.",
+    "cancelledNote": "Run stopped. Requests not made: {{n}}. Answers that arrived after the stop are kept and marked.",
+    "afterCancel": "arrived after stop",
+    "skipped": "not run",
+    "stoppedCell": "stopped"
   },
   "usage": {
     "title": "Costs and limits",
@@ -315,7 +322,23 @@
     "costUnknown": "no price: {{n}}",
     "note": "Reconcile totals with the provider's invoice: this is a calculation from reported tokens.",
     "counters": "Limit counters (current period)",
-    "counterLine": "requests {{requests}}, reserved {{reserved}}, cost {{cost}}"
+    "counterLine": "requests {{requests}}, reserved {{reserved}}, cost {{cost}}",
+    "periods": {
+      "today": "Today",
+      "7d": "7 days",
+      "30d": "30 days",
+      "month": "Current month",
+      "custom": "Custom range"
+    },
+    "from": "From",
+    "to": "To",
+    "rangeNote": "Range {{from}} — {{to}}, calendar days in UTC (same boundaries as the limits). The test adapter is excluded from the charts.",
+    "chartRequests": "Requests per day",
+    "chartCost": "Known cost per day",
+    "fallbackShare": "Answers from a fallback model: {{pct}}% ({{n}}).",
+    "mixedCurrency": "spend in several currencies — the chart shows {{currency}} only",
+    "tableView": "Daily table",
+    "fallback": "From fallback"
   },
   "limits": {
     "title": "Limits",
@@ -331,7 +354,11 @@
     "global_daily_cost": "Spending per day",
     "global_monthly_cost": "Spending per month",
     "emptyNoLimit": "empty — no limit",
-    "currency": "Limit currency"
+    "currency": "Limit currency",
+    "belowUsageTitle": "The new limit is below what has already been used this period",
+    "belowUsage": "“{{name}}”: {{used}} used, new limit {{limit}} — new requests will be refused until the reset.",
+    "belowUsageStudents": "Students who have already reached or exceeded the new limit of {{limit}} today: {{n}} — AI hints are unavailable to them until the reset (built-in hints keep working).",
+    "saveAnyway": "Save anyway"
   },
   "logs": {
     "title": "Request log",
@@ -349,5 +376,37 @@
       "denied": "denied",
       "skipped": "skipped"
     }
+  },
+  "meter": {
+    "title": "Limits now",
+    "subtitle": "MathLingo limits that the server checks before calling a provider. These are not ChatGPT, Claude or other subscription quotas.",
+    "mine": "My requests today (per-staff limit)",
+    "perPurpose": "Requests per day: {{purpose}}",
+    "usedOf": "{{used}} of {{limit}}",
+    "usedNoLimit": "{{used}} · no limit",
+    "noData": "no data",
+    "remaining": "{{n}} left",
+    "reserved": "in progress: {{n}}",
+    "reset": "resets {{utc}} UTC ({{local}} your time), in {{h}} h {{m}} min",
+    "students": "Limit {{limit}} per student. Active today: {{active}}, reached the limit: {{at}}, close (≥70%): {{near}}, highest single use: {{max}}.",
+    "tokens": "Tokens",
+    "tokensLine": "today {{day}}, this month {{month}} (input / output, as reported by providers)",
+    "noTokenLimit": "No token limit",
+    "missingPricing": "successful requests without a price: {{n}} — their cost is not counted",
+    "concurrency": "Limit of {{limit}} concurrent requests per server process. In progress across all processes now: {{now}}.",
+    "unsupported": "Weekly limits, token budgets and per-model limits are not supported.",
+    "external": "Provider-side limits and balance are not available here: check them in the provider's console.",
+    "timezone": "Days and months are counted in UTC.",
+    "state": {
+      "none": "Not used yet",
+      "ok": "Normal",
+      "warning": "Approaching the limit",
+      "critical": "Almost exhausted",
+      "exhausted": "Exhausted",
+      "unlimited": "No limit",
+      "zero": "Blocked (limit 0)",
+      "unknown": "No data"
+    },
+    "resetDays": "resets {{utc}} UTC ({{local}} your time), in {{d}} d {{h}} h"
   }
 }

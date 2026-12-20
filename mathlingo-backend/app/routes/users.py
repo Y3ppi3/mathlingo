@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 from typing import Optional
+from app.appearance import AppearanceIn
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.database import get_db
@@ -115,6 +116,7 @@ def get_current_user_info(user: User = Depends(get_current_user)):
         "level": user.level,
         "locale": user.locale,
         "mascot": _mascot_payload(user),
+        "appearance": user.appearance,
     }
 
 
@@ -162,6 +164,26 @@ def set_my_locale(
     db.commit()
     db.refresh(user)
     return {"locale": user.locale}
+
+
+@router.put("/me/appearance")
+def set_my_appearance(
+        data: AppearanceIn,
+        user: User = Depends(get_current_user),
+        db: Session = Depends(get_db),
+):
+    """Оформление интерфейса ученика. Меняет только это поле."""
+    user.appearance = data.model_dump()
+    db.commit()
+    return {"appearance": user.appearance}
+
+
+@router.delete("/me/appearance")
+def clear_my_appearance(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Вернуть «не выбиралось» (NULL): снова действуют настройки устройства."""
+    user.appearance = None
+    db.commit()
+    return {"appearance": None}
 
 
 class UserProfileUpdate(BaseModel):

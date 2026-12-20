@@ -13,7 +13,7 @@ import httpx
 
 from app.ai.providers.catalog import ProviderSpec
 from app.ai.redact import redact
-from app.ai.types import ChatRequest, ChatResult, ProviderError, classify_status
+from app.ai.types import ChatRequest, ChatResult, ProviderError, classify_status, transport_kind
 
 MAX_RESPONSE_BYTES = 2_000_000
 
@@ -78,7 +78,7 @@ class ProviderAdapter:
                 body = resp.read()[:600].decode("utf-8", "replace")
             except Exception:
                 body = ""
-            raise self._err(classify_status(resp.status_code), f"HTTP {resp.status_code}: {body}", resp.status_code, retry_after)
+            raise self._err(classify_status(resp.status_code, body), f"HTTP {resp.status_code}: {body}", resp.status_code, retry_after)
 
     def _request(self, method: str, url: str, *, headers: Dict[str, str], json_body: Any = None,
                  data: Any = None, timeout: float = 30.0) -> Any:
@@ -89,7 +89,7 @@ class ProviderAdapter:
         except httpx.TimeoutException:
             raise self._err("timeout", f"Превышено время ожидания ({timeout:.0f} с)")
         except httpx.HTTPError as e:
-            raise self._err("unavailable", f"Сетевая ошибка: {type(e).__name__}: {e}")
+            raise self._err(transport_kind(e), f"Сетевая ошибка: {type(e).__name__}: {e}")
         self._raise_for(resp)
         if len(resp.content) > MAX_RESPONSE_BYTES:
             raise self._err("bad_response", "Слишком большой ответ провайдера")
@@ -125,7 +125,7 @@ class ProviderAdapter:
         except httpx.TimeoutException:
             raise self._err("timeout", f"Превышено время ожидания потока ({timeout:.0f} с)")
         except httpx.HTTPError as e:
-            raise self._err("unavailable", f"Сетевая ошибка потока: {type(e).__name__}: {e}")
+            raise self._err(transport_kind(e), f"Сетевая ошибка потока: {type(e).__name__}: {e}")
 
 
 def as_int(value: Any) -> Optional[int]:

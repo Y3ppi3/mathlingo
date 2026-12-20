@@ -43,7 +43,7 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # the flow. Login CSRF is limited by SameSite=strict and the Origin check below.
 CSRF_EXEMPT_PATHS = {
     "/api/login/", "/api/register/", "/api/logout/",
-    "/admin/login", "/admin/logout",
+    "/admin/login", "/admin/login/mfa", "/admin/logout",
     "/api/password-reset/request", "/api/password-reset/confirm",
 }
 

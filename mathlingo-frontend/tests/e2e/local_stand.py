@@ -58,6 +58,15 @@ from app.services.content_pack import import_pack  # noqa: E402
 
 Base.metadata.create_all(engine)
 
+# Схема построена из текущих моделей = голова миграций. Помечаем её так, чтобы
+# «Система» и воркер (python -m app.worker сверяет ревизию) видели совместимую
+# схему, а не «не инициализирована». Уже размеченную базу не трогаем.
+from sqlalchemy import inspect as _inspect  # noqa: E402
+if not _inspect(engine).has_table("alembic_version"):
+    from alembic import command as _alembic_cmd  # noqa: E402
+    from alembic.config import Config as _AlembicConfig  # noqa: E402
+    _alembic_cmd.stamp(_AlembicConfig(str(BACKEND / "alembic.ini")), "head")
+
 # Тестовые аккаунты: те же, что ожидают скрипты в tests/e2e.
 USERS = [
     dict(username="alice", email="alice@example.com", password="Alice-pass-123", level="student", avatar_id=5),

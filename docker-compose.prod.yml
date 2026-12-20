@@ -40,10 +40,11 @@ services:
     restart: unless-stopped
 
   app:
-    build:
+    build: &app-build
       context: .
       dockerfile: Dockerfile.prod
-    environment:
+    image: mathlingo-app:local
+    environment: &app-env
       # production: кука Secure + SameSite=strict. Снаружи страница отдаётся по
       # HTTPS (сертификат терминируется на стороне Cloudflare), так что Secure
       # браузер устраивает, а один origin снимает вопрос SameSite.
@@ -68,6 +69,11 @@ services:
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
       DB_POOL_SIZE: 5
       DB_MAX_OVERFLOW: 5
+      # Шифрование секретов AI-провайдеров (docs/AI_SECURITY.md). Без ключа
+      # раздел «Искусственный интеллект» работает только на чтение.
+      AI_SECRETS_KEYS: ${AI_SECRETS_KEYS:-}
+      ADMIN_MFA_REQUIRED_ROLES: ${ADMIN_MFA_REQUIRED_ROLES:-}
+      WORKER_SCHEMA_WAIT_S: ${WORKER_SCHEMA_WAIT_S:-600}
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
@@ -78,6 +84,46 @@ services:
       - "127.0.0.1:8000:8000"
     depends_on:
       db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  # Фоновый воркер Content Studio (docs/AI_CONTENT_STUDIO.md): тот же образ и
+  # то же окружение, что у app, но без HTTP и без портов. Миграции накатывает
+  # app (CMD Dockerfile.prod: `alembic upgrade head` до uvicorn) — поэтому воркер
+  # стартует после того, как app стал healthy. Порядок старта не защищает от
+  # `up -d --no-deps worker` или пересборки только воркера: поэтому воркер сам
+  # сверяет ревизию БД с кодом и не берёт задания при несовместимой схеме
+  # (ждёт до WORKER_SCHEMA_WAIT_S, затем выходит с кодом 3). restart: unless-stopped
+  # перезапускает его — так воркер сам подхватит схему после миграций; частота
+  # повторов ограничена ожиданием (по умолчанию раз в 600 с), в логе — по одной
+  # строке в минуту с командой исправления. Временная недоступность БД выхода не
+  # вызывает: воркер ждёт с нарастающей паузой до 30 с.
+  # Несколько копий безопасны (захват задания — условный UPDATE):
+  #     docker compose ... up -d --scale worker=2
+  worker:
+    build: *app-build
+    image: mathlingo-app:local
+    environment: *app-env
+    command: ["python", "-m", "app.worker"]
+    # Проверка — свежий сигнал этого воркера в Redis в состоянии ready (готов
+    # обрабатывать очередь), а не /healthz из Dockerfile и не просто «процесс жив».
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.worker", "--health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    # SIGTERM: текущее задание дорабатывается (дедлайн шлюза — до 300 с),
+    # новое не берётся.
+    stop_grace_period: 330s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 512m
+    depends_on:
+      app:
         condition: service_healthy
       redis:
         condition: service_started

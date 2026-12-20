@@ -155,3 +155,117 @@ def test_prompt_registry_lifecycle(client, admin, content_manager_admin, db):
     assert "НЕ сообщай окончательный ответ" in pv["rendered"] and pv["rendered"].endswith("Язык English")
     full = client.get("/admin/ai/prompts/assistant.hint", headers=hc).json()
     assert [v["status"] for v in full["versions"]] == ["archived", "archived"]
+
+
+# ------------------------------------------------------------ отмена прогона (§9)
+def _gw(handler):
+    return lambda: Gateway(transport=httpx.MockTransport(handler), resolver=lambda h_, p: ["93.184.216.34"],
+                           sleep=lambda s: None)
+
+
+def _counters_clean(db):
+    from app.models import AIUsageCounter
+    db.expire_all()
+    return all(c.reserved_requests == 0 and c.reserved_cost == 0 for c in db.query(AIUsageCounter).all())
+
+
+def test_playground_cancel_skips_unstarted_cells_and_keeps_paid_answer(client, env, db, admin):
+    from app.models import AIRequestLog
+    from app.services import cache
+    from app.models import AISetting
+    h, real, mock = env
+    # Ячейки по очереди: проверяется именно пропуск ещё не начатых (на PG прогон
+    # идёт в несколько потоков, и все ячейки стартовали бы до нажатия «Стоп»).
+    db.merge(AISetting(key="limits", value={"max_concurrency": 1}))
+    db.commit()
+    token = "run-cancel-0001"
+    calls = []
+
+    def handler(r):
+        calls.append(1)
+        # Сотрудник нажал «Остановить», пока первый запрос был у провайдера.
+        assert client.post(f"/admin/ai/playground/run/{token}/cancel", headers=h).json()["cancel_requested"]
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ОТВЕТ: 386"}}],
+                                         "usage": {"prompt_tokens": 30, "completion_tokens": 10}})
+
+    app.dependency_overrides[get_gateway] = _gw(handler)
+    body = {"model_ids": [real], "suite": "math", "items": ["arith-1", "frac-1", "pct-1"],
+            "confirm_cost": True, "run_token": token}
+    r = client.post("/admin/ai/playground/run", headers=h, json=body).json()
+    assert len(calls) == 1  # остальные ячейки провайдеру не отправлялись
+    assert r["cancelled"] is True and r["skipped"] == 2
+    first, *rest = r["cells"]
+    assert first["ok"] and first["after_cancel"] is True and first["cost"]  # ответ уже оплачен — сохранён
+    assert all(c["error"] == "cancelled" and c["skipped"] for c in rest)
+    assert db.query(AIRequestLog).filter(AIRequestLog.status == "ok").count() == 1
+    assert _counters_clean(db)  # резервы бюджета сведены
+    assert cache.get_client().get(f"ai:playground:cancel:{admin.id}:{token}") is None  # ключ убран
+    # Повторный прогон с тем же ключом не считается остановленным.
+    app.dependency_overrides[get_gateway] = _gw(lambda r_: httpx.Response(
+        200, json={"choices": [{"message": {"content": "ОТВЕТ: 386"}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1}}))
+    again = client.post("/admin/ai/playground/run", headers=h, json={**body, "items": ["arith-1"]}).json()
+    assert again["cancelled"] is False and again["cells"][0]["ok"]
+
+
+def test_playground_cancel_during_retry_backoff_stops_before_next_attempt(client, env, db):
+    h, real, mock = env
+    token = "run-cancel-0002"
+    calls = []
+
+    def handler(r):
+        calls.append(1)
+        client.post(f"/admin/ai/playground/run/{token}/cancel", headers=h)
+        return httpx.Response(503, json={"error": {"message": "overloaded"}})
+
+    app.dependency_overrides[get_gateway] = _gw(handler)
+    r = client.post("/admin/ai/playground/run", headers=h, json={
+        "model_ids": [real], "prompt": "x", "confirm_cost": True, "run_token": token}).json()
+    assert len(calls) == 1  # повтор после 503 не отправлен
+    cell = r["cells"][0]
+    assert cell["error"] == "cancelled" and cell["attempts_before_cancel"] == 1 and r["cancelled"]
+    assert _counters_clean(db)
+
+
+def test_playground_cancel_is_scoped_idempotent_and_validated(client, env, admin, db):
+    from app.models import Admin as AdminModel
+    from app.auth import hash_password
+    h, real, mock = env
+    other = AdminModel(email="other-ai@example.com", username="otherai", hashed_password=hash_password("password123"),
+                       role="superadmin", is_active=True)
+    db.add(other)
+    db.commit()
+    h2 = authorization_header(other)
+    token = "shared-token-01"
+    # Чужой сотрудник «отменяет» тот же ключ — прогон первого это не останавливает.
+    assert client.post(f"/admin/ai/playground/run/{token}/cancel", headers=h2).status_code == 200
+    r = client.post("/admin/ai/playground/run", headers=h, json={"model_ids": [mock], "prompt": "2+2?", "run_token": token}).json()
+    assert r["cancelled"] is False and r["cells"][0]["ok"]
+    # Повторная отмена — без ошибки; некорректный ключ отклоняется.
+    for _ in range(2):
+        assert client.post(f"/admin/ai/playground/run/{token}/cancel", headers=h).status_code == 200
+    assert client.post("/admin/ai/playground/run/bad!token/cancel", headers=h).status_code in (404, 422)
+    assert client.post("/admin/ai/playground/run", headers=h,
+                       json={"model_ids": [mock], "prompt": "x", "run_token": "x y"}).status_code == 422
+
+
+def test_playground_cancel_parallel_cells_consistent(client, env, db):
+    """Параллельные ячейки: каждая либо выполнена, либо остановлена; резервы сведены."""
+    from app.models import AISetting
+    h, real, mock = env
+    db.merge(AISetting(key="limits", value={"max_concurrency": 4}))
+    db.commit()
+    token = "run-cancel-0003"
+
+    def handler(r):
+        client.post(f"/admin/ai/playground/run/{token}/cancel", headers=h)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ОТВЕТ: 1"}}],
+                                         "usage": {"prompt_tokens": 2, "completion_tokens": 1}})
+
+    app.dependency_overrides[get_gateway] = _gw(handler)
+    r = client.post("/admin/ai/playground/run", headers=h, json={
+        "model_ids": [real], "suite": "math", "items": ["arith-1", "frac-1", "pct-1", "quad-1"],
+        "confirm_cost": True, "run_token": token}).json()
+    assert r["cancelled"] is True
+    for c in r["cells"]:
+        assert (c["ok"] and c.get("after_cancel")) or c["error"] == "cancelled"
+    assert _counters_clean(db)

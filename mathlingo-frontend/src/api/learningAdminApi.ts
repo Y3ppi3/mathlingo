@@ -3,7 +3,7 @@
 // Админка учебной архитектуры (/admin/learning/*, docs/ADMIN_PANEL.md):
 // реестр игр, учебные карты, группы, назначения, профили учеников, сводка.
 // Сообщения сервера (message) — запасной текст; интерфейс переводит по code.
-import { adminApi } from './adminApi';
+import { adminApi, unwrap } from './adminApi';
 import type { GameCatalogEntry, LearnerLevel, LearningStage, MyAssignment, RouteSource } from './studentApi';
 
 export interface Issue { code: string; message: string; stage?: string }
@@ -157,7 +157,7 @@ export interface LearningOverview {
 }
 
 const B = '/admin/learning';
-const data = <T,>(p: Promise<{ data: T }>) => p.then((r) => r.data);
+const data = unwrap;
 
 export const learningAdmin = {
     games: () => data<AdminGame[]>(adminApi.get(`${B}/games`)),

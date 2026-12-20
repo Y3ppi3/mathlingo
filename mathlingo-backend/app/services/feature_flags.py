@@ -19,6 +19,7 @@ import time
 from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
 
+from fastapi import Request as _Request
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
@@ -126,13 +127,26 @@ def snapshot(db: Session) -> Dict[str, dict]:
 
 
 def require_feature(key: str):
-    """Зависимость FastAPI: 404 с кодом feature_disabled, если флаг выключен (глобально)."""
+    """Зависимость FastAPI: 404 с кодом feature_disabled, если функция выключена для
+    этого запроса. Тот же порядок, что в is_enabled: глобально включена → да; иначе —
+    адресное включение по роли сотрудника, по ученику или по его группе (если запрос
+    авторизован). Ошибка авторизации здесь не возвращается — её вернёт сам маршрут."""
     from fastapi import Depends, HTTPException
 
     from app.database import get_db
 
-    def dependency(db: Session = Depends(get_db)) -> None:
-        if not is_enabled(db, key):
+    def dependency(request: _Request, db: Session = Depends(get_db)) -> None:
+        if is_enabled(db, key):
+            return
+        from app.auth import get_admin_current_user_optional, get_current_user
+        admin = get_admin_current_user_optional(request, db)
+        user = None
+        if admin is None:
+            try:
+                user = get_current_user(request, db)
+            except HTTPException:
+                user = None
+        if not is_enabled(db, key, user=user, admin=admin):
             raise HTTPException(status_code=404, detail={"code": "feature_disabled", "feature": key})
 
     return dependency

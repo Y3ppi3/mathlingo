@@ -138,6 +138,12 @@ def process_item(
         db.commit()
         return
     item.generation_meta = getattr(provider, "last_meta", None) or None
+    # Отмена, запрошенная, пока модель отвечала: ответ не нужен — черновик не создаём.
+    cancel_check = getattr(provider, "cancel_requested", None)
+    if callable(cancel_check) and cancel_check():
+        item.status, item.failure_reason = "cancelled", "Отменено администратором"
+        db.commit()
+        return
 
     item.draft_json = draft
 

@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.auth import get_admin_current_user, get_current_user, require_role
+from app.auth import assert_recent_auth, get_admin_current_user, get_current_user, require_role
 from app.database import get_db
 from app.models import (Admin, Feedback, FeedbackEvent, FeatureFlag, FeatureFlagChange, Notification,
                         NotificationPreference, StudentGroup, User)
@@ -70,11 +70,13 @@ def list_flags(db: Session = Depends(get_db), current_admin: Admin = Depends(get
 
 
 @admin_router.put("/feature-flags/{key}")
-def put_flag(key: str, body: FlagPatch, db: Session = Depends(get_db),
+def put_flag(key: str, body: FlagPatch, request: Request, db: Session = Depends(get_db),
              current_admin: Admin = Depends(CAN_MANAGE_FLAGS)):
     d = feature_flags.REGISTRY.get(key)
     if d is None:
         raise HTTPException(404, "Неизвестный флаг")
+    if d.critical:
+        assert_recent_auth(request)  # регистрация / режим обслуживания
     if d.critical and not (body.confirm and (body.reason or "").strip()):
         raise HTTPException(409, "Критичный флаг: нужно подтверждение (confirm) и причина (reason)")
     rules = _clean_rules(db, body.rules)

@@ -59,6 +59,20 @@ def check_and_consume(db: Session, admin_id: int, amount: int) -> AIQuota:
     return quota
 
 
+def refund(db: Session, admin_id: int, amount: int) -> bool:
+    """Вернуть amount единиц квоты (отменённые до начала обработки задания).
+    Только в пределах текущего месяца и не ниже нуля; атомарно. False — не вернули."""
+    if amount <= 0:
+        return False
+    res = db.execute(
+        update(AIQuota)
+        .where(AIQuota.admin_id == admin_id, AIQuota.period == _current_period(), AIQuota.used >= amount)
+        .values(used=AIQuota.used - amount)
+        .execution_options(synchronize_session=False))
+    db.commit()
+    return res.rowcount == 1
+
+
 def set_limit(db: Session, admin_id: int, monthly_limit: int) -> AIQuota:
     quota = get_or_create_quota(db, admin_id)
     quota.monthly_limit = monthly_limit

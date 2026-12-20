@@ -82,9 +82,13 @@ class GatewayAIProvider(AIProviderClient):
     }
     FIELDS = ("title", "content", "answer_type", "options", "correct_answer", "check_expression", "hints", "explanation")
 
-    def __init__(self, db, gateway, order, admin_id=None):
+    def __init__(self, db, gateway, order, admin_id=None, cancel=None):
         self.db, self.gateway, self.order, self.admin_id = db, gateway, order, admin_id
+        self.cancel = cancel  # threading.Event: отмена задания (проверяется шлюзом между попытками)
         self.last_meta: Dict[str, Any] = {}
+
+    def cancel_requested(self) -> bool:
+        return bool(self.cancel is not None and self.cancel.is_set())
 
     def generate(self, prompt_text: str, task_type: str, level: str) -> Dict[str, Any]:
         import json
@@ -102,7 +106,7 @@ class GatewayAIProvider(AIProviderClient):
                 f"Шаблон заказа: {prompt_text[:2000]}\nВерни один JSON-объект.")
         req = ChatRequest(messages=[ChatMessage("user", user)], system=system, max_tokens=1200,
                           json_schema=self.SCHEMA, json_mode=True, timeout_s=60)
-        r = self.gateway.chat(self.db, "exercise_generation", req, Actor("admin", self.admin_id or 0))
+        r = self.gateway.chat(self.db, "exercise_generation", req, Actor("admin", self.admin_id or 0), cancel=self.cancel)
         self.last_meta = {"provider": r.provider, "model": r.model, "input_tokens": r.input_tokens,
                           "output_tokens": r.output_tokens, "cost": str(r.cost) if r.cost is not None else None,
                           "currency": r.currency, "is_test": r.is_test, "fallback_used": r.fallback_used}

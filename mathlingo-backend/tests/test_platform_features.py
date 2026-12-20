@@ -79,6 +79,84 @@ def test_my_features(client, user):
     assert f["ai_assistant"] is False and f["leaderboard"] is True and "ai_content" not in f
 
 
+def _student(db, name):
+    from app.auth import hash_password
+    from app.models import User
+    u = User(username=name, email=f"{name}@example.com", hashed_password=hash_password("password123"))
+    db.add(u)
+    db.commit()
+    db.refresh(u)
+    return u
+
+
+def test_targeting_applies_to_routes_not_only_to_features_list(client, admin, user, db):
+    """Выключено глобально, включено адресно: маршрут, закрытый require_feature, тоже
+    учитывает адресное включение (раньше — только глобальное значение)."""
+    from app.models import StudentGroup, StudentGroupMember
+    other = _student(db, "other")
+    grouped = _student(db, "grouped")
+    g = StudentGroup(name="pilot")
+    db.add(g)
+    db.commit()
+    db.add(StudentGroupMember(group_id=g.id, user_id=grouped.id))
+    db.commit()
+    assert set_flag(client, admin, "tutors", False, rules={"users": [user.id], "groups": [g.id]}).status_code == 200
+    assert client.get("/api/tutors", headers=uh(user)).status_code == 200      # по ученику
+    assert client.get("/api/tutors", headers=uh(grouped)).status_code == 200   # по группе
+    r = client.get("/api/tutors", headers=uh(other))
+    assert r.status_code == 404 and r.json()["detail"] == {"code": "feature_disabled", "feature": "tutors"}
+    assert client.get("/api/features", headers=uh(user)).json()["tutors"] is True
+    assert client.get("/api/features", headers=uh(other)).json()["tutors"] is False
+    # Без входа — не утечка флага, а обычный отказ авторизации маршрута.
+    assert client.get("/api/tutors").status_code in (401, 404)
+
+
+def test_targeting_by_staff_role(client, admin, content_manager_admin, teacher_admin):
+    set_flag(client, admin, "ai_playground", False, rules={"roles": ["content_manager"]})
+    from app.models import Admin  # noqa: F401
+    r_cm = client.get("/admin/ai/playground/runs", headers=authorization_header(content_manager_admin))
+    r_su = client.get("/admin/ai/playground/runs", headers=authorization_header(admin))
+    assert r_su.status_code == 404 and r_su.json()["detail"]["code"] == "feature_disabled"
+    assert r_cm.status_code != 404
+
+
+def test_precedence_is_deterministic_global_on_wins(client, admin, user):
+    # Глобально включено → включено для всех, правила адресации не сужают доступ.
+    set_flag(client, admin, "leaderboard", True, rules={"users": [999999]})
+    assert client.get("/api/games/leaderboard", headers=uh(user)).status_code == 200
+
+
+def test_public_endpoints_do_not_leak_admin_configuration(client, admin, user):
+    set_flag(client, admin, "tutors", False, rules={"users": [user.id], "roles": ["teacher"]}, reason="секретная причина")
+    pub = client.get("/api/public/status")
+    assert pub.json() == {"maintenance": False, "registration": True}
+    mine = client.get("/api/features", headers=uh(user)).json()
+    assert all(isinstance(v, bool) for v in mine.values())       # только итоговые значения
+    assert not {"ai_content", "ai_playground"} & set(mine)       # флаги сотрудников ученику не видны
+    assert "секретная" not in client.get("/api/features", headers=uh(user)).text
+
+
+def test_flag_change_reaches_active_session_after_cache(client, admin, user, monkeypatch):
+    """Активная сессия: после изменения флага следующий запрос видит новое значение
+    (кэш процесса сбрасывается при записи; в других процессах — не дольше TTL 10 с)."""
+    assert client.get("/api/games/leaderboard", headers=uh(user)).status_code == 200
+    set_flag(client, admin, "leaderboard", False)
+    assert client.get("/api/games/leaderboard", headers=uh(user)).status_code == 404
+    set_flag(client, admin, "leaderboard", True)
+    assert client.get("/api/games/leaderboard", headers=uh(user)).status_code == 200
+
+
+def test_maintenance_keeps_admin_recovery_path(client, admin, user):
+    """Режим обслуживания: сотрудник может войти заново и выключить режим."""
+    set_flag(client, admin, "maintenance_mode", True, confirm=True, reason="работы")
+    client.cookies.clear()
+    r = client.post("/admin/login", json={"email": admin.email, "password": "password123"})
+    assert r.status_code == 200
+    assert client.post("/api/login/", json={"email": user.email, "password": "password123"}).status_code == 503
+    off = set_flag(client, admin, "maintenance_mode", False, confirm=True, reason="готово")
+    assert off.status_code == 200 and client.get("/api/public/status").json()["maintenance"] is False
+
+
 # ------------------------------------------------------------------ feedback
 def test_feedback_safe_context_and_scrub(client, user, db):
     r = client.post("/api/feedback", headers=uh(user), json={

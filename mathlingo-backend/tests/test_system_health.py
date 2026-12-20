@@ -93,3 +93,76 @@ def test_readyz_not_ready_when_database_down(client):
             app.dependency_overrides[get_db] = prev
     assert r.status_code == 503 and r.json() == {"status": "not_ready"}
     assert "secret-host" not in r.text
+
+
+# ------------------------------------------------------------------ общие метрики (Redis)
+def test_metrics_are_shared_between_processes(client):
+    """Запись «другого процесса» (тот же Redis) попадает в общую сводку."""
+    import time as _t
+    from app.services import cache
+    observability.reset()
+    observability.record("/api/x", 200, 30)       # этот процесс: корзина ≤50 мс
+    observability.record("/api/x", 503, 700)      # ≤1000 мс, 5xx
+    other = f"{observability.REQ_KEY}{int(_t.time() // 60)}"
+    cache.get_client().hincrby(other, "n", 2)      # «второй процесс»
+    cache.get_client().hincrby(other, "h1", 2)     # ≤10 мс
+    cache.get_client().hincrby(other, "s4", 1)
+    s = observability.snapshot()
+    assert s["source"] == "shared" and s["approximate"] is True
+    assert s["total"] == 4 and s["errors_5xx"] == 1 and s["errors_4xx"] == 1
+    assert s["p50_ms"] == 10 and s["p95_ms"] == 1000   # верхние границы корзин
+
+
+def test_metrics_fall_back_to_process_when_redis_down(monkeypatch):
+    observability.reset()
+
+    def down():
+        raise ConnectionError("redis down")
+    monkeypatch.setattr(observability, "_redis", down)
+    observability.record("/api/y", 200, 12)
+    observability.record_error(ValueError("user@example.com secret"), "/api/y")
+    s = observability.snapshot()
+    assert s["source"] == "process" and s["total"] == 1 and s["p50_ms"] == 12
+    assert s["errors_by_class"] == {"ValueError": 1}
+    assert "user@example.com" not in str(s) and s["recent_errors"][0]["path"] == "/api/y"
+
+
+def test_recent_errors_have_no_message_text(client, admin, monkeypatch):
+    from app.routes import system as sysmod
+    observability.reset()
+
+    def boom(*a, **k):
+        raise RuntimeError("token=abc123 /etc/passwd")
+    monkeypatch.setattr(sysmod, "_migrations", boom)
+    from fastapi.testclient import TestClient
+    from main import app
+    with TestClient(app, raise_server_exceptions=False) as c:
+        c.get("/admin/system", headers={**authorization_header(admin), "X-Request-ID": "req-err-0002"})
+    recent = observability.snapshot()["recent_errors"]
+    assert recent[0] == {"ts": recent[0]["ts"], "class": "RuntimeError", "path": "/admin/system", "request_id": "req-err-0002"}
+    assert "abc123" not in str(recent)
+
+
+def test_histogram_percentile_edges():
+    h = [0] * (len(observability.LAT_BOUNDS_MS) + 1)
+    assert observability._hist_pct(h, 0.5) is None
+    h[-1] = 1
+    assert observability._hist_pct(h, 0.95) == -1  # «больше 10 с» — не выдумываем число
+
+
+def test_system_ai_tokens_and_cost_are_real_records_only(client, admin, db):
+    from decimal import Decimal
+    from app.models import AIRequestLog
+    db.add_all([
+        AIRequestLog(purpose="assistant_hint", status="ok", input_tokens=100, output_tokens=20,
+                     cost=Decimal("0.0100"), currency="USD", cost_known=True),
+        AIRequestLog(purpose="assistant_hint", status="ok", input_tokens=50, output_tokens=5, cost_known=False),
+        AIRequestLog(purpose="assistant_hint", status="ok", input_tokens=9999, output_tokens=9999,
+                     cost=Decimal("9"), currency="USD", cost_known=True, is_test=True),  # тестовый адаптер
+    ])
+    db.commit()
+    ai = client.get("/admin/system", headers=authorization_header(admin)).json()["ai"]
+    assert ai["last_24h_ok"] == 2 and ai["last_24h_input_tokens"] == 150 and ai["last_24h_output_tokens"] == 25
+    assert ai["last_24h_cost"] == [{"currency": "USD", "amount": ai["last_24h_cost"][0]["amount"]}]
+    assert Decimal(ai["last_24h_cost"][0]["amount"]) == Decimal("0.01")
+    assert ai["last_24h_cost_unknown"] == 1

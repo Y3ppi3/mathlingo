@@ -62,6 +62,7 @@ class AdminAccountResponse(AdminBase):
     role: AdminRole
     is_active: bool
     created_at: datetime
+    appearance: Optional[dict] = None
 
     class Config:
         from_attributes = True
@@ -352,9 +353,9 @@ class LevelOverrideRequest(BaseModel):
 
 # Схемы AI-конвейера (R2 task 5)
 TaskType = Literal["single_answer", "multiple_choice"]
-AIOrderStatus = Literal["queued", "processing", "completed", "failed"]
+AIOrderStatus = Literal["queued", "processing", "completed", "failed", "cancelled"]
 AIItemStatus = Literal["pending", "processing", "ready", "failed_generation", "failed_validation",
-                       "failed_answer_check", "failed_duplicate"]
+                       "failed_answer_check", "failed_duplicate", "cancelled"]
 
 
 class PromptTemplateCreate(BaseModel):
@@ -404,6 +405,9 @@ class AIGenerationItemResponse(BaseModel):
     duplicate_check_result: Optional[Dict[str, Any]] = None
     generation_meta: Optional[Dict[str, Any]] = None
     attempts: int = 0
+    cancel_requested: bool = False
+    started_at: Optional[datetime] = None
+    finished_at: Optional[datetime] = None
     task_id: Optional[int] = None
 
     class Config:

@@ -16,6 +16,7 @@ import { guideOf } from '../games/guide';
 import { useTranslation } from 'react-i18next';
 import MyLearning from '../components/learning/MyLearning';
 import { buildGameLink } from '../utils/gameLink';
+import { useFeatures } from '../features/flags/FeaturesContext';
 
 const LEVELS: Array<{ id: LearnerLevel; label: string; hint: string }> = [
     { id: 'school', label: 'Школьник', hint: 'Школьная программа' },
@@ -54,6 +55,7 @@ const QuizNudge = ({ status, onGo }: { status: AssessmentStatus; onGo: (t: 'pre'
 
 const GamesHubPage = () => {
     const navigate = useNavigate();
+    const { isOn } = useFeatures();
     const { t } = useTranslation('learning');
     const [catalog, setCatalog] = useState<GameCatalogEntry[]>([]);
     // Каталог не загрузился — это сбой, а не «игр нет»: говорим честно.
@@ -116,13 +118,13 @@ const GamesHubPage = () => {
                             Все игры в одном месте. Выбирай любую — прогресс и звёзды копятся.
                         </p>
                     </div>
-                    <button
+                    {isOn('leaderboard') && <button
                         type="button"
                         onClick={() => navigate('/games/leaderboard')}
                         className="btn-3d shrink-0 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-sm px-4 py-2 focus-visible:ring-gray-300"
                     >
                         🏆 Лидерборд
-                    </button>
+                    </button>}
                 </header>
 
                 {quizStatus && <QuizNudge status={quizStatus} onGo={(t) => navigate(`/games/quiz/${t}`)} />}

@@ -35,11 +35,22 @@ def _from_schema(schema: Dict[str, Any], rng: random.Random, name: str = "") -> 
     t = schema.get("type")
     if "enum" in schema:
         return schema["enum"][0]
+    if isinstance(t, list):  # составной тип, например ["array", "null"]: необязательное — null
+        if "null" in t:
+            return None
+        return _from_schema({**schema, "type": t[0]}, rng, name)
     if t == "object":
         props = schema.get("properties") or {}
         if {"statement", "answer"} <= set(props):
             task = _fake_task(rng)
             return {k: task.get(k, _from_schema(v, rng, k)) for k, v in props.items()}
+        if {"content", "correct_answer"} <= set(props):
+            # Черновик Content Studio (GatewayAIProvider.SCHEMA): согласованная задача,
+            # которая проходит проверки конвейера (ответ сходится с выражением).
+            task = _fake_task(rng)
+            draft = {"title": f"[тест] {task['title']}", "content": f"<p>[тест] {task['statement']}</p>",
+                     "correct_answer": task["answer"]}
+            return {k: draft.get(k, task.get(k, _from_schema(v, rng, k))) for k, v in props.items()}
         return {k: _from_schema(v, rng, k) for k, v in props.items()}
     if t == "array":
         n = max(1, int(schema.get("minItems") or 1))

@@ -6,7 +6,7 @@ import { API_BASE } from "../config/apiBase";
 import { fetchCsrfToken, installCsrf } from "./csrf";
 import { assignmentContext, isPreviewMode } from "../games/learningContext";
 import { previewAdapter } from "./previewAdapter";
-import { MAINTENANCE_EVENT } from "./events";
+import { FEATURE_DISABLED_EVENT, MAINTENANCE_EVENT } from "./events";
 
 const API_URL = API_BASE;
 
@@ -60,6 +60,12 @@ api.interceptors.response.use(
         // code=maintenance — показываем баннер вместо «непонятной ошибки».
         if (error.response?.status === 503 && error.response.data?.code === 'maintenance') {
             window.dispatchEvent(new CustomEvent(MAINTENANCE_EVENT));
+        }
+        // Функция выключена флагом, пока страница была открыта: интерфейс
+        // перечитает флаги и спрячет раздел (доступ всё равно проверяет сервер).
+        const detail = error.response?.data?.detail;
+        if (error.response?.status === 404 && detail && typeof detail === 'object' && detail.code === 'feature_disabled') {
+            window.dispatchEvent(new CustomEvent(FEATURE_DISABLED_EVENT, { detail: { feature: String(detail.feature ?? '') } }));
         }
 
         const url: string = error.config?.url ?? '';

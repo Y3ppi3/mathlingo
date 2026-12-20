@@ -45,7 +45,8 @@ from app.ai.redact import redact
 from app.ai.types import ChatRequest, ChatResult, ProviderError
 
 MAX_OUTPUT_CHARS = 20000
-NO_RETRY = {"auth", "bad_request", "config", "blocked", "quota", "bad_response", "cancelled"}
+NO_RETRY = {"auth", "permission", "model_unavailable", "tls", "bad_request", "config", "blocked", "quota",
+            "bad_response", "cancelled"}
 
 _semaphores: Dict[int, threading.BoundedSemaphore] = {}
 _sem_lock = threading.Lock()
@@ -372,7 +373,13 @@ class Gateway:
                     delay *= random.uniform(0.5, 1.0)  # jitter
                     if time.monotonic() + delay >= deadline or breaker.is_open(bkey):
                         break
-                    self.sleep(delay)
+                    # Пауза перед повтором прерывается отменой (проверка каждые 0,25 с);
+                    # сама отмена срабатывает в начале следующей попытки.
+                    remaining = delay
+                    while remaining > 0 and not (cancel is not None and cancel.is_set()):
+                        step = min(0.25, remaining)
+                        self.sleep(step)
+                        remaining -= step
                     continue
                 latency = int((time.monotonic() - t0) * 1000)
                 cost = actual_cost(model, result)

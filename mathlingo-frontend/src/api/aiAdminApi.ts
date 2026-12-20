@@ -4,9 +4,9 @@
 // платформенные разделы (флаги, обратная связь, система).
 // Секреты уходят только в теле POST/PATCH и нигде не сохраняются на клиенте:
 // ни в состоянии приложения дольше формы, ни в localStorage/sessionStorage.
-import { adminApi } from './adminApi';
+import { adminApi, unwrap } from './adminApi';
 
-const data = async <T>(p: Promise<{ data: T }>): Promise<T> => (await p).data;
+const data = unwrap;
 
 export interface ProviderField {
     name: string; label: string; secret: boolean; required: boolean; help: string;
@@ -79,13 +79,27 @@ export interface TestResult {
 export interface UsageRow {
     key: string | null; currency: string | null; attempts: number; ok: number; errors: number;
     input_tokens_reported: number | null; output_tokens_reported: number | null; ok_without_usage: number;
-    cost: string | null; ok_cost_unknown: number; avg_latency_ms: number | null; is_test: boolean;
+    cost: string | null; ok_cost_unknown: number; avg_latency_ms: number | null; is_test: boolean; fallback_ok: number;
 }
 export interface Usage {
     days: number; group_by: string; rows: UsageRow[];
     counters: Record<string, { requests: number; reserved_requests: number; cost_charged: string; reserved_cost: string }>;
-    limits: Limits;
+    limits: Limits; range: { from: string; to: string; timezone: string };
 }
+export interface LimitBar {
+    key: string; period: 'day' | 'month'; unit: 'requests' | 'cost'; used: number | string; reserved: number | string;
+    limit: number | string | null; currency: string | null; reset_at: string; purpose?: string;
+}
+export interface TokenUse { input: number | null; output: number | null; ok_without_usage: number; ok_missing_pricing: number }
+export interface LimitsStatusData {
+    timezone: string; now: string; resets: { day: string; month: string }; currency: string | null; bars: LimitBar[];
+    students: { limit: number | null; reset_at: string; active: number; max_used: number; at_limit: number; near_limit: number };
+    tokens: { day: TokenUse; month: TokenUse; limit: null };
+    concurrency: { per_process_limit: number; in_flight_all_processes: number };
+    unsupported: string[]; external: { provider_limits: string };
+}
+export interface LimitWarning { key: string; purpose?: string | null; used: number | string; new_limit: number | string; students_over?: number; reset_at: string }
+export interface UsageQuery { days?: number; date_from?: string; date_to?: string }
 export interface LogItem {
     id: number; created_at: string; request_id: string | null; purpose: string; provider: string | null;
     model: string | null; hop: number; attempt: number; status: string; error_kind: string | null;
@@ -123,7 +137,9 @@ export const aiAdmin = {
         data<Settings[K]>(adminApi.put(`${B}/settings/${key}`, patch)),
     test: (body: { model_id: number; prompt: string; system?: string; max_tokens?: number; temperature?: number | null; confirm_cost?: boolean }) =>
         data<TestResult>(adminApi.post(`${B}/test`, body)),
-    usage: (days: number, groupBy: string) => data<Usage>(adminApi.get(`${B}/usage`, { params: { days, group_by: groupBy } })),
+    usage: (q: UsageQuery, groupBy: string) => data<Usage>(adminApi.get(`${B}/usage`, { params: { ...q, group_by: groupBy } })),
+    limitsStatus: () => data<LimitsStatusData>(adminApi.get(`${B}/limits`)),
+    limitsPreview: (proposed: Partial<Limits>) => data<{ warnings: LimitWarning[] }>(adminApi.post(`${B}/limits/preview`, proposed)),
     logs: (params: { page?: number; page_size?: number; purpose?: string; status?: string; provider?: string }) =>
         data<{ total: number; page: number; page_size: number; items: LogItem[] }>(adminApi.get(`${B}/logs`, { params })),
 };
@@ -133,7 +149,7 @@ export interface SuiteItem { id: string; topic: string; prompt: string; kind: st
 export interface Suite { id: string; title: string; instruction: string; items: SuiteItem[] }
 export interface PlaygroundRunInput {
     model_ids: number[]; system?: string; prompt?: string; suite?: 'math'; items?: string[];
-    max_tokens?: number; temperature?: number | null; confirm_cost?: boolean;
+    max_tokens?: number; temperature?: number | null; confirm_cost?: boolean; run_token?: string;
 }
 export interface Estimate {
     models: { model_id: number; name: string; requests: number; input_chars: number; estimate: string | null; currency: string | null; is_test: boolean }[];
@@ -144,13 +160,14 @@ export interface PlaygroundCell {
     model_id: number; model: string; provider: string; item: string | null; is_test: boolean; ok: boolean;
     text?: string; latency_ms?: number; input_tokens?: number | null; output_tokens?: number | null; cost?: string | null;
     currency?: string | null; check?: MathCheck; error?: string; message?: string; rating?: number;
+    skipped?: boolean; after_cancel?: boolean; attempts_before_cancel?: number;
 }
 export interface PlaygroundSummary {
     model_id: number; model: string; is_test: boolean; requests: number; errors: number; math_correct: number | null;
     math_unparsed: number | null; format_ok: number | null; checked: number | null; avg_latency_ms: number | null;
     input_tokens: number | null; output_tokens: number | null; cost: string | null; cost_unknown: number;
 }
-export interface PlaygroundRun { id: number; cells: PlaygroundCell[]; summary: PlaygroundSummary[] }
+export interface PlaygroundRun { id: number; cells: PlaygroundCell[]; summary: PlaygroundSummary[]; cancelled?: boolean; skipped?: number }
 export interface PromptSummary { key: string; purpose: string; description: string; allowed_vars: string[]; published_version: number | null; drafts: number; uses_builtin: boolean }
 export interface PromptVersion { version: number; status: 'draft' | 'published' | 'archived'; note: string | null; author_admin_id: number | null; created_at: string; published_at: string | null; content: string }
 export interface PromptDetail {
@@ -163,6 +180,7 @@ export const aiPlayground = {
     suites: () => data<Suite[]>(adminApi.get(`${P}/suites`)),
     estimate: (body: PlaygroundRunInput) => data<Estimate>(adminApi.post(`${P}/estimate`, body)),
     run: (body: PlaygroundRunInput, signal?: AbortSignal) => data<PlaygroundRun>(adminApi.post(`${P}/run`, body, { signal, timeout: 300000 })),
+    cancel: (token: string) => data<{ cancel_requested: boolean }>(adminApi.post(`${P}/run/${token}/cancel`)),
     rate: (runId: number, cell: number, rating: number) => data<{ ok: boolean }>(adminApi.post(`${P}/runs/${runId}/rate`, { cell, rating })),
 };
 export const aiPrompts = {
@@ -204,14 +222,46 @@ export const platformAdmin = {
     addFeedbackNote: (id: number, body: { text: string; reply: boolean }) =>
         data<FeedbackItem>(adminApi.post(`/admin/feedback/${id}/notes`, body)),
     system: () => data<SystemStatus>(adminApi.get('/admin/system')),
+    queue: () => data<QueueStatus>(adminApi.get('/admin/system/queue')),
+    retryItem: (orderId: number, itemId: number) => data<unknown>(adminApi.post(`/admin/ai/orders/${orderId}/items/${itemId}/retry`)),
+    cancelItem: (orderId: number, itemId: number) =>
+        data<{ cancelled: number; cancel_requested: number; quota_refunded: number }>(adminApi.post(`/admin/ai/orders/${orderId}/items/${itemId}/cancel`)),
 };
+
+export type WorkerState = 'starting' | 'db_unavailable' | 'schema_mismatch' | 'queue_error' | 'ready' | 'unknown';
+export interface QueueWorker {
+    id: string; age_s: number; item_id: number | null; processed: number; failed: number; stopping: boolean; uptime_s: number;
+    /** Сигнал «жив» ≠ готовность: обрабатывает очередь только state === 'ready'. */
+    state: WorkerState; detail: string | null;
+}
+export interface QueueItem {
+    id: number; order_id: number; status: string; attempts: number; failure_reason: string | null; locked_by: string | null;
+    locked_until: string | null; cancel_requested: boolean; started_at: string | null; finished_at: string | null; retryable: boolean;
+}
+export interface QueueStatus {
+    workers: QueueWorker[]; workers_ready: number; heartbeat_ttl_s: number;
+    counts: { pending: number; processing: number; ready: number; failed: number; cancelled: number };
+    oldest_pending_age_s: number | null;
+    stats_24h: { finished: number; ready: number; failed: number; cancelled: number; avg_s: number | null; max_s: number | null };
+    running: QueueItem[]; failed: QueueItem[]; attention: boolean;
+}
 
 export interface SystemCheck { name: string; status: 'ok' | 'degraded' | 'down' | 'unknown' | 'not_configured'; detail: string | null; latency_ms: number | null }
 export interface SystemStatus {
     version: string; environment: string; started_at: string; uptime_s: number;
     checks: SystemCheck[];
     migrations: { current: string | null; head: string | null; up_to_date: boolean | null };
-    requests: { window_s: number; total: number; errors_5xx: number; errors_4xx: number; p50_ms: number | null; p95_ms: number | null; slowest: { path: string; p95_ms: number; count: number }[] };
+    requests: {
+        window_s: number; total: number; errors_5xx: number; errors_4xx: number; p50_ms: number | null; p95_ms: number | null;
+        slowest: { path: string; p95_ms: number | null; count: number }[];
+        /** shared — все процессы (Redis); process — только этот процесс (Redis недоступен). */
+        source?: 'shared' | 'process'; approximate?: boolean; partial?: boolean;
+    };
     errors_by_class: Record<string, number>;
-    ai: { connections_failing: number; open_breakers: number; last_24h_errors: number };
+    recent_errors?: { ts: number; class: string; path: string; request_id: string | null }[];
+    ai: {
+        connections_failing: number; open_breakers: number; last_24h_errors: number; unavailable?: boolean;
+        last_24h_ok?: number; last_24h_input_tokens?: number; last_24h_output_tokens?: number;
+        last_24h_cost?: { currency: string; amount: string }[]; last_24h_cost_unknown?: number;
+    };
 }

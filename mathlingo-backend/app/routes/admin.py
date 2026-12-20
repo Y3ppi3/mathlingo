@@ -19,7 +19,9 @@ from app.schemas import (
     AdminAccountResponse, AdminCreate, AdminResponse, AuditLogResponse,
     DiagnosticCreate, DiagnosticResponse, DiagnosticUpdate,
     UserBulkStatusUpdate, UserResponse, UserLevelUpdate, SubjectCreate, SubjectUpdate, SubjectResponse, AdminLogin)
+from app.appearance import AppearanceIn
 from app.auth import (
+    assert_recent_auth,
     ADMIN_COOKIE, ADMIN_SESSION_SECONDS, create_admin_token, get_admin_current_user,
     get_admin_current_user_optional, hash_password, invalidate_all_sessions, require_role,
     revoke_token, verify_and_update,
@@ -62,10 +64,10 @@ def _admin_payload(admin: Admin) -> dict:
             "is_active": admin.is_active, "created_at": admin.created_at}
 
 
-def _set_admin_cookie(response: Response, admin: Admin) -> None:
+def _set_admin_cookie(response: Response, admin: Admin, amr=("pwd",)) -> None:
     response.set_cookie(
         key=ADMIN_COOKIE,
-        value=create_admin_token(admin),
+        value=create_admin_token(admin, amr=amr),
         max_age=ADMIN_SESSION_SECONDS,
         **auth_cookie_kwargs(),
     )
@@ -96,6 +98,7 @@ def register_admin(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Регистрация нового администратора требует авторизации существующего администратора",
             )
+        assert_recent_auth(request)  # создание сотрудника — чувствительное действие
         if current_admin.role != "superadmin":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -130,7 +133,7 @@ def register_admin(
 
 
 # Вход администратора
-@router.post("/login", response_model=AdminResponse)
+@router.post("/login", response_model=None)
 def login_admin(admin_data: AdminLogin, request: Request, response: Response, db: Session = Depends(get_db)):
     ip = rate_limit.client_ip(request)
     rate_limit.check(request, [
@@ -154,6 +157,15 @@ def login_admin(admin_data: AdminLogin, request: Request, response: Response, db
         db.commit()
 
     rate_limit.reset(rate_limit.ADMIN_LOGIN_PER_ACCOUNT, admin_data.email)
+    from app.services import mfa
+    if mfa.is_enabled(db, admin.id):
+        # Пароль верен, но сессии ещё нет: короткий промежуточный токен в
+        # httpOnly-куке, вход завершает POST /admin/login/mfa (docs/ADMIN_MFA.md).
+        from app.auth import MFA_PENDING_COOKIE, MFA_PENDING_SECONDS, create_mfa_pending_token
+        response.set_cookie(key=MFA_PENDING_COOKIE, value=create_mfa_pending_token(admin),
+                            max_age=MFA_PENDING_SECONDS, **auth_cookie_kwargs())
+        security_log.info("login_password_ok_mfa_pending kind=admin admin_id=%s", admin.id)
+        return {"mfa_required": True}
     _set_admin_cookie(response, admin)
     security_log.info("login_succeeded kind=admin admin_id=%s", admin.id)
     return _admin_payload(admin)
@@ -175,6 +187,24 @@ def logout_admin(request: Request, response: Response):
 def admin_me(current_admin: Admin = Depends(get_admin_current_user)):
     """Текущий staff-аккаунт. Заодно выдаёт CSRF-токен админской сессии (main.py)."""
     return current_admin
+
+
+@router.put("/me/appearance")
+def admin_set_appearance(data: AppearanceIn, db: Session = Depends(get_db),
+                         current_admin: Admin = Depends(get_admin_current_user)):
+    """Оформление админки текущего сотрудника (docs/APPEARANCE.md)."""
+    current_admin.appearance = data.model_dump()
+    db.commit()
+    return {"appearance": current_admin.appearance}
+
+
+@router.delete("/me/appearance")
+def admin_clear_appearance(db: Session = Depends(get_db),
+                           current_admin: Admin = Depends(get_admin_current_user)):
+    """Вернуть «не выбиралось» (NULL) для текущего сотрудника."""
+    current_admin.appearance = None
+    db.commit()
+    return {"appearance": None}
 
 
 # Получение списка всех пользователей (для админа)

@@ -208,3 +208,157 @@ def test_quota_consume_is_atomic(client, db, admin):
             ok = sum(pool.map(take, range(12)))
     db.expire_all()
     assert ok == 5 and ai_quota.get_or_create_quota(db, admin.id).used == 5
+
+
+# ------------------------------------------------------------------ отмена и воркер
+def _gw(handler):
+    return Gateway(transport=httpx.MockTransport(handler), resolver=lambda h_, p: ["93.184.216.34"], sleep=lambda s: None)
+
+
+def _ok(d=None):
+    return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(d or _draft(), ensure_ascii=False)}}],
+                                     "usage": {"prompt_tokens": 50, "completion_tokens": 40}})
+
+
+def _flag_cancel(db, item_id):
+    """Администратор нажал «Отменить», пока модель отвечает (отдельная сессия)."""
+    with sessionmaker(bind=db.get_bind())() as s:
+        s.query(AIGenerationItem).filter_by(id=item_id).update({"cancel_requested": True})
+        s.commit()
+
+
+def _reserved(db):
+    from sqlalchemy import func
+    from app.models import AIUsageCounter
+    db.expire_all()
+    return db.query(func.coalesce(func.sum(AIUsageCounter.reserved_requests), 0)).scalar()
+
+
+def _quota_used(db, admin_id):
+    from app.models import AIQuota
+    db.expire_all()
+    return db.query(AIQuota.used).filter_by(admin_id=admin_id).scalar()
+
+
+def test_cancel_pending_is_immediate_idempotent_and_refunds_quota(client, db, studio, admin):
+    h, gw, drafts, body, _ = studio
+    order = client.post("/admin/ai/orders", headers=h, json=body).json()
+    used = _quota_used(db, admin.id)
+    item_id = order["items"][0]["id"]
+    r1 = client.post(f"/admin/ai/orders/{order['id']}/items/{item_id}/cancel", headers=h).json()
+    r2 = client.post(f"/admin/ai/orders/{order['id']}/items/{item_id}/cancel", headers=h).json()  # повтор
+    assert r1 == {"cancelled": 1, "cancel_requested": 0, "quota_refunded": 1}
+    assert r2["cancelled"] == 0 and r2["quota_refunded"] == 0
+    assert _quota_used(db, admin.id) == used - 1  # вернули ровно одну единицу
+    assert _drain(db, gw) == 1  # отменённое воркер не берёт
+    items = client.get(f"/admin/ai/orders/{order['id']}", headers=h).json()["items"]
+    assert [i["status"] for i in items] == ["cancelled", "ready"]
+
+
+def test_cancel_whole_order_before_processing(client, db, studio, admin):
+    h, gw, drafts, body, _ = studio
+    order = client.post("/admin/ai/orders", headers=h, json=body).json()
+    used = _quota_used(db, admin.id)
+    r = client.post(f"/admin/ai/orders/{order['id']}/cancel", headers=h).json()
+    assert r["cancelled"] == 2 and r["quota_refunded"] == 2 and _quota_used(db, admin.id) == used - 2
+    assert client.get(f"/admin/ai/orders/{order['id']}", headers=h).json()["status"] == "cancelled"
+    assert _drain(db, gw) == 0
+
+
+def test_cancel_while_model_answers_discards_result_and_closes_budget(client, db, studio, admin):
+    h, _, _, body, _ = studio
+    order = client.post("/admin/ai/orders", headers=h, json={**body, "count": 1}).json()
+    item_id = order["items"][0]["id"]
+    used = _quota_used(db, admin.id)
+
+    def handler(r):
+        _flag_cancel(db, item_id)  # отмена пришла, когда запрос уже у провайдера
+        return _ok()
+
+    assert worker.process_once(db, _gw(handler))
+    item = db.get(AIGenerationItem, item_id)
+    db.refresh(item)
+    assert item.status == "cancelled" and item.task_id is None and item.finished_at
+    assert db.query(Task).filter(Task.source == "ai").count() == 0
+    assert _reserved(db) == 0  # резерв бюджета закрыт (запрос ушёл — списан)
+    assert _quota_used(db, admin.id) == used  # обработка началась — квота не возвращается
+
+
+def test_cancel_during_retry_stops_further_attempts(client, db, studio):
+    h, _, _, body, _ = studio
+    client.put("/admin/ai/settings/resilience", headers=h, json={"max_retries": 3})
+    order = client.post("/admin/ai/orders", headers=h, json={**body, "count": 1}).json()
+    item_id = order["items"][0]["id"]
+    calls = []
+
+    def handler(r):
+        calls.append(1)
+        _flag_cancel(db, item_id)
+        return httpx.Response(500, json={"error": {"message": "boom"}})
+
+    worker.process_once(db, _gw(handler))
+    db.expire_all()
+    assert db.get(AIGenerationItem, item_id).status == "cancelled"
+    assert len(calls) == 1  # повторов после отмены нет
+    assert _reserved(db) == 0
+
+
+def test_cancel_during_failover_skips_backup_model(client, db, studio):
+    h, _, _, body, _ = studio
+    conn_id = client.get("/admin/ai/connections", headers=h).json()[0]["id"]
+    backup = client.post("/admin/ai/models", headers=h, json={"connection_id": conn_id, "model_id": "gpt-backup"}).json()
+    primary = [m for m in client.get("/admin/ai/models", headers=h).json() if m["model_id"] == "gpt-x"][0]
+    client.put("/admin/ai/routes/exercise_generation", headers=h,
+               json={"enabled": True, "allow_fallback": True, "chain": [{"model": primary["id"]}, {"model": backup["id"]}]})
+    client.put("/admin/ai/settings/resilience", headers=h, json={"max_retries": 0})
+    order = client.post("/admin/ai/orders", headers=h, json={**body, "count": 1}).json()
+    item_id = order["items"][0]["id"]
+    models = []
+
+    def handler(r):
+        models.append(json.loads(r.content)["model"])
+        _flag_cancel(db, item_id)
+        return httpx.Response(503, json={"error": {"message": "down"}})
+
+    worker.process_once(db, _gw(handler))
+    db.expire_all()
+    assert models == ["gpt-x"]  # к резервной модели не переходили
+    assert db.get(AIGenerationItem, item_id).status == "cancelled"
+    assert _reserved(db) == 0
+
+
+def test_cancel_of_item_held_by_crashed_worker_is_finalised(client, db, studio):
+    h, gw, _, body, _ = studio
+    order = client.post("/admin/ai/orders", headers=h, json={**body, "count": 1}).json()
+    item = worker.claim_next(db)  # воркер взял задание и «упал»
+    assert item.status == "processing" and item.locked_by == worker.WORKER_ID
+    r = client.post(f"/admin/ai/orders/{order['id']}/items/{item.id}/cancel", headers=h).json()
+    assert r == {"cancelled": 0, "cancel_requested": 1, "quota_refunded": 0}
+    assert worker.claim_next(db) is None  # пока аренда жива — никто не берёт
+    later = datetime.utcnow() + timedelta(seconds=worker.LEASE_S + 1)
+    assert worker.claim_next(db, now=later) is None  # аренда истекла — не подхватили, а отменили
+    db.expire_all()
+    assert db.get(AIGenerationItem, item.id).status == "cancelled"
+
+
+def test_cancel_finished_item_is_rejected(client, db, studio):
+    h, gw, drafts, body, _ = studio
+    order = client.post("/admin/ai/orders", headers=h, json={**body, "count": 1}).json()
+    _drain(db, gw)
+    item_id = order["items"][0]["id"]
+    assert client.post(f"/admin/ai/orders/{order['id']}/items/{item_id}/cancel", headers=h).status_code == 409
+
+
+def test_queue_status_shows_workers_counts_and_failures(client, db, studio, admin, content_manager_admin):
+    h, gw, drafts, body, _ = studio
+    drafts += [_draft(), "не json"]
+    client.post("/admin/ai/orders", headers=h, json=body)
+    _drain(db, gw)
+    r = client.get("/admin/system/queue", headers=h)
+    assert r.status_code == 200
+    q = r.json()
+    assert q["counts"]["ready"] == 1 and q["counts"]["failed"] == 1 and q["counts"]["pending"] == 0
+    assert any(w["id"] == worker.WORKER_ID for w in q["workers"])
+    assert q["stats_24h"]["finished"] == 2 and q["stats_24h"]["avg_s"] is not None
+    assert q["failed"][0]["failure_reason"] and "sk-test" not in r.text
+    assert client.get("/admin/system/queue", headers=authorization_header(content_manager_admin)).status_code == 403

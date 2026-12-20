@@ -212,7 +212,7 @@ def test_yandex_auth_folder_and_model_uri():
     assert seen["body"]["model"] == "gpt://b1gfolder/yandexgpt-5.1"
 
 
-@pytest.mark.parametrize("status,kind", [(401, "auth"), (403, "auth"), (429, "rate_limit"), (500, "server"),
+@pytest.mark.parametrize("status,kind", [(401, "auth"), (403, "permission"), (404, "model_unavailable"), (429, "rate_limit"), (500, "server"),
                                          (503, "server"), (504, "timeout"), (402, "quota"), (400, "bad_request")])
 def test_error_classification_without_secret_leak(status, kind):
     a = adapter("openai", lambda r: httpx.Response(status, json={"error": {"message": f"bad key {FAKE_KEY}"}},
@@ -224,6 +224,61 @@ def test_error_classification_without_secret_leak(status, kind):
     if status == 429:
         assert e.value.retry_after == 3.0
 
+
+
+@pytest.mark.parametrize("status,body,kind", [
+    # OpenAI: исчерпан баланс — 429 с code insufficient_quota, а не лимит частоты
+    (429, {"error": {"message": "You exceeded your current quota", "type": "insufficient_quota", "code": "insufficient_quota"}}, "quota"),
+    # Anthropic: месячный лимит расходов — 429 с details.error_code
+    (429, {"type": "error", "error": {"type": "rate_limit_error", "message": "usage limits",
+                                      "details": {"error_code": "enforced_spend_limit_reached"}}}, "quota"),
+    (429, {"type": "error", "error": {"type": "rate_limit_error", "message": "Number of requests exceeded"}}, "rate_limit"),
+    (400, {"type": "error", "error": {"type": "invalid_request_error", "message": "Your credit balance is too low"}}, "quota"),
+    (402, {"error": {"message": "Insufficient Balance"}}, "quota"),
+    (400, {"error": {"message": "The model `gpt-x` does not exist", "code": "model_not_found"}}, "model_unavailable"),
+    (400, {"error": {"code": 400, "message": "API key not valid. Please pass a valid API key.", "status": "INVALID_ARGUMENT"}}, "auth"),
+    (400, {"error": {"message": "max_tokens: must be positive"}}, "bad_request"),
+])
+def test_error_taxonomy_from_official_bodies(status, body, kind):
+    a = adapter("openai", lambda r: httpx.Response(status, json=body))
+    with pytest.raises(ProviderError) as e:
+        a.chat(req(), "m")
+    assert e.value.kind == kind
+    assert e.value.retryable is (kind == "rate_limit")
+
+
+def test_tls_failure_is_separate_class_not_retried():
+    import ssl
+
+    def bad_cert(r):
+        try:
+            raise ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")
+        except ssl.SSLError as inner:
+            raise httpx.ConnectError("handshake failed", request=r) from inner
+
+    with pytest.raises(ProviderError) as e:
+        adapter("openai", bad_cert).chat(req(), "m")
+    assert e.value.kind == "tls" and not e.value.retryable
+
+
+@pytest.mark.parametrize("etype,code,kind", [
+    ("overloaded_error", None, "server"), ("authentication_error", None, "auth"),
+    ("permission_error", None, "permission"), ("billing_error", None, "quota"),
+    ("rate_limit_error", "enforced_spend_limit_reached", "quota"), ("rate_limit_error", None, "rate_limit"),
+    ("something_new", None, "bad_response"),
+])
+def test_anthropic_mid_stream_error_events(etype, code, kind):
+    from app.ai.providers.anthropic import STREAM_ERROR_KINDS
+    assert STREAM_ERROR_KINDS.get("not_found_error") == "model_unavailable"
+    err = {"type": etype, "message": "x"}
+    if code:
+        err["details"] = {"error_code": code}
+    sse = ('event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":3}}}\n\n'
+           f'event: error\ndata: {json.dumps({"type": "error", "error": err})}\n\n')
+    a = adapter("anthropic", lambda r: httpx.Response(200, text=sse, headers={"content-type": "text/event-stream"}))
+    with pytest.raises(ProviderError) as e:
+        list(a.stream(req(), "claude-x"))
+    assert e.value.kind == kind
 
 
 @pytest.mark.parametrize("exc", [httpx.RemoteProtocolError, httpx.ReadError, httpx.ConnectError])
@@ -470,6 +525,40 @@ def test_gateway_auth_error_not_retried(ai_db):
     with pytest.raises(AIUnavailable):
         gw(router).chat(ai_db, "hint", req(), Actor("student", 1))
     assert router.calls == ["a"]
+
+
+@pytest.mark.parametrize("status", [403, 404, 402])
+def test_gateway_permission_model_quota_not_retried_not_breaker_but_fallback(ai_db, status):
+    """Права, модель, баланс: повтор бесполезен и не открывает breaker, но запасная модель пробуется."""
+    c = make_conn(ai_db)
+    m1, m2 = make_model(ai_db, c, "a"), make_model(ai_db, c, "b")
+    make_route(ai_db, "hint", [m1, m2])
+    for _ in range(4):
+        router = Router({"a": status, "b": "ok"})
+        res = gw(router).chat(ai_db, "hint", req(), Actor("student", 1))
+        assert router.calls == ["a", "b"] and res.fallback_used
+    assert breaker.state(f"model:{m1.id}")["failures"] == 0 and not breaker.is_open(f"model:{m1.id}")
+
+
+def test_gateway_backoff_sleep_interrupted_by_cancel(ai_db):
+    """Отмена во время паузы между повторами: пауза обрывается, повтор не отправляется."""
+    import threading
+    c = make_conn(ai_db)
+    m = make_model(ai_db, c, "a")
+    make_route(ai_db, "hint", [m])
+    cancel = threading.Event()
+    slept = []
+
+    def sleep(s):
+        slept.append(s)
+        cancel.set()
+
+    router = Router({"a": 503})
+    g = Gateway(transport=httpx.MockTransport(router), resolver=public_resolver, sleep=sleep)
+    with pytest.raises(AIUnavailable) as e:
+        g.chat(ai_db, "hint", req(), Actor("student", 1), cancel=cancel)
+    assert e.value.reason == "cancelled" and router.calls == ["a"]
+    assert len(slept) == 1 and slept[0] <= 0.25  # один короткий отрезок, а не вся пауза
 
 
 def test_gateway_no_fallback_when_disabled_for_route(ai_db):

@@ -49,5 +49,10 @@
   "maintenance": {
     "text": "Maintenance in progress. Learning sections will be available again soon.",
     "retry": "Refresh"
+  },
+  "feature": {
+    "title": "This section is temporarily unavailable",
+    "body": "Administrators have turned this section off. Your progress and data are kept — the section will return when it is turned back on.",
+    "home": "Back to home"
   }
 }

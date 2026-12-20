@@ -12,6 +12,7 @@ import { useUser } from "../../hooks/useUser";
 import { useTranslation } from "react-i18next";
 import NotificationBell from "../../features/notifications/NotificationBell";
 import MaintenanceBanner from "../../features/notifications/MaintenanceBanner";
+import { useFeatures } from '../../features/flags/FeaturesContext';
 
 // Основная навигация — единый источник и для десктопа, и для мобильного меню,
 // чтобы ссылки не разъезжались (раньше на мобилке «Экзамен» и «Лидерборд»
@@ -41,10 +42,14 @@ function Navbar() {
 
     const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
 
+    // Разделы, выключенные флагами (tutors, leaderboard), не показываются в меню.
+    const { isOn } = useFeatures();
+    const visibleLinks = NAV_LINKS.filter((l) => (l.labelKey === 'tutors' ? isOn('tutors') : l.labelKey === 'leaderboard' ? isOn('leaderboard') : true));
+
     // Активна ссылка с самым длинным совпадающим префиксом пути — иначе
     // «Лидерборд» (/games/leaderboard) подсвечивал бы и «Игры» (/games).
     const activeTo = (() => {
-        const matches = NAV_LINKS.filter((l) => pathname === l.to || pathname.startsWith(l.to + '/'));
+        const matches = visibleLinks.filter((l) => pathname === l.to || pathname.startsWith(l.to + '/'));
         if (!matches.length) return null;
         return matches.reduce((a, b) => (b.to.length > a.to.length ? b : a)).to;
     })();
@@ -84,7 +89,7 @@ function Navbar() {
                         </Link>
                         {isAuthenticated && (
                             <div className="hidden sm:flex items-center gap-1">
-                                {NAV_LINKS.map((link) => {
+                                {visibleLinks.map((link) => {
                                     const active = activeTo === link.to;
                                     return (
                                         <Link
@@ -172,7 +177,7 @@ function Navbar() {
                 {/* Мобильное меню-«бургер»: раскрывает основную навигацию на узких экранах */}
                 {isAuthenticated && isNavOpen && (
                     <div className="sm:hidden border-t-2 border-gray-100 dark:border-gray-800 py-2 flex flex-col gap-1 animate-float-up">
-                        {NAV_LINKS.map((link) => {
+                        {visibleLinks.map((link) => {
                             const active = activeTo === link.to;
                             return (
                                 <Link

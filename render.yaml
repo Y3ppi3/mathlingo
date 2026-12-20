@@ -40,6 +40,10 @@ services:
         sync: false
       - key: DEMO_PASSWORD
         sync: false
+      # Ключи шифрования секретов AI-провайдеров (docs/AI_SECURITY.md); задаются
+      # в панели Render, в репозиторий не попадают.
+      - key: AI_SECRETS_KEYS
+        sync: false
       # Render ставит перед сервисом свой прокси и дописывает адрес клиента
       # в X-Forwarded-For последним: по нему считаются лимиты на вход.
       - key: TRUSTED_CLIENT_IP_HEADER
@@ -62,3 +66,29 @@ services:
         value: 3
       - key: DB_MAX_OVERFLOW
         value: 2
+
+  # Фоновый воркер Content Studio (docs/AI_CONTENT_STUDIO.md) — НАМЕРЕННО
+  # закомментирован. На Render сервисы type: worker не входят в бесплатный план:
+  # раскомментированный блок при синхронизации Blueprint создал бы платный
+  # сервис. Решение — за владельцем (docs/PRODUCTION_READINESS.md, «Воркер»).
+  # Без воркера заказы через AI-шлюз остаются в очереди, а «Система» показывает
+  # «воркер не запущен»; всё остальное приложение работает.
+  #
+  # - type: worker
+  #   name: mathlingo-worker
+  #   runtime: docker
+  #   dockerfilePath: ./Dockerfile.prod
+  #   dockerContext: .
+  #   plan: starter
+  #   dockerCommand: python -m app.worker
+  #   envVars:
+  #     - key: APP_ENV
+  #       value: production
+  #     - key: SECRET_KEY
+  #       fromService: { type: web, name: mathlingo, envVarKey: SECRET_KEY }
+  #     - key: DATABASE_URL
+  #       sync: false
+  #     - key: REDIS_URL
+  #       sync: false
+  #     - key: AI_SECRETS_KEYS
+  #       sync: false

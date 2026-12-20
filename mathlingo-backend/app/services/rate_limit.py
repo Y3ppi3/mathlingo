@@ -53,6 +53,10 @@ LOGIN_PER_ACCOUNT = Limit("login:acct", _env_int("RL_LOGIN_PER_ACCOUNT", 10), 15
 LOGIN_PER_IP = Limit("login:ip", _env_int("RL_LOGIN_PER_IP", 50), 15 * 60)
 ADMIN_LOGIN_PER_ACCOUNT = Limit("admin_login:acct", _env_int("RL_ADMIN_LOGIN_PER_ACCOUNT", 5), 15 * 60)
 ADMIN_LOGIN_PER_IP = Limit("admin_login:ip", _env_int("RL_ADMIN_LOGIN_PER_IP", 20), 15 * 60)
+# Второй фактор и повторная аутентификация сотрудника (docs/ADMIN_MFA.md): 6 цифр
+# перебираются за 10^6 попыток — 5 попыток на аккаунт за 15 минут делают это бесполезным.
+ADMIN_MFA_PER_ACCOUNT = Limit("admin_mfa:acct", _env_int("RL_ADMIN_MFA_PER_ACCOUNT", 5), 15 * 60)
+ADMIN_MFA_PER_IP = Limit("admin_mfa:ip", _env_int("RL_ADMIN_MFA_PER_IP", 20), 15 * 60)
 REGISTER_PER_IP = Limit("register:ip", _env_int("RL_REGISTER_PER_IP", 10), 60 * 60)
 RESET_REQUEST_PER_IP = Limit("reset_request:ip", _env_int("RL_RESET_REQUEST_PER_IP", 10), 60 * 60)
 RESET_CONFIRM_PER_IP = Limit("reset_confirm:ip", _env_int("RL_RESET_CONFIRM_PER_IP", 20), 60 * 60)

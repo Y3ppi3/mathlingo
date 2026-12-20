@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import Chubzik from "../components/mascot/Chubzik";
 import HintDemo from "../components/landing/HintDemo";
 import { MascotAnchor } from "../features/mascot/journey/MascotJourney";
+import { useFeatures } from "../features/flags/FeaturesContext";
 
 // Только то, что реально работает в приложении (UI-12, UI-18, UI-24).
 const FEATURES = [
@@ -24,6 +25,7 @@ const STEPS = [
 
 function Home() {
     const { t } = useTranslation("landing");
+    const { isOn } = useFeatures();
 
     return (
         <div className="min-h-screen bg-white dark:bg-slate-900 transition-colors">
@@ -99,7 +101,7 @@ function Home() {
                     </p>
                     <div className="grid md:grid-cols-3 gap-6">
                         {/* Карточка целиком — ссылка (UI-28). */}
-                        {FEATURES.map((f) => (
+                        {FEATURES.filter((f) => f.key !== "tutors" || isOn("tutors")).map((f) => (
                             <Link
                                 key={f.key}
                                 to={f.to}

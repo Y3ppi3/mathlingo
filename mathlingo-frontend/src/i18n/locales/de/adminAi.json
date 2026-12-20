@@ -291,7 +291,14 @@
     "unparsedOne": "nicht erkannt",
     "parsed": "Erkannte Antwort",
     "rate": "Bewertung der Erklärung:",
-    "rateN": "Bewertung {{n}}"
+    "rateN": "Bewertung {{n}}",
+    "stop": "Anhalten",
+    "stopping": "Wird angehalten…",
+    "stoppingNote": "Anhalten angefordert. Bereits an den Anbieter gesendete Anfragen warten auf ihre Antwort — sie können berechnet worden sein.",
+    "cancelledNote": "Lauf angehalten. Nicht ausgeführte Anfragen: {{n}}. Nach dem Anhalten eingegangene Antworten bleiben markiert erhalten.",
+    "afterCancel": "nach dem Anhalten eingegangen",
+    "skipped": "nicht ausgeführt",
+    "stoppedCell": "angehalten"
   },
   "usage": {
     "title": "Kosten und Limits",
@@ -315,7 +322,23 @@
     "costUnknown": "ohne Preis: {{n}}",
     "note": "Gleichen Sie die Summen mit der Rechnung des Anbieters ab: hier wird aus gemeldeten Token gerechnet.",
     "counters": "Limitzähler (aktueller Zeitraum)",
-    "counterLine": "Anfragen {{requests}}, reserviert {{reserved}}, Kosten {{cost}}"
+    "counterLine": "Anfragen {{requests}}, reserviert {{reserved}}, Kosten {{cost}}",
+    "periods": {
+      "today": "Heute",
+      "7d": "7 Tage",
+      "30d": "30 Tage",
+      "month": "Aktueller Monat",
+      "custom": "Eigener Zeitraum"
+    },
+    "from": "Von",
+    "to": "Bis",
+    "rangeNote": "Zeitraum {{from}} — {{to}}, Kalendertage in UTC (dieselben Grenzen wie bei den Limits). Der Testadapter ist in den Diagrammen nicht enthalten.",
+    "chartRequests": "Anfragen pro Tag",
+    "chartCost": "Bekannte Kosten pro Tag",
+    "fallbackShare": "Antworten von einem Ersatzmodell: {{pct}} % ({{n}}).",
+    "mixedCurrency": "Ausgaben in mehreren Währungen — das Diagramm zeigt nur {{currency}}",
+    "tableView": "Tabelle nach Tagen",
+    "fallback": "Vom Ersatzmodell"
   },
   "limits": {
     "title": "Limits",
@@ -331,7 +354,11 @@
     "global_daily_cost": "Ausgaben pro Tag",
     "global_monthly_cost": "Ausgaben pro Monat",
     "emptyNoLimit": "leer — ohne Begrenzung",
-    "currency": "Währung der Limits"
+    "currency": "Währung der Limits",
+    "belowUsageTitle": "Das neue Limit liegt unter dem bereits Verbrauchten in diesem Zeitraum",
+    "belowUsage": "„{{name}}“: {{used}} verbraucht, neues Limit {{limit}} — neue Anfragen werden bis zum Zurücksetzen abgelehnt.",
+    "belowUsageStudents": "Lernende, die das neue Limit von {{limit}} heute bereits erreicht oder überschritten haben: {{n}} — KI-Hinweise sind für sie bis zum Zurücksetzen nicht verfügbar (eingebaute Hinweise funktionieren).",
+    "saveAnyway": "Trotzdem speichern"
   },
   "logs": {
     "title": "Anfrageprotokoll",
@@ -349,5 +376,37 @@
       "denied": "abgelehnt",
       "skipped": "übersprungen"
     }
+  },
+  "meter": {
+    "title": "Limits aktuell",
+    "subtitle": "MathLingo-Limits, die der Server vor einer Anfrage an den Anbieter prüft. Das sind keine Abo-Kontingente von ChatGPT, Claude o. Ä.",
+    "mine": "Meine Anfragen heute (Limit pro Mitarbeitendem)",
+    "perPurpose": "Anfragen pro Tag: {{purpose}}",
+    "usedOf": "{{used}} von {{limit}}",
+    "usedNoLimit": "{{used}} · ohne Limit",
+    "noData": "keine Daten",
+    "remaining": "noch {{n}}",
+    "reserved": "in Bearbeitung: {{n}}",
+    "reset": "Zurücksetzen {{utc}} UTC ({{local}} Ihre Zeit), in {{h}} Std. {{m}} Min.",
+    "students": "Limit {{limit}} pro Lernendem. Heute aktiv: {{active}}, Limit erreicht: {{at}}, nah dran (≥70 %): {{near}}, höchste Einzelnutzung: {{max}}.",
+    "tokens": "Tokens",
+    "tokensLine": "heute {{day}}, diesen Monat {{month}} (Eingabe / Ausgabe, laut Anbietern)",
+    "noTokenLimit": "Kein Token-Limit",
+    "missingPricing": "erfolgreiche Anfragen ohne Preis: {{n}} — ihre Kosten sind nicht erfasst",
+    "concurrency": "Limit von {{limit}} gleichzeitigen Anfragen pro Serverprozess. Derzeit über alle Prozesse in Bearbeitung: {{now}}.",
+    "unsupported": "Wochenlimits, Token-Budgets und Limits pro Modell werden nicht unterstützt.",
+    "external": "Limits und Guthaben beim Anbieter sind hier nicht verfügbar: Sehen Sie sie in der Konsole des Anbieters nach.",
+    "timezone": "Tage und Monate werden in UTC gezählt.",
+    "state": {
+      "none": "Noch nicht genutzt",
+      "ok": "Normal",
+      "warning": "Nähert sich dem Limit",
+      "critical": "Fast erschöpft",
+      "exhausted": "Erschöpft",
+      "unlimited": "Ohne Limit",
+      "zero": "Gesperrt (Limit 0)",
+      "unknown": "Keine Daten"
+    },
+    "resetDays": "Zurücksetzen {{utc}} UTC ({{local}} Ihre Zeit), in {{d}} T. {{h}} Std."
   }
 }

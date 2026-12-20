@@ -27,6 +27,8 @@ export default function AiTesting() {
     const [err, setErr] = useState<string | null>(null);
     const [open, setOpen] = useState<number | null>(null);
     const abort = useRef<AbortController | null>(null);
+    const token = useRef<string | null>(null);
+    const [stopping, setStopping] = useState(false);
 
     if (loading && !data) return <Loading />;
     if (error || !data) return <LoadError message={error || t('common.loadFailed')} onRetry={reload} />;
@@ -50,13 +52,27 @@ export default function AiTesting() {
         setEstimate(null);
         setRunning(true);
         setErr(null);
+        setStopping(false);
         abort.current = new AbortController();
+        token.current = (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, '');
         try {
-            setRun(await aiPlayground.run({ ...body(), confirm_cost: confirm }, abort.current.signal));
+            setRun(await aiPlayground.run({ ...body(), confirm_cost: confirm, run_token: token.current }, abort.current.signal));
         } catch (e) {
             if (!abort.current.signal.aborted) setErr(errorText(e, t('common.actionFailed')));
         } finally {
             setRunning(false);
+            setStopping(false);
+        }
+    };
+    // Остановка на сервере: несделанные ячейки пропускаются, уже отправленный
+    // провайдеру запрос дожидается ответа (он мог быть оплачен) и сохраняется с
+    // пометкой. Если сервер недоступен — разрываем ожидание ответа в браузере.
+    const stop = async () => {
+        setStopping(true);
+        try {
+            if (token.current) await aiPlayground.cancel(token.current);
+        } catch {
+            abort.current?.abort();
         }
     };
     const canRun = selected.length > 0 && (mode === 'math' || prompt.trim().length > 0) && !running;
@@ -116,9 +132,9 @@ export default function AiTesting() {
                 </Field>
                 <div className="flex gap-2">
                     <Btn variant="primary" disabled={!canRun} onClick={() => void prepare()}>{t('testing.run')}</Btn>
-                    {running && <Btn onClick={() => abort.current?.abort()}>{t('common.cancel')}</Btn>}
+                    {running && <Btn disabled={stopping} onClick={() => void stop()}>{stopping ? t('testing.stopping') : t('testing.stop')}</Btn>}
                 </div>
-                {running && <p role="status" className="text-sm text-gray-500 dark:text-gray-400">{t('testing.running')}</p>}
+                {running && <p role="status" className="text-sm text-gray-500 dark:text-gray-400">{stopping ? t('testing.stoppingNote') : t('testing.running')}</p>}
                 {err && <Notice tone="bad">{err}</Notice>}
             </Section>
 
@@ -142,6 +158,7 @@ export default function AiTesting() {
 
             {run && (
                 <Section title={t('testing.results')}>
+                    {run.cancelled && <Notice tone="warn">{t('testing.cancelledNote', { n: run.skipped ?? 0 })}</Notice>}
                     <Table label={t('testing.results')} head={[t('models.model'), t('testing.correct'), t('testing.format'), t('testing.errors'),
                         t('testing.latency'), t('testing.tokens'), t('testing.cost')]}>
                         {run.summary.map((s) => (
@@ -164,7 +181,10 @@ export default function AiTesting() {
                                     <span className="font-medium text-gray-800 dark:text-gray-100">{c.model}</span>
                                     {c.item && <code className="text-xs text-gray-500">{c.item}</code>}
                                     {c.is_test && <Badge tone="warn">{t('testing.testAdapter')}</Badge>}
-                                    {!c.ok ? <Badge tone="bad">{t('testing.failed')}: {c.error}</Badge>
+                                    {c.after_cancel && <Badge tone="warn">{t('testing.afterCancel')}</Badge>}
+                                    {c.skipped ? <Badge tone="neutral">{t('testing.skipped')}</Badge>
+                                        : c.error === 'cancelled' ? <Badge tone="warn">{t('testing.stoppedCell')}</Badge>
+                                        : !c.ok ? <Badge tone="bad">{t('testing.failed')}: {c.error}</Badge>
                                         : c.check ? (c.check.correct === true ? <Badge tone="good">{t('testing.right')}</Badge>
                                             : c.check.correct === null ? <Badge tone="warn">{t('testing.unparsedOne')}</Badge>
                                                 : <Badge tone="bad">{t('testing.wrong')}</Badge>) : null}

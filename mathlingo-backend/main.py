@@ -21,7 +21,7 @@ from app.services import cache, feature_flags, observability
 from app.static_site import make_admin_navigation_middleware, mount_frontend
 from app.security import make_csrf_middleware, make_security_headers_middleware
 from app.routes import (
-    users, tasks, admin, admin_tasks, admin_ai, admin_ai_gateway, admin_ai_playground, admin_ai_prompts, admin_content_quality,
+    users, tasks, admin, admin_mfa, admin_tasks, admin_ai, admin_ai_gateway, admin_ai_playground, admin_ai_prompts, admin_content_quality,
     gamification_maps, gamification_tasks, gamification_mastery,
     subjects, subject_operations, skills, game_scenarios, dashboard, password_reset,
     games, admin_games_analytics, assessment, exam, admin_exam,
@@ -68,7 +68,7 @@ observability.configure_logging(os.getenv("LOG_FORMAT", "text").strip().lower())
 @app.exception_handler(Exception)
 async def unhandled_exception(request: Request, exc: Exception):
     """No stack traces, SQL or file paths in responses; details go to the log."""
-    observability.record_error(exc)
+    observability.record_error(exc, observability.route_template(request))
     logging.getLogger("mathlingo.errors").exception("unhandled_error path=%s", request.url.path)
     # request_id помогает найти запись в логе; других подробностей в ответе нет.
     return JSONResponse({"detail": "Внутренняя ошибка сервера", "request_id": observability.request_id_var.get()},
@@ -274,6 +274,7 @@ async def request_context(request: Request, call_next):
 
 # Regular routes
 app.include_router(admin.router)
+app.include_router(admin_mfa.router)
 app.include_router(admin_tasks.router)
 app.include_router(admin_ai.router)
 app.include_router(admin_ai_gateway.router)

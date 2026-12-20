@@ -48,7 +48,8 @@
     "ai": "Artificial intelligence",
     "feedback": "Feedback",
     "flags": "Feature flags",
-    "system": "System"
+    "system": "System",
+    "security": "Sign-in security"
   },
   "role": {
     "superadmin": "superadmin",
