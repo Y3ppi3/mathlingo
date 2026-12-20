@@ -56,6 +56,38 @@ sequenceDiagram
     Note over C: AIUnavailable → детерминированный путь
 ```
 
+## Классификация ошибок
+
+Класс (`ProviderError.kind`) решает, повторять ли запрос, считать ли сбой для circuit
+breaker и что показать в «Проверить подключение» (подпись — `KIND_LABELS` в
+`app/ai/types.py`; в сообщении сначала идёт код класса, затем подпись и очищенный текст).
+
+| Класс | Когда | Повтор | Breaker | Следующая модель цепочки |
+|---|---|---|---|---|
+| `auth` | 401; 400 с «API key not valid» (Gemini) | нет | нет | да |
+| `permission` | 403 (Anthropic `permission_error`, Gemini `PERMISSION_DENIED`) | нет | нет | да |
+| `model_unavailable` | 404; 400 с `model_not_found` / «does not exist» | нет | нет | да |
+| `quota` | 402; 429 с `insufficient_quota` (OpenAI) или `enforced_spend_limit_reached` (Anthropic); 400 «credit balance is too low» (Anthropic) | нет | нет | да |
+| `rate_limit` | прочие 429 (учитывается `retry-after`) | да | да | да |
+| `server` | 5xx, включая 529 | да | да | да |
+| `timeout` | 408, 504, таймаут клиента | да | да | да |
+| `unavailable` | сеть: DNS, соединение, обрыв | да | да | да |
+| `tls` | ошибка сертификата или рукопожатия (проверка TLS **не** отключается) | нет | нет | да |
+| `config`, `blocked`, `bad_request`, `bad_response` | настройка, запрет адреса, отказ в запросе, кривой ответ | нет | нет | да |
+
+Ошибки посреди потока Anthropic (HTTP уже 200) сопоставляются по `error.type` из
+официальной документации (`STREAM_ERROR_KINDS` в `providers/anthropic.py`).
+Маркеры в теле взяты только из официальной документации: OpenAI Error codes,
+Anthropic API errors (platform.claude.com/docs/en/api/errors), DeepSeek Error Codes,
+Gemini troubleshooting. Неизвестное тело классифицируется по статусу.
+
+**Ограничение:** Gemini возвращает `429 RESOURCE_EXHAUSTED` и при лимите частоты, и при
+исчерпании квоты — различить по ответу нельзя, такой ответ считается `rate_limit`.
+Остальные провайдеры (YandexGPT, GigaChat, Mistral и т. д.) классифицируются по статусу.
+С реальными ключами классификация **не проверялась** (платные запросы запрещены) —
+проверено на ответах, повторяющих примеры из документации
+(`tests/test_ai_core.py::test_error_taxonomy_from_official_bodies` и соседние).
+
 ## Что пишется в журнал
 
 `ai_request_logs` хранит только метаданные: назначение, провайдер, модель, статус
