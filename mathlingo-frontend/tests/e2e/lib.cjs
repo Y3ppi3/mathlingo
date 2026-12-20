@@ -64,20 +64,33 @@ function watch(page) {
 }
 
 /** Настройки устройства до загрузки страницы (язык, тема, решение о cookie). */
-async function presetStorage(page, { locale, theme, consent = 'reject' } = {}) {
-    await page.evaluateOnNewDocument((locale, theme, consent) => {
+// appearance — объект оформления (src/appearance/registry.ts) или переменная
+// окружения E2E_APPEARANCE='{"style":"glass"}': любой сценарий под любым стилем.
+async function presetStorage(page, { locale, theme, consent = 'reject', appearance } = {}) {
+    if (!appearance && process.env.E2E_APPEARANCE) appearance = JSON.parse(process.env.E2E_APPEARANCE);
+    if (appearance && theme && !appearance.scheme) appearance = { ...appearance, scheme: theme };
+    await page.evaluateOnNewDocument((locale, theme, consent, appearance) => {
         if (location.origin === 'null') return; // about:blank
         if (sessionStorage.getItem('__e2e_preset')) return;
         sessionStorage.setItem('__e2e_preset', '1');
         if (locale) localStorage.setItem('mathlingo.locale', locale);
-        // Новый ключ темы: .dark = тёмная (src/context/themeStorage.ts).
+        // Новый ключ темы: .dark = тёмная (src/appearance/storage.ts; без mathlingo.appearance читается как явная схема).
         if (theme) localStorage.setItem('mathlingo.theme', theme);
+        if (theme && !appearance) {
+            // Тема задаётся прежним ключом — убрать новые, иначе выиграет оформление,
+            // оставшееся от прошлой страницы этого же профиля браузера.
+            ['mathlingo.appearance', 'mathlingo.appearance.guest', 'mathlingo.appearance.owner'].forEach((k) => localStorage.removeItem(k));
+        }
+        if (appearance) {
+            localStorage.setItem('mathlingo.appearance', JSON.stringify(appearance));
+            localStorage.setItem('mathlingo.appearance.guest', JSON.stringify(appearance));
+        }
         if (consent) {
             localStorage.setItem('mathlingo.cookieConsent', JSON.stringify({
                 version: 1, decidedAt: '2026-01-01', categories: { externalFonts: consent === 'accept' },
             }));
         }
-    }, locale ?? null, theme ?? null, consent ?? null);
+    }, locale ?? null, theme ?? null, consent ?? null, appearance ?? null);
 }
 
 async function login(page, user) {

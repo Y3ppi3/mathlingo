@@ -31,6 +31,8 @@ export interface AuthUser {
     level?: 'school' | 'student' | 'advanced';
     // Язык интерфейса, сохранённый в аккаунте (User.LOCALES); null — не выбирался.
     locale?: string | null;
+    // Оформление (PUT /api/me/appearance); null — не выбиралось.
+    appearance?: unknown;
     // Внешний вид Чубзика (PUT /api/me/mascot); null в поле — по умолчанию.
     mascot?: { palette: string | null; style: string | null; animations: boolean | null } | null;
 }

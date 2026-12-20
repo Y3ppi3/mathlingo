@@ -138,7 +138,7 @@ export const Modal = ({ title, onClose, children, footer, wide }: { title: strin
     return (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:px-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
             <div ref={ref} role="dialog" aria-modal="true" aria-label={title}
-                 className={`flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-2xl dark:bg-gray-800 sm:rounded-2xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'}`}>
+                 className={`ml-surface flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-2xl dark:bg-gray-800 sm:rounded-2xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'}`}>
                 <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3 dark:border-gray-700">
                     <h3 className="font-semibold text-gray-900 dark:text-white">{title}</h3>
                     <Btn variant="ghost" small onClick={onClose} aria-label={t('common.close')}>✕</Btn>

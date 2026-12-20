@@ -5,18 +5,22 @@
 // контент (игры, учебные карты, сценарии, предметы), аналитика,
 // администрирование. На узком экране боковое меню прячется за кнопкой и
 // не перекрывает таблицы (раньше фиксированные 224px съедали пол-экрана).
-import { useEffect, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
     BarChart3, BookOpen, ClipboardList, Compass, Gamepad2, GraduationCap, LayoutDashboard, LogOut, Map as MapIcon,
     Activity, KeyRound, Menu, MessageSquareWarning, ScrollText, ShieldCheck, Sparkles, ToggleRight, TrendingUp, UserCog, Users,
-    UsersRound, Workflow, X,
+    Palette, UsersRound, Workflow, X,
 } from 'lucide-react';
 import { adminLogout, getAdminRole, AdminRole } from '../utils/auth';
 import { fetchTutorQueueCounts, TUTOR_QUEUE_CHANGED } from '../api/adminApi';
 import ThemeToggle from '../components/ui/ThemeToggle';
 import ReauthDialog from '../features/adminAuth/ReauthDialog';
+import { useStaffAppearance } from '../appearance/useStaffAppearance';
+import { Modal } from '../components/admin/learning/ui';
+
+const AppearanceSettings = lazy(() => import('../appearance/AppearanceSettings'));
 
 type NavKey =
     | 'overview' | 'students' | 'groups' | 'assignments' | 'catalog' | 'maps' | 'scenarios' | 'content'
@@ -76,6 +80,8 @@ const AdminLayout = () => {
     const navigate = useNavigate();
     const { t } = useTranslation('adminLearning');
     const role = getAdminRole();
+    useStaffAppearance();
+    const [appearanceOpen, setAppearanceOpen] = useState(false);
     const groups = NAV
         .map((g) => ({ ...g, zones: g.zones.filter((z) => z.roles === null || (role && z.roles.includes(role))) }))
         .filter((g) => g.zones.length > 0);
@@ -129,6 +135,11 @@ const AdminLayout = () => {
                     </div>
                     <div className="flex items-center gap-1">
                         <ThemeToggle isCompact />
+                        <button type="button" onClick={() => setAppearanceOpen(true)} data-testid="admin-appearance-button"
+                                aria-label={t('appearance.open', { ns: 'common' })} title={t('appearance.open', { ns: 'common' })}
+                                className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white">
+                            <Palette className="h-4 w-4" aria-hidden="true" />
+                        </button>
                         <button
                             type="button"
                             style={{ padding: '0.375rem 0.75rem' }}
@@ -186,6 +197,11 @@ const AdminLayout = () => {
                         <div className="card-soft overflow-hidden">
                             <Outlet />
                             <ReauthDialog />
+                            {appearanceOpen && (
+                                <Modal title={t('appearance.title', { ns: 'common' })} onClose={() => setAppearanceOpen(false)} wide>
+                                    <Suspense fallback={null}><AppearanceSettings /></Suspense>
+                                </Modal>
+                            )}
                         </div>
                     </div>
                 </main>

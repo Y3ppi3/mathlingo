@@ -8,6 +8,7 @@ import Chubzik from "../mascot/Chubzik";
 import { MascotAnchor } from "../../features/mascot/journey/MascotJourney";
 import UserAvatar from "../ui/UserAvatar";
 import UserMenu from "./UserMenu";
+import SchemeSwitch from "../../appearance/SchemeSwitch";
 import { useUser } from "../../hooks/useUser";
 import { useTranslation } from "react-i18next";
 import NotificationBell from "../../features/notifications/NotificationBell";
@@ -194,6 +195,10 @@ function Navbar() {
                                 </Link>
                             );
                         })}
+                        <div className="mt-1 flex items-center justify-between border-t border-gray-100 px-3 pt-2 dark:border-gray-800">
+                            <span className="text-sm font-semibold text-gray-600 dark:text-gray-300">{t('theme', { ns: 'common' })}</span>
+                            <SchemeSwitch />
+                        </div>
                     </div>
                 )}
             </div>

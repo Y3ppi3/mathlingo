@@ -1,12 +1,15 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useUser } from '../hooks/useUser';
 import AvatarSelector from '../components/ui/AvatarSelector';
 import Input from '../components/ui/Input';
-import { ArrowLeft, Save, User, Image, Mail, Lock, Bell, Trash2, Lightbulb } from 'lucide-react';
+import { ArrowLeft, Save, User, Image, Mail, Lock, Bell, Trash2, Lightbulb, Palette } from 'lucide-react';
 import { readAssistantPrefs, writeAssistantPrefs } from '../features/assistant/prefs';
 import { useTranslation } from 'react-i18next';
 import MascotSettings from '../features/mascot/MascotSettings';
+
+// Раздел оформления грузится отдельным чанком: страница настроек входит в основной.
+const AppearanceSettings = lazy(() => import('../appearance/AppearanceSettings'));
 
 type NotificationKey = 'email' | 'browser' | 'weekly' | 'achievements';
 
@@ -352,6 +355,17 @@ const ProfileSettingsPage = () => {
                         </button>
                     </div>
                 </div>
+
+                {/* — Оформление (docs/APPEARANCE.md) — */}
+                <section id="appearance" className="mt-6 card-soft p-6">
+                    <h2 className="text-lg font-extrabold text-gray-900 dark:text-white mb-5 flex items-center gap-2 transition-colors">
+                        <Palette className="w-5 h-5 text-brand dark:text-brand-light" />
+                        {t('appearance.title', { ns: 'common' })}
+                    </h2>
+                    <Suspense fallback={<div className="h-64" aria-busy="true" />}>
+                        <AppearanceSettings />
+                    </Suspense>
+                </section>
 
                 {/* — Мой Чубзик — */}
                 <MascotSettings />

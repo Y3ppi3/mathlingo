@@ -1,20 +1,30 @@
 // src/hooks/useMotion.ts
 //
-// Помощники для анимаций: системная настройка «уменьшить движение» и
+// Помощники для анимаций: «уменьшить движение» (система или профиль) и
 // однократное появление элемента в области видимости.
 import { useEffect, useState } from 'react';
 
 const QUERY = '(prefers-reduced-motion: reduce)';
 
+// «Уменьшить движение» из профиля (docs/APPEARANCE.md) — класс на <html>.
+const PROFILE_CLASS = 'ml-reduce-motion';
+
+function current(): boolean {
+    if (typeof window === 'undefined') return false;
+    const os = typeof window.matchMedia === 'function' && window.matchMedia(QUERY).matches;
+    return os || document.documentElement.classList.contains(PROFILE_CLASS);
+}
+
+/** Системная настройка или выбор в профиле. */
 export function useReducedMotion(): boolean {
-    const [reduced, setReduced] = useState(() =>
-        typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(QUERY).matches);
+    const [reduced, setReduced] = useState(current);
     useEffect(() => {
-        if (typeof window.matchMedia !== 'function') return;
-        const mq = window.matchMedia(QUERY);
-        const onChange = () => setReduced(mq.matches);
-        mq.addEventListener?.('change', onChange);
-        return () => mq.removeEventListener?.('change', onChange);
+        const onChange = () => setReduced(current());
+        const mq = typeof window.matchMedia === 'function' ? window.matchMedia(QUERY) : null;
+        mq?.addEventListener?.('change', onChange);
+        const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(onChange) : null;
+        mo?.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+        return () => { mq?.removeEventListener?.('change', onChange); mo?.disconnect(); };
     }, []);
     return reduced;
 }

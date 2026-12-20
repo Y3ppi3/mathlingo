@@ -13,7 +13,7 @@ import Navbar from './Navbar';
 import { AuthProvider, useAuth, type AuthUser } from '../../context/AuthContext';
 import { useUser } from '../../hooks/useUser';
 import { LocaleProvider } from '../../i18n/LocaleProvider';
-import { ThemeProvider } from '../../context/ThemeContext';
+import { AppearanceProvider } from '../../appearance/AppearanceProvider';
 import { changeLocale } from '../../i18n/config';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -63,16 +63,16 @@ async function mount(path: string) {
     await act(async () => {
         root.render(
             <MemoryRouter initialEntries={[path]}>
-                <ThemeProvider>
                 <AuthProvider>
+                <AppearanceProvider>
                     <LocaleProvider>
                         <Navbar />
                         <Routes>
                             <Route path="*" element={<Probe />} />
                         </Routes>
                     </LocaleProvider>
+                </AppearanceProvider>
                 </AuthProvider>
-                </ThemeProvider>
             </MemoryRouter>,
         );
     });
@@ -428,8 +428,12 @@ describe('Язык интерфейса в меню профиля', () => {
         await click(container.querySelector('[data-testid="usermenu-language"]')!);
         await click(container.querySelector('[data-testid="usermenu-language-de"]')!);
         await flush();
-        // Только настройки (язык, тема) — без данных профиля.
-        expect(Object.keys(localStorage).filter((k) => k !== 'theme' && k !== 'mathlingo.theme')).toEqual(['mathlingo.locale']);
+        // Только настройки (язык, тема/оформление) — без данных профиля.
+        const SETTINGS = ['theme', 'mathlingo.theme', 'mathlingo.appearance', 'mathlingo.appearance.owner'];
+        expect(Object.keys(localStorage).filter((k) => !SETTINGS.includes(k))).toEqual(['mathlingo.locale']);
+        expect(Object.keys(JSON.parse(localStorage.getItem('mathlingo.appearance') ?? '{}')).sort())
+            .toEqual(['accent', 'motion', 'scheme', 'style', 'transparency']);
+        expect(['guest', 'account', null]).toContain(localStorage.getItem('mathlingo.appearance.owner'));
         expect(JSON.stringify({ ...localStorage })).not.toContain(BOB.email);
     });
 });

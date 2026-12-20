@@ -7,7 +7,7 @@ import App from "./App";
 import { AuthProvider } from "./context/AuthContext";
 import { FeaturesProvider } from "./features/flags/FeaturesContext";
 import ErrorBoundary from "./components/ErrorBoundary";
-import { ThemeProvider } from "./context/ThemeContext";
+import { AppearanceProvider } from "./appearance/AppearanceProvider";
 import { initI18n } from "./i18n/config";
 import { LocaleProvider } from "./i18n/LocaleProvider";
 import { readStoredLocale, resolveLocale } from "./i18n/locales";
@@ -35,26 +35,26 @@ function render() {
         <StrictMode>
             {/* ErrorBoundary внутри роутера — чтобы на экране ошибки работала навигация. */}
             <BrowserRouter>
-                <ThemeProvider>
                     <AuthProvider>
+                      <AppearanceProvider>
                         <LocaleProvider>
-                            <FeaturesProvider>
-                                <MascotPreferencesProvider>
-                                    <MascotJourneyProvider>
-                                        <CookieConsentProvider>
-                                            <ErrorBoundary>
-                                                <App />
-                                                {AndroidPlatformBridge && (
-                                                    <Suspense fallback={null}><AndroidPlatformBridge /></Suspense>
-                                                )}
-                                            </ErrorBoundary>
-                                        </CookieConsentProvider>
-                                    </MascotJourneyProvider>
-                                </MascotPreferencesProvider>
-                            </FeaturesProvider>
+                          <FeaturesProvider>
+                            <MascotPreferencesProvider>
+                                <MascotJourneyProvider>
+                                    <CookieConsentProvider>
+                                        <ErrorBoundary>
+                                            <App />
+                                            {AndroidPlatformBridge && (
+                                                <Suspense fallback={null}><AndroidPlatformBridge /></Suspense>
+                                            )}
+                                        </ErrorBoundary>
+                                    </CookieConsentProvider>
+                                </MascotJourneyProvider>
+                            </MascotPreferencesProvider>
+                          </FeaturesProvider>
                         </LocaleProvider>
+                      </AppearanceProvider>
                     </AuthProvider>
-                </ThemeProvider>
             </BrowserRouter>
         </StrictMode>
     );

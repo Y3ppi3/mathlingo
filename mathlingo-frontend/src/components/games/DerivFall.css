@@ -1,0 +1,26 @@
+/* src/components/games/DerivFall.css — стили игры DerivFall.
+   Раньше лежали во встроенном <style> компонента, а CSP (style-src 'self',
+   app/security.py) встроенные <style> блокирует: ключевые кадры падения и
+   исключение для «уменьшить движение» не применялись — карточка не падала.
+   Отдельный файл Vite отдаёт как таблицу стилей с того же источника. */
+@keyframes derivFall    { 0% { top: -120px; } 100% { top: 105%; } }
+@keyframes derivFadeOut { from { opacity: 1; } to { opacity: 0; transform: translateX(-50%) scale(0.9); } }
+@keyframes derivPulse   { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes derivBounce  { 0%,100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-8px); } }
+
+/* Падение карточки — игровая механика, а не декор. Восстанавливаем
+   реальную длительность даже при prefers-reduced-motion, иначе
+   глобальная глушилка анимаций (index.css) схлопывает падение в
+   0.01мс: карточка мгновенно улетает за нижний край и исчезает,
+   хотя штраф за «пропуск» продолжает капать. Специфичность класса
+   .derivfall-card перебивает глобальное правило по '*'. */
+@media (prefers-reduced-motion: reduce) {
+    .derivfall-card { animation-duration: var(--fall-dur) !important; }
+}
+/* То же для «Уменьшить движение» в профиле (docs/APPEARANCE.md). */
+html.ml-reduce-motion .derivfall-card { animation-duration: var(--fall-dur) !important; }
+
+/* KaTeX внутри кнопок — сбрасываем цвет (только в игре: файл остаётся
+   подключённым после ухода со страницы). */
+.derivfall-root .katex { color: inherit !important; }
+.derivfall-root .katex-display-fix .katex { font-size: 1.15em; }

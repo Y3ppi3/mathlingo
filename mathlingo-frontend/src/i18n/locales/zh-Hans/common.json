@@ -24,5 +24,43 @@
     "unreachable": "MathLingo 服务器暂时无法访问。请检查网络连接后重试。",
     "backAgainToExit": "再按一次“返回”退出应用",
     "backAgainToLeave": "再按一次“返回”退出练习"
+  },
+  "appearance": {
+    "scheme": "配色方案",
+    "schemes": {
+      "light": "浅色",
+      "dark": "深色",
+      "system": "跟随系统"
+    },
+    "title": "外观",
+    "style": "风格",
+    "styles": {
+      "classic": "经典",
+      "glass": "Liquid Glass",
+      "soft": "Soft UI",
+      "minimal": "极简"
+    },
+    "styleDesc": {
+      "classic": "熟悉的 MathLingo 外观",
+      "glass": "半透明面板",
+      "soft": "柔和的立体阴影",
+      "minimal": "无阴影和渐变"
+    },
+    "experimental": "实验性",
+    "accent": "强调色",
+    "accents": {
+      "indigo": "靛蓝",
+      "violet": "紫罗兰",
+      "teal": "青绿",
+      "rose": "玫红"
+    },
+    "reduceMotion": "减少动态效果",
+    "reduceMotionDesc": "关闭界面动画和过渡。关闭此项时跟随系统。",
+    "reduceTransparency": "降低透明度",
+    "reduceTransparencyDesc": "使用不透明面板代替半透明面板。关闭此项时跟随系统。",
+    "reset": "重置外观",
+    "savedAccount": "保存在你的账户中，并应用到你的其他设备。",
+    "savedDevice": "仅保存在此设备上。登录后将应用账户设置。",
+    "open": "外观"
   }
 }

@@ -1,4 +1,5 @@
 // src/components/games/DerivFall.tsx
+import './DerivFall.css';
 import { useState, useEffect, useRef, useCallback, type CSSProperties } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
@@ -325,7 +326,7 @@ const DerivFall = ({
   const isAnywayPaused = gamePaused || forcePause;
 
   return (
-      <div className="w-full h-full flex flex-col bg-white dark:bg-gray-800 rounded-lg overflow-hidden transition-colors">
+      <div className="derivfall-root w-full h-full flex flex-col bg-white dark:bg-gray-800 rounded-lg overflow-hidden transition-colors">
 
         {/* ── Шапка ── */}
         <div className="px-4 py-2.5 flex justify-between items-center bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600 flex-shrink-0 transition-colors">
@@ -384,7 +385,7 @@ const DerivFall = ({
                         width:  `${CARD_WIDTH}px`,
                         transform: 'translateX(-50%)',
                         // Длительность падения кладём в CSS-переменную, чтобы её можно было
-                        // ВОССТАНОВИТЬ под prefers-reduced-motion (см. <style> ниже). Падение —
+                        // ВОССТАНОВИТЬ под prefers-reduced-motion (см. DerivFall.css). Падение —
                         // это игровая механика, а не декор: глобальная «глушилка» анимаций из
                         // index.css (`* { animation-duration: 0.01ms !important }`) иначе
                         // схлопывает его в 0мс — карточка мгновенно улетает за нижний край и
@@ -528,27 +529,6 @@ const DerivFall = ({
               </div>
           )}
         </div>
-
-        <style>{`
-                @keyframes derivFall    { 0% { top: -120px; } 100% { top: 105%; } }
-                @keyframes derivFadeOut { from { opacity: 1; } to { opacity: 0; transform: translateX(-50%) scale(0.9); } }
-                @keyframes derivPulse   { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
-                @keyframes derivBounce  { 0%,100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-8px); } }
-
-                /* Падение карточки — игровая механика, а не декор. Восстанавливаем
-                   реальную длительность даже при prefers-reduced-motion, иначе
-                   глобальная глушилка анимаций (index.css) схлопывает падение в
-                   0.01мс: карточка мгновенно улетает за нижний край и исчезает,
-                   хотя штраф за «пропуск» продолжает капать. Специфичность класса
-                   .derivfall-card перебивает глобальное правило по '*'. */
-                @media (prefers-reduced-motion: reduce) {
-                    .derivfall-card { animation-duration: var(--fall-dur) !important; }
-                }
-
-                /* KaTeX внутри кнопок — сбрасываем цвет */
-                .katex { color: inherit !important; }
-                .katex-display-fix .katex { font-size: 1.15em; }
-            `}</style>
       </div>
   );
 };
