@@ -15,7 +15,7 @@
 // свой) и вычисление метрики рекорда — у «Тормози по касательной» метрика
 // «больше = лучше» и в неё уходит par − score, а не score.
 import { announceAssignmentResult } from '../games/learningContext';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     getGameProgress, upsertGameProgress,
     type GameId, type GameProgress,
@@ -49,6 +49,13 @@ export interface GameLevelsOptions<L> {
      * одинаковыми. Аргумент про второй путь легко забыть.
      */
     startPayload?: (level: L) => Record<string, unknown>;
+    /**
+     * Отложить level_start до beginLevel(). Для игр с пробным примером перед
+     * полем: заход открывается, когда игрок впервые попал на обычное поле, а
+     * не при выборе уровня. Ушёл из примера, не дойдя до поля, — ни
+     * level_start, ни level_abandon: раунда не было.
+     */
+    deferStart?: (level: L) => boolean;
 }
 
 export const useGameLevels = <L extends LevelLike>(
@@ -56,7 +63,9 @@ export const useGameLevels = <L extends LevelLike>(
     levels: readonly L[],
     options: GameLevelsOptions<L> = {},
 ) => {
-    const { startPayload } = options;
+    const { startPayload, deferStart } = options;
+    // Индекс уровня, чей level_start отложен и ещё не отправлен.
+    const pendingStart = useRef<number | null>(null);
     const [progress, setProgress] = useState<Record<string, GameProgress>>({});
     const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
@@ -87,16 +96,33 @@ export const useGameLevels = <L extends LevelLike>(
         }], flush);
     }, [activeIndex, emit, levels]);
 
-    const startLevel = useCallback((index: number) => {
+    const emitStart = useCallback((index: number) => {
         const level = levels[index];
-        resetSession(); // новая сессия на каждый заход
-        setActiveIndex(index);
         emit([{
             event_type: 'level_start',
             payload: { level_id: level.level_id, ...(startPayload?.(level) ?? {}) },
             client_ts: new Date().toISOString(),
         }]);
-    }, [emit, levels, resetSession, startPayload]);
+    }, [emit, levels, startPayload]);
+
+    const startLevel = useCallback((index: number) => {
+        resetSession(); // новая сессия на каждый заход
+        setActiveIndex(index);
+        if (deferStart?.(levels[index])) {
+            pendingStart.current = index;
+            return;
+        }
+        pendingStart.current = null;
+        emitStart(index);
+    }, [deferStart, emitStart, levels, resetSession]);
+
+    /** Игрок впервые на обычном поле: отправить отложенный level_start. Повторный вызов — no-op. */
+    const beginLevel = useCallback(() => {
+        const index = pendingStart.current;
+        if (index === null) return;
+        pendingStart.current = null;
+        emitStart(index);
+    }, [emitStart]);
 
     const finishLevel = useCallback(async ({ stars, metric, payload = {}, save = true }: FinishArgs) => {
         if (activeIndex === null) return;
@@ -121,7 +147,9 @@ export const useGameLevels = <L extends LevelLike>(
 
     /** Выход из уровня. solved=false трактуется как брошенный заход. */
     const exitLevel = useCallback((solved: boolean) => {
-        if (!solved && activeIndex !== null) {
+        const neverStarted = pendingStart.current !== null;
+        pendingStart.current = null;
+        if (!solved && activeIndex !== null && !neverStarted) {
             emit([{
                 event_type: 'level_abandon',
                 payload: { level_id: levels[activeIndex].level_id },
@@ -149,7 +177,7 @@ export const useGameLevels = <L extends LevelLike>(
     return {
         progress, best,
         activeIndex, activeLevel, hasNextLevel,
-        startLevel, finishLevel, exitLevel, nextLevel, track,
+        startLevel, beginLevel, finishLevel, exitLevel, nextLevel, track,
     };
 };
 

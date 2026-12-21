@@ -8,6 +8,7 @@
 // прогрессом, ответ — выбор варианта (не ввод), и адаптивная сложность
 // по серии верных/неверных ответов, а не глобальный таймер на всю игру.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { RulesFooter, RulesHelpButton, RulesModal, RulesResumeButton } from './RulesModal';
 import { math } from '../../utils/mathEngine';
 import { CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, XAxis, YAxis } from 'recharts';
 import Button from '../ui/Button';
@@ -97,6 +98,10 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
     // Вопрос закрыт (верно или после разбора) — дальше только «Дальше».
     const showFeedback = attempt.phase === 'resolved';
     const [zoomStep, setZoomStep] = useState(0);
+    // Правила посреди раунда: пока открыты, приближение графика стоит.
+    const [showRules, setShowRules] = useState(false);
+    const rulesOpenRef = useRef(false);
+    rulesOpenRef.current = showRules;
     const zoomTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
     const totalRounds = Math.min(TOTAL_ROUNDS, tasksSource.length || TOTAL_ROUNDS);
@@ -133,6 +138,7 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
         if (!started || !currentTask || showFeedback) return;
         setZoomStep(0);
         zoomTimerRef.current = setInterval(() => {
+            if (rulesOpenRef.current) return;
             setZoomStep(prev => (prev >= ZOOM_STEPS ? prev : prev + 1));
         }, ZOOM_STEP_MS);
         return () => {
@@ -182,23 +188,32 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
         startRound(currentTier, nextUsed);
     };
 
+    // Правила — одни и те же на стартовом экране и в окне «?» посреди раунда.
+    const rulesText = (
+        <>
+            <p className="text-sm text-gray-500 dark:text-slate-400 mb-6 transition-colors">
+                График приближается к точке — смотрите, к чему стремится функция,
+                и выбирайте предел. {totalRounds} раундов, сложность подстраивается под вас.
+            </p>
+            <div className="mb-5 text-left">
+                <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">С чего начать</p>
+                <FirstMoveSteps gameId="limits-approach" />
+                <TeachesNote gameId="limits-approach" />
+            </div>
+        </>
+    );
+
     if (!started) {
+        // Стартовый экран с правилами: на невысоком экране он длиннее поля игры
+        // (контейнер GamePage без прокрутки) — прокручивается сам.
         return (
-            <div className="h-full flex items-center justify-center bg-white dark:bg-gray-900 transition-colors px-4">
-                <div className="max-w-sm w-full text-center">
+            <div className="h-full flex overflow-y-auto overscroll-contain bg-white dark:bg-gray-900 transition-colors p-4">
+                <div className="m-auto max-w-sm w-full text-center">
                     <div className="brand-icon-badge w-16 h-16 mb-5 mx-auto">
                         <span className="text-3xl text-white font-serif leading-none">lim</span>
                     </div>
                     <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 transition-colors">Приближение</h2>
-                    <p className="text-sm text-gray-500 dark:text-slate-400 mb-6 transition-colors">
-                        График приближается к точке — смотрите, к чему стремится функция,
-                        и выбирайте предел. {totalRounds} раундов, сложность подстраивается под вас.
-                    </p>
-                    <div className="mb-5 text-left">
-                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">С чего начать</p>
-                        <FirstMoveSteps gameId="limits-approach" />
-                        <TeachesNote gameId="limits-approach" />
-                    </div>
+                    {rulesText}
                     <Button onClick={handleStart} fullWidth>Начать</Button>
                 </div>
             </div>
@@ -227,8 +242,18 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
                 <span className="flex items-center gap-1">
                     {streak > 0 && <span title="Серия верных ответов">🔥 {streak}</span>}
                     <span className="text-brand dark:text-brand-light font-bold">{DIFFICULTY_LABEL[currentTier]}</span>
+                    <RulesHelpButton onClick={() => setShowRules(true)} className="ml-2" />
                 </span>
             </div>
+            {showRules && (
+                <RulesModal onClose={() => setShowRules(false)}>
+                    <h3 className="mb-3 text-lg font-extrabold text-gray-900 dark:text-white">Приближение</h3>
+                    {rulesText}
+                    <RulesFooter>
+                        <RulesResumeButton onClick={() => setShowRules(false)} />
+                    </RulesFooter>
+                </RulesModal>
+            )}
             <div className="flex-shrink-0 h-1.5 bg-gray-100 dark:bg-slate-800 mx-4 rounded-full overflow-hidden">
                 <div
                     className="h-full brand-gradient rounded-full transition-all duration-500"

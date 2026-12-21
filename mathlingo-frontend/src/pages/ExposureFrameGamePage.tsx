@@ -14,6 +14,7 @@ import ExposureFrameGame from '../components/games/ExposureFrameGame';
 import { EXPOSURE_LEVELS } from '../games/exposureFrame/levels';
 import { formatUnits } from '../games/exposureFrame/frame';
 import { useGameLevels } from '../hooks/useGameLevels';
+import { goToCatalog } from '../utils/catalogReturn';
 
 const ExposureFrameGamePage = () => {
     const navigate = useNavigate();
@@ -64,7 +65,7 @@ const ExposureFrameGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => navigate('/games')}
+                            onClick={() => goToCatalog(navigate)}
                             className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
                         >
                             ← Ко всем играм

@@ -10,6 +10,7 @@
 //
 // Вся математика — в чистом src/games/growthGarden. Компонент не ходит в API.
 import { useRef, useState } from 'react';
+import { useRulesDialog } from '../../hooks/useRulesDialog';
 import { halfLimit, type Plant } from '../../games/growthGarden/logistic';
 import type { GardenLevel } from '../../games/growthGarden/levels';
 import {
@@ -65,6 +66,7 @@ const GrowthGardenGame = ({
 }: GrowthGardenGameProps) => {
     const [run, setRun] = useState<GardenRun>(() => createRun(level));
     const [showIntro, setShowIntro] = useState(!introSeenThisSession);
+    const rulesRef = useRulesDialog(showIntro, () => dismissIntro(), { modal: false });
 
     const startRef = useRef<number>(Date.now());
     const reportedRef = useRef(false);
@@ -114,7 +116,7 @@ const GrowthGardenGame = ({
     // — Вводный экран —
     if (showIntro) {
         return (
-            <div className="card-soft p-6 sm:p-8">
+            <div ref={rulesRef} role="region" aria-label="Как играть" tabIndex={-1} data-rules-root className="card-soft p-6 sm:p-8 focus:outline-none">
                 <div className="brand-icon-badge mb-4">🌱</div>
                 <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white">Сад скоростей роста</h2>
                 <p className="mt-2 text-gray-600 dark:text-gray-300">

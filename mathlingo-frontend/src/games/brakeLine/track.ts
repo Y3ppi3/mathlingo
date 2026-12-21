@@ -96,7 +96,10 @@ export interface PlanProblem {
     message: string;
 }
 
-export const planProblems = (track: Track, plan: number[]): PlanProblem[] => {
+/** Что нужно проверке плана — подходит и для пробного фрагмента из двух участков. */
+export type PlanRules = Pick<Track, 'segments' | 'limits' | 'startSpeed' | 'accelUp' | 'brakeDown'>;
+
+export const planProblems = (track: PlanRules, plan: number[]): PlanProblem[] => {
     const out: PlanProblem[] = [];
     let prev = track.startSpeed;
     for (let i = 0; i < track.segments; i++) {

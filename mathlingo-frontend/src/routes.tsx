@@ -1,6 +1,7 @@
 // routes.tsx (обновленный)
 import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
-import { JSX, lazy, Suspense } from "react";
+import { JSX, lazy, Suspense, useEffect } from "react";
+import { noteGameEntry } from "./utils/catalogReturn";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -137,6 +138,12 @@ const SCENARIO_GAME_IDS = new Set(['deriv-fall', 'integral-builder', 'limits-app
 
 function InternalGameRoute() {
     const { gameId } = useParams<{ gameId: string }>();
+    const location = useLocation();
+    // Вход в игру не из каталога — «Ко всем играм» откроет каталог сверху.
+    useEffect(() => {
+        noteGameEntry(location.state);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [gameId]);
     return <>{internalGame(gameId)}<AssignmentNotice /></>;
 }
 

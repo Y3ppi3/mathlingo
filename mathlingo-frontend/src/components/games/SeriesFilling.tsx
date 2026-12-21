@@ -8,6 +8,7 @@
 // поведение вместо печати формулы, MC-ответ, фиксированные раунды с
 // видимым прогрессом, адаптивная сложность по серии.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { RulesFooter, RulesHelpButton, RulesModal, RulesResumeButton } from './RulesModal';
 import { math } from '../../utils/mathEngine';
 import Button from '../ui/Button';
 import { FirstMoveSteps, TeachesNote } from './GameGuideParts';
@@ -68,6 +69,10 @@ const SeriesFilling = ({ difficulty = 3, tasksSource, onComplete }: SeriesFillin
     const [currentTier, setCurrentTier] = useState(difficulty);
     const [streak, setStreak] = useState(0);
     const [score, setScore] = useState(0);
+    // Правила посреди раунда: пока открыты, раунд стоит (окно поверх поля).
+    const [showRules, setShowRules] = useState(false);
+    const rulesOpenRef = useRef(false);
+    rulesOpenRef.current = showRules;
     const [usedTaskIds, setUsedTaskIds] = useState<Set<string>>(new Set());
     const [currentTask, setCurrentTask] = useState<SeriesTask | null>(null);
     const [visibleTerms, setVisibleTerms] = useState(0);
@@ -107,6 +112,7 @@ const SeriesFilling = ({ difficulty = 3, tasksSource, onComplete }: SeriesFillin
         if (!started || !currentTask || showFeedback) return;
         setVisibleTerms(0);
         revealTimerRef.current = setInterval(() => {
+            if (rulesOpenRef.current) return;
             setVisibleTerms(prev => (prev >= TERMS_TO_SHOW ? prev : prev + 1));
         }, TERM_REVEAL_MS);
         return () => {
@@ -178,24 +184,33 @@ const SeriesFilling = ({ difficulty = 3, tasksSource, onComplete }: SeriesFillin
         startRound(currentTier, nextUsed);
     };
 
+    // Правила — одни и те же на стартовом экране и в окне «?» посреди раунда.
+    const rulesText = (
+        <>
+            <p className="text-sm text-gray-500 dark:text-slate-400 mb-6 transition-colors">
+                Смотрите, как растёт сумма ряда — уровень в сосуде. Устаканивается
+                ниже края — ряд сходится; доходит до края — расходится.
+                {' '}{totalRounds} раундов, сложность подстраивается под вас.
+            </p>
+            <div className="mb-5 text-left">
+                <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">С чего начать</p>
+                <FirstMoveSteps gameId="series-filling" />
+                <TeachesNote gameId="series-filling" />
+            </div>
+        </>
+    );
+
     if (!started) {
+        // Стартовый экран с правилами: на невысоком экране он длиннее поля игры
+        // (контейнер GamePage без прокрутки) — прокручивается сам.
         return (
-            <div className="h-full flex items-center justify-center bg-white dark:bg-gray-900 transition-colors px-4">
-                <div className="max-w-sm w-full text-center">
+            <div className="h-full flex overflow-y-auto overscroll-contain bg-white dark:bg-gray-900 transition-colors p-4">
+                <div className="m-auto max-w-sm w-full text-center">
                     <div className="brand-icon-badge w-16 h-16 mb-5 mx-auto">
                         <span className="text-3xl text-white font-serif leading-none">Σ</span>
                     </div>
                     <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 transition-colors">Наполнение</h2>
-                    <p className="text-sm text-gray-500 dark:text-slate-400 mb-6 transition-colors">
-                        Смотрите, как растёт сумма ряда — уровень в сосуде. Устаканивается
-                        ниже края — ряд сходится; доходит до края — расходится.
-                        {' '}{totalRounds} раундов, сложность подстраивается под вас.
-                    </p>
-                    <div className="mb-5 text-left">
-                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">С чего начать</p>
-                        <FirstMoveSteps gameId="series-filling" />
-                        <TeachesNote gameId="series-filling" />
-                    </div>
+                    {rulesText}
                     <Button onClick={handleStart} fullWidth>Начать</Button>
                 </div>
             </div>
@@ -218,8 +233,18 @@ const SeriesFilling = ({ difficulty = 3, tasksSource, onComplete }: SeriesFillin
                 <span className="flex items-center gap-1">
                     {streak > 0 && <span title="Серия верных ответов">🔥 {streak}</span>}
                     <span className="text-brand dark:text-brand-light font-bold">{DIFFICULTY_LABEL[currentTier]}</span>
+                    <RulesHelpButton onClick={() => setShowRules(true)} className="ml-2" />
                 </span>
             </div>
+            {showRules && (
+                <RulesModal onClose={() => setShowRules(false)}>
+                    <h3 className="mb-3 text-lg font-extrabold text-gray-900 dark:text-white">Наполнение</h3>
+                    {rulesText}
+                    <RulesFooter>
+                        <RulesResumeButton onClick={() => setShowRules(false)} />
+                    </RulesFooter>
+                </RulesModal>
+            )}
             <div className="flex-shrink-0 h-1.5 bg-gray-100 dark:bg-slate-800 mx-4 rounded-full overflow-hidden">
                 <div
                     className="h-full brand-gradient rounded-full transition-all duration-500"

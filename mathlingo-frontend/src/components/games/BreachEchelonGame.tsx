@@ -14,9 +14,11 @@
 // Вся математика — в чистом движке src/games/breachEchelon. Компонент не
 // ходит в API сам: телеметрию и прогресс дёргает страница через колбэки.
 import { useMemo, useRef, useState } from 'react';
+import { useRulesDialog } from '../../hooks/useRulesDialog';
 import { frFormat } from '../../games/matrix/fraction';
 import { formatRowOp, type RowOp } from '../../games/matrix/rowOps';
 import type { BreachLevel } from '../../games/breachEchelon/generator';
+import { nextEchelonTarget } from '../../games/breachEchelon/coach';
 import {
     applyToken, canApply, canScan, cashOut, completedCount, createState,
     movesLeft, scanToken, scansLeft, score, starsForRun,
@@ -67,6 +69,7 @@ const BreachEchelonGame = ({
 }: BreachEchelonGameProps) => {
     const [state, setState] = useState<BreachState>(() => createState(level));
     const [showIntro, setShowIntro] = useState(!introSeenThisSession);
+    const rulesRef = useRulesDialog(showIntro, () => dismissIntro(), { modal: false });
     const startRef = useRef<number>(Date.now());
     const reportedRef = useRef(false);
     const previousCells = useRef(state.cells);
@@ -77,6 +80,11 @@ const BreachEchelonGame = ({
 
     const n = level.layout.size;
     const totalCols = state.cells[0].length;
+    // Ближайшая цель — только на вводных уровнях и пока «Ступень» не закрыта.
+    const refOpen = level.daemons.some((d) => d.type === 'ref' && state.completed[d.id] === undefined);
+    const echelonTarget = level.tier === 1 && refOpen && state.status === 'playing'
+        ? nextEchelonTarget(state.cells, n)
+        : null;
     const finished = state.status !== 'playing';
 
     // Клетки, изменившиеся последним ходом — только для подсветки.
@@ -143,7 +151,7 @@ const BreachEchelonGame = ({
     // — Вводный экран —
     if (showIntro) {
         return (
-            <div className="card-soft p-6 sm:p-8">
+            <div ref={rulesRef} role="region" aria-label="Как играть" tabIndex={-1} data-rules-root className="card-soft p-6 sm:p-8 focus:outline-none">
                 <div className="brand-icon-badge mb-4">🔓</div>
                 <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white">Взлом: Эшелон</h2>
                 <p className="mt-2 text-gray-600 dark:text-gray-300">
@@ -167,12 +175,21 @@ const BreachEchelonGame = ({
                         </span>
                     </li>
                     <li className="flex gap-3">
-                        <span className="text-lg leading-none">◈</span>
+                        <span className="text-lg leading-none">👆</span>
                         <span>
-                            <b>Скрытые токены.</b> Виден тип операции, но не параметр. Скан вскрывает
-                            его и <b>не тратит ход</b> — но сканов мало.
+                            <b>Нажатие — это ход.</b> Токен сразу применяется к матрице и тратит
+                            ход из буфера: строку отдельно выбирать не нужно, отмены нет.
                         </span>
                     </li>
+                    {level.scanLimit > 0 && (
+                        <li className="flex gap-3">
+                            <span className="text-lg leading-none">◈</span>
+                            <span>
+                                <b>Скрытые токены.</b> Виден тип операции, но не параметр. Скан вскрывает
+                                его и <b>не тратит ход</b> — но сканов мало.
+                            </span>
+                        </li>
+                    )}
                     <li className="flex gap-3">
                         <span className="text-lg leading-none">💾</span>
                         <span>
@@ -303,8 +320,11 @@ const BreachEchelonGame = ({
                                                 }`}
                                             >
                                                 <span
+                                                    data-target-cell={echelonTarget?.row === i && echelonTarget.col === j ? 'true' : undefined}
                                                     className={`inline-flex min-w-[3rem] justify-center rounded-xl border-2 px-2 py-1.5 tabular-nums transition-colors ${
-                                                        changed.has(`${i}:${j}`)
+                                                        echelonTarget?.row === i && echelonTarget.col === j
+                                                            ? 'border-bee bg-bee/20 font-bold text-gray-900 dark:text-white ring-2 ring-bee'
+                                                            : changed.has(`${i}:${j}`)
                                                             ? 'animate-pop-in border-brand bg-brand/10 text-brand font-bold'
                                                             : frFormat(cell) === '0'
                                                                 ? 'border-transparent text-gray-300 dark:text-gray-600'
@@ -320,6 +340,13 @@ const BreachEchelonGame = ({
                             </tbody>
                         </table>
                     </div>
+                    {echelonTarget && (
+                        <p data-testid="breach-target" className="mt-2 text-sm font-bold text-gray-800 dark:text-gray-100">
+                            🎯 Ближайшая цель: на месте выделенного {frFormat(state.cells[echelonTarget.row][echelonTarget.col])}{' '}
+                            (R{echelonTarget.row + 1}, столбец {echelonTarget.col + 1}) должен стоять 0 — тогда под ведущим
+                            элементом останутся только нули.
+                        </p>
+                    )}
                     {totalCols > n && (
                         <p className="mt-2 text-xs text-gray-400 dark:text-gray-500">
                             {level.layout.augment === 'identity'
@@ -369,6 +396,14 @@ const BreachEchelonGame = ({
                 <div className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                     Токены операций
                 </div>
+                <p data-testid="breach-token-note" className="mt-1 text-xs text-gray-600 dark:text-gray-300">
+                    Нажатие на токен сразу применяет его к матрице и тратит ход из буфера — отмены нет.
+                </p>
+                {level.scanLimit > 0 && (
+                    <p data-testid="breach-scan-note" className="mt-1 text-xs text-macaw-shade dark:text-macaw">
+                        ◈ на скрытом токене — скан: вскрывает параметр и не тратит ход. Сканов {level.scanLimit}.
+                    </p>
+                )}
                 <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                     {state.tokens.map((token) => {
                         const usable = canApply(state, token.id);

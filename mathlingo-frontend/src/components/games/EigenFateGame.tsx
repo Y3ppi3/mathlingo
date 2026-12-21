@@ -14,6 +14,7 @@
 //
 // Вся математика — в чистом src/games/eigenArrow/fate.ts. Сеть — на странице.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { RulesFooter, RulesModal } from './RulesModal';
 import { type Mat2, type Vec2 } from '../../games/eigenArrow/vector';
 import {
     ACCURATE_DEG, KIND_TITLE, REFINE_LABEL, SHOWN_TICKS,
@@ -79,6 +80,7 @@ const EigenFateGame = ({
     const [result, setResult] = useState<Judgement | null>(null);
 
     const [showIntro, setShowIntro] = useState(!introSeenThisSession);
+
     const startedAt = useRef<number>(Date.now());
 
     // Проигрывание тиков после приговора. Таймер живёт только в фазе playing и
@@ -166,23 +168,25 @@ const EigenFateGame = ({
         <div className="max-w-xl mx-auto">
             {/* Вводный экран «как играть» */}
             {showIntro && (
-                <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
-                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Когда судьбы нет</h3>
-                        <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
-                            <p><span className="font-medium text-gray-900 dark:text-white">🧭 Идея:</span> в основном режиме стрелка всегда приходила к одной линии. Но так бывает не у всякой матрицы: бывает, что она вечно ходит между двумя линиями или крутится без остановки.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">⚖️ Цель:</span> вынести матрице приговор — какого типа у неё судьба, — и уточнить его числом.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🕹 Ход игры:</span></p>
-                            <ul className="list-disc pl-5 space-y-1">
-                                <li><b>Приговор</b> — один из трёх</li>
-                                <li><b>Уточнение</b> — угол (что именно, зависит от приговора)</li>
-                                <li><b>Пустить тики</b> — и смотришь, права ли ставка</li>
-                            </ul>
-                            <p><span className="font-medium text-gray-900 dark:text-white">⭐ Звёзды:</span> главное — тип судьбы. Ошибся в нём — уточнение уже ничего не значит, зато будет разбор.</p>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">Смотреть тики до приговора нельзя — иначе думать не нужно. Шпаргалка с тремя судьбами висит на экране всегда.</p>
-                        </div>
-                        <TeachesNote gameId="eigen_arrow" />
+                // Правила: текст прокручивается в окне, «Понятно» закреплена внизу;
+                // шапка и поле под окном недоступны (inert) — см. RulesModal.
+                <RulesModal onClose={() => dismissIntro()}>
+                    <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Когда судьбы нет</h3>
+                    <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
+                        <p><span className="font-medium text-gray-900 dark:text-white">🧭 Идея:</span> в основном режиме стрелка всегда приходила к одной линии. Но так бывает не у всякой матрицы: бывает, что она вечно ходит между двумя линиями или крутится без остановки.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">⚖️ Цель:</span> вынести матрице приговор — какого типа у неё судьба, — и уточнить его числом.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🕹 Ход игры:</span></p>
+                        <ul className="list-disc pl-5 space-y-1">
+                            <li><b>Приговор</b> — один из трёх</li>
+                            <li><b>Уточнение</b> — угол (что именно, зависит от приговора)</li>
+                            <li><b>Пустить тики</b> — и смотришь, права ли ставка</li>
+                        </ul>
+                        <p><span className="font-medium text-gray-900 dark:text-white">⭐ Звёзды:</span> главное — тип судьбы. Ошибся в нём — уточнение уже ничего не значит, зато будет разбор.</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Смотреть тики до приговора нельзя — иначе думать не нужно. Шпаргалка с тремя судьбами висит на экране всегда.</p>
+                    </div>
+                    <TeachesNote gameId="eigen_arrow" />
 
+                    <RulesFooter>
                         <button
                             type="button"
                             onClick={dismissIntro}
@@ -190,8 +194,8 @@ const EigenFateGame = ({
                         >
                             Понятно, поехали
                         </button>
-                    </div>
-                </div>
+                    </RulesFooter>
+                </RulesModal>
             )}
 
             {/* Верхняя панель */}

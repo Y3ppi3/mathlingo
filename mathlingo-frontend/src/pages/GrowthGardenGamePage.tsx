@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import GrowthGardenGame, { type GardenRunResult } from '../components/games/GrowthGardenGame';
 import { GROWTH_GARDEN_LEVELS } from '../games/growthGarden/levels';
 import { useGameLevels } from '../hooks/useGameLevels';
+import { goToCatalog } from '../utils/catalogReturn';
 
 const GrowthGardenGamePage = () => {
     const navigate = useNavigate();
@@ -71,7 +72,7 @@ const GrowthGardenGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => navigate('/games')}
+                            onClick={() => goToCatalog(navigate)}
                             className="text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand transition-colors"
                         >
                             ← Ко всем играм

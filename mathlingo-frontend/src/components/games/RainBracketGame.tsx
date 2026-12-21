@@ -9,13 +9,18 @@
 // вилки, и её видно, как она сжимается.
 //
 // Вся математика — в чистом src/games/rainBracket. Компонент не ходит в API.
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRulesDialog } from '../../hooks/useRulesDialog';
 import { tightestHigh, tightestLow, type Season, type SegmentShape } from '../../games/rainBracket/season';
 import {
     bracket, createRun, piecesOf, reveal, starsForRun, stepBound, toggleSplit,
     usedExtras, violations, type BracketRun,
 } from '../../games/rainBracket/engine';
 import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { rainBracketSession } from '../../games/rainBracket/session';
+
+/** Подсказка на месте — только на первом сезоне и только на первом участке. */
+const COACH_LEVEL_ID = 'rb-1';
 
 export interface BracketRunResult {
     stars: 1 | 2 | 3;
@@ -62,13 +67,15 @@ const SHAPE_TONE: Record<SegmentShape, string> = {
 
 // — Геометрия графика —
 const VIEW_W = 640;
-const VIEW_H = 220;
-const PAD_L = 34;
 const PAD_R = 14;
 const PAD_T = 12;
-const PAD_B = 30;
-const PLOT_W = VIEW_W - PAD_L - PAD_R;
-const PLOT_H = VIEW_H - PAD_T - PAD_B;
+const PLOT_H = 178;
+// График тянется по ширине карточки: на телефоне 640 единиц — это ~310 px,
+// и подписи в 10 единиц становились 5-пиксельными. Шрифт и поля под подписи
+// растут обратно пропорционально масштабу — на экране подписи не мельче
+// заданного размера в px.
+const BASE_PAD_L = 34;
+const BASE_PAD_B = 30;
 
 const RainBracketGame = ({
     level, bestStars, hasNextLevel,
@@ -76,6 +83,9 @@ const RainBracketGame = ({
 }: RainBracketGameProps) => {
     const [run, setRun] = useState<BracketRun>(() => createRun(level));
     const [showIntro, setShowIntro] = useState(!introSeenThisSession);
+    const rulesRef = useRulesDialog(showIntro, () => dismissIntro(), { modal: false });
+    const coachLevel = level.level_id === COACH_LEVEL_ID && level.segments[0]?.shape === 'up';
+    const [coachOn, setCoachOn] = useState(coachLevel && !rainBracketSession.coachDone);
 
     const startRef = useRef<number>(Date.now());
     const reportedRef = useRef(false);
@@ -89,8 +99,67 @@ const RainBracketGame = ({
     const guaranteed = problems.length === 0;
     const stars = starsForRun(level, run);
 
+    // График появляется не сразу (сначала правила), поэтому — callback-ref:
+    // замер и наблюдение за шириной начинаются, когда <svg> действительно в DOM.
+    const [textScale, setTextScale] = useState(1);
+    const chartObserver = useRef<ResizeObserver | null>(null);
+    const svgRef = useCallback((svg: SVGSVGElement | null) => {
+        chartObserver.current?.disconnect();
+        chartObserver.current = null;
+        if (!svg) return;
+        const measure = () => {
+            const w = svg.getBoundingClientRect().width;
+            if (w > 0) setTextScale(Math.max(1, VIEW_W / w));
+        };
+        measure();
+        if (typeof ResizeObserver === 'undefined') return;
+        chartObserver.current = new ResizeObserver(measure);
+        chartObserver.current.observe(svg);
+    }, []);
+    /** Размер в единицах графика, который на экране будет `px` пикселей (не меньше). */
+    const fs = (screenPx: number) => screenPx * textScale;
+    const PAD_L = BASE_PAD_L * textScale;
+    const PAD_B = BASE_PAD_B * textScale;
+    const PLOT_W = VIEW_W - PAD_L - PAD_R;
+    const VIEW_H = PAD_T + PLOT_H + PAD_B;
     const px = (hour: number) => PAD_L + (hour / level.hours) * PLOT_W;
     const py = (value: number) => PAD_T + PLOT_H - (value / level.ceiling) * PLOT_H;
+
+    // Первый участок: замеры → границы на графике → вклад в сумму. Сузить
+    // верхнюю границу ученик должен сам — это обычный ход раунда.
+    const coachSeg = level.segments[0];
+    const coachPick = run.picks[0];
+    // narrow — сверху ещё запас; done — ровно по замеру; below / above — граница
+    // зашла за замер, и вилка участка больше не гарантирована: вернуть её.
+    const coachStep: 'narrow' | 'done' | 'below' | 'above' | null =
+        coachOn && coachLevel && !revealed && !coachPick.split
+            ? coachPick.high[0] < tightestHigh(coachSeg.whole) ? 'below'
+                : coachPick.low[0] > tightestLow(coachSeg.whole) ? 'above'
+                    : coachPick.high[0] === tightestHigh(coachSeg.whole) ? 'done' : 'narrow'
+            : null;
+    const closeCoach = () => {
+        rainBracketSession.coachDone = true;
+        setCoachOn(false);
+    };
+    // Смена шага подсказки меняет высоту карточки над кнопками: докручиваем
+    // так, чтобы объяснение и нужная кнопка были на экране (под шапкой).
+    const belowRef = useRef<HTMLDivElement | null>(null);
+    const coachCardRef = useRef<HTMLDivElement | null>(null);
+    const prevStepRef = useRef(coachStep);
+    useEffect(() => {
+        const prev = prevStepRef.current;
+        prevStepRef.current = coachStep;
+        if (prev === coachStep || prev === null || coachStep === null) return;
+        if (coachStep === 'below') {
+            // Блок «сверху» + объяснение: от строки «сверху» до конца объяснения.
+            const box = belowRef.current;
+            const row = box?.previousElementSibling as HTMLElement | null;
+            (row ?? box)?.scrollIntoView?.({ block: 'nearest' });
+            box?.scrollIntoView?.({ block: 'nearest' });
+        } else if (prev === 'below') {
+            coachCardRef.current?.scrollIntoView?.({ block: 'nearest' });
+        }
+    }, [coachStep]);
 
     const handleStep = (index: number, half: number, bound: 'low' | 'high', delta: number) => {
         const next = stepBound(level, run, index, half, bound, delta);
@@ -142,7 +211,7 @@ const RainBracketGame = ({
     // — Вводный экран —
     if (showIntro) {
         return (
-            <div className="card-soft p-6 sm:p-8">
+            <div ref={rulesRef} role="region" aria-label="Как играть" tabIndex={-1} data-rules-root className="card-soft p-6 sm:p-8 focus:outline-none">
                 <div className="brand-icon-badge mb-4">🌧️</div>
                 <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white">Вилка дождя</h2>
                 <p className="mt-2 text-gray-600 dark:text-gray-300">
@@ -209,6 +278,22 @@ const RainBracketGame = ({
                 >
                     Понятно, к прогнозу
                 </button>
+                {/* Подсказка идёт на живом поле, поэтому после итога её не предлагаем. */}
+                {coachLevel && !coachOn && !revealed && (
+                    <button
+                        type="button"
+                        data-testid="rain-coach-replay"
+                        onClick={() => { setCoachOn(true); dismissIntro(); }}
+                        className="mt-2 w-full h-11 rounded-2xl text-sm font-bold text-macaw-shade dark:text-macaw hover:bg-macaw/10 transition-colors"
+                    >
+                        Показать подсказку к первому участку ещё раз
+                    </button>
+                )}
+                {coachLevel && revealed && (
+                    <p data-testid="rain-coach-after" className="mt-3 text-center text-xs text-gray-500 dark:text-gray-400">
+                        Подсказка к первому участку работает только на поле, до «Пустить дождь». Чтобы пройти её снова, начните новый раунд («Ещё раз») и откройте «?» — результат этого раунда уже сохранён.
+                    </p>
+                )}
             </div>
         );
     }
@@ -253,6 +338,8 @@ const RainBracketGame = ({
             {/* — График — */}
             <div className="card-soft p-4 sm:p-5">
                 <svg
+                    ref={svgRef}
+                    data-testid="rain-chart"
                     viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
                     className="w-full"
                     role="img"
@@ -265,10 +352,10 @@ const RainBracketGame = ({
                         x1={PAD_L} y1={py(level.ceiling)} x2={VIEW_W - PAD_R} y2={py(level.ceiling)}
                         className="stroke-gray-300 dark:stroke-gray-600" strokeWidth={1.5} strokeDasharray="5 4"
                     />
-                    <text x={2} y={py(level.ceiling) + 4} className="fill-gray-400 text-[10px] font-bold">
+                    <text x={2} y={py(level.ceiling) + fs(4)} style={{ fontSize: fs(11) }} className="fill-gray-500 dark:fill-gray-400 font-bold">
                         {level.ceiling}
                     </text>
-                    <text x={2} y={py(0) + 4} className="fill-gray-400 text-[10px] font-bold">0</text>
+                    <text x={2} y={py(0) + fs(4)} style={{ fontSize: fs(11) }} className="fill-gray-500 dark:fill-gray-400 font-bold">0</text>
 
                     {/* вилка игрока: по прямоугольнику на каждый кусок */}
                     {level.segments.map((_, index) =>
@@ -276,16 +363,19 @@ const RainBracketGame = ({
                             const low = run.picks[index].low[half];
                             const high = run.picks[index].high[half];
                             const broken = revealed && brokenPieces.has(`${piece.from}-${piece.to}`);
+                            const coached = coachStep !== null && index === 0;
                             return (
                                 <rect
                                     key={`${piece.from}-${piece.to}`}
+                                    data-testid={coached ? 'rain-coach-rect' : undefined}
+                                    data-high={coached ? high : undefined}
                                     x={px(piece.from)} y={py(high)}
                                     width={px(piece.to) - px(piece.from)}
                                     height={Math.max(0, py(low) - py(high))}
                                     className={broken
                                         ? 'fill-cardinal/20 stroke-cardinal'
-                                        : 'fill-macaw/20 stroke-macaw'}
-                                    strokeWidth={1.5}
+                                        : coached ? 'fill-bee/25 stroke-bee' : 'fill-macaw/20 stroke-macaw'}
+                                    strokeWidth={coached ? 3 : 1.5}
                                 />
                             );
                         }),
@@ -321,42 +411,58 @@ const RainBracketGame = ({
                     {level.segments.map((segment, index) => (
                         <g key={`dots-${segment.index}`}>
                             <circle
-                                cx={px(segment.from)} cy={py(level.intensity[segment.from])} r={4}
+                                cx={px(segment.from)} cy={py(level.intensity[segment.from])} r={fs(4)}
                                 className="fill-gray-700 dark:fill-gray-200"
                             />
                             {run.picks[index].split && (
                                 <circle
-                                    cx={px(segment.mid)} cy={py(level.intensity[segment.mid])} r={4}
+                                    cx={px(segment.mid)} cy={py(level.intensity[segment.mid])} r={fs(4)}
                                     className="fill-brand stroke-white dark:stroke-gray-800" strokeWidth={1.5}
                                 />
                             )}
                         </g>
                     ))}
                     <circle
-                        cx={px(level.hours)} cy={py(level.intensity[level.hours])} r={4}
+                        cx={px(level.hours)} cy={py(level.intensity[level.hours])} r={fs(4)}
                         className="fill-gray-700 dark:fill-gray-200"
                     />
+
+                    {/* подсказка: замеры первого участка и их подписи */}
+                    {coachStep !== null && [coachSeg.from, coachSeg.to].map((hour) => (
+                        <g key={`coach-${hour}`} data-testid="rain-coach-dot">
+                            <circle cx={px(hour)} cy={py(level.intensity[hour])} r={fs(7)}
+                                className="fill-none stroke-bee" strokeWidth={fs(2.5)} />
+                            {/* Подпись с подложкой (paint-order: обводка цветом карточки
+                                под буквами) — читается поверх прямоугольника вилки. */}
+                            <text x={px(hour) + fs(9)} y={py(level.intensity[hour]) - fs(8)}
+                                data-testid="rain-coach-label"
+                                style={{ fontSize: fs(12), paintOrder: 'stroke' }} strokeWidth={fs(3)} strokeLinejoin="round"
+                                className="fill-gray-800 stroke-white dark:fill-gray-100 dark:stroke-gray-800 font-bold">
+                                {level.intensity[hour]} мм/ч
+                            </text>
+                        </g>
+                    ))}
 
                     {/* подписи часов и форма каждого участка */}
                     {level.segments.map((segment) => (
                         <g key={`axis-${segment.index}`}>
                             <text
-                                x={px(segment.from)} y={VIEW_H - 14} textAnchor="middle"
-                                className="fill-gray-400 text-[10px] font-bold"
+                                x={px(segment.from)} y={py(0) + fs(15)} textAnchor="middle"
+                                style={{ fontSize: fs(11) }} className="fill-gray-500 dark:fill-gray-400 font-bold"
                             >
                                 {segment.from}
                             </text>
                             <text
-                                x={(px(segment.from) + px(segment.to)) / 2} y={VIEW_H - 2} textAnchor="middle"
-                                className={`${SHAPE_TONE[segment.shape]} text-[12px] font-bold`}
+                                x={(px(segment.from) + px(segment.to)) / 2} y={py(0) + fs(28)} textAnchor="middle"
+                                style={{ fontSize: fs(12) }} className={`${SHAPE_TONE[segment.shape]} fill-current font-bold`}
                             >
                                 {SHAPE_GLYPH[segment.shape]}
                             </text>
                         </g>
                     ))}
                     <text
-                        x={px(level.hours)} y={VIEW_H - 14} textAnchor="middle"
-                        className="fill-gray-400 text-[10px] font-bold"
+                        x={px(level.hours)} y={py(0) + fs(15)} textAnchor="middle"
+                        style={{ fontSize: fs(11) }} className="fill-gray-500 dark:fill-gray-400 font-bold"
                     >
                         {level.hours}
                     </text>
@@ -383,8 +489,63 @@ const RainBracketGame = ({
                 const pieces = piecesOf(level, run, index);
                 const split = run.picks[index].split;
 
+                const coachHere = coachStep !== null && index === 0;
+                const span0 = coachSeg.to - coachSeg.from;
+                const lo0 = level.intensity[coachSeg.from];
+                const hi0 = level.intensity[coachSeg.to];
+                const tight0 = tightestHigh(coachSeg.whole);
                 return (
-                    <div key={segment.index} className="card-soft p-4 sm:p-5">
+                    <div key={segment.index} ref={index === 0 ? coachCardRef : undefined}
+                        className={`card-soft p-4 sm:p-5 scroll-mt-20 ${coachHere ? 'ring-2 ring-bee' : ''}`}>
+                        {coachHere && coachStep !== 'below' && (
+                            <div data-testid="rain-coach" data-step={coachStep} role="status"
+                                className="mb-3 rounded-2xl border-2 border-bee bg-bee/10 p-3 text-sm text-gray-800 dark:text-gray-100">
+                                {coachStep === 'narrow' ? (
+                                    <>
+                                        <p>
+                                            <b>Первый участок {coachSeg.from}–{coachSeg.to} ч.</b> Замеры: {lo0} мм/ч в начале и {hi0} мм/ч
+                                            в конце (обведены на графике). Дождь только усиливается — значит, всё время между {lo0} и {hi0} мм/ч.
+                                        </p>
+                                        <p className="mt-1">
+                                            Вклад участка = интенсивность × {span0} ч: от {lo0} × {span0} = {mm(lo0 * span0)} до
+                                            {' '}{hi0} × {span0} = {mm(hi0 * span0)} мм. Сейчас сверху {coachPick.high[0]} — вклад до
+                                            {' '}{mm(coachPick.high[0] * span0)} мм.
+                                        </p>
+                                        <p className="mt-1 font-bold">Нажмите ‹ у «сверху» — граница станет {tight0}.</p>
+                                        <button type="button" onClick={closeCoach} data-testid="rain-coach-skip"
+                                            className="mt-2 text-xs font-bold text-gray-500 dark:text-gray-400 hover:text-macaw">
+                                            Пропустить подсказку
+                                        </button>
+                                    </>
+                                ) : coachStep === 'above' ? (
+                                    <>
+                                        <p>
+                                            <b>Снизу {coachPick.low[0]} — выше замера.</b> В начале участка дождь {lo0} мм/ч, значит
+                                            вклад может быть всего {lo0} × {span0} = {mm(lo0 * span0)} мм. Нижняя граница не может
+                                            быть больше самого слабого дождя.
+                                        </p>
+                                        <p className="mt-1 font-bold">Нажмите ‹ у «снизу» и опустите границу до {tightestLow(coachSeg.whole)}.</p>
+                                        <button type="button" onClick={closeCoach} data-testid="rain-coach-skip"
+                                            className="mt-2 text-xs font-bold text-gray-500 dark:text-gray-400 hover:text-macaw">
+                                            Пропустить подсказку
+                                        </button>
+                                    </>
+                                ) : (
+                                    <>
+                                        <p>
+                                            <b>Пересчитано:</b> сверху {coachPick.high[0]}, вклад участка — {mm(coachPick.low[0] * span0)}…
+                                            {mm(coachPick.high[0] * span0)} мм, и прямоугольник на графике опустился до {coachPick.high[0]}.
+                                            Вилка всего сезона сузилась на {mm((level.ceiling - coachPick.high[0]) * span0)} мм.
+                                        </p>
+                                        <p className="mt-1">Остальные участки — ваши: на каждом та же логика.</p>
+                                        <button type="button" onClick={closeCoach} data-testid="rain-coach-done"
+                                            className="mt-2 h-11 px-4 rounded-xl text-sm font-bold bg-macaw text-white hover:brightness-105">
+                                            Понятно, дальше сам
+                                        </button>
+                                    </>
+                                )}
+                            </div>
+                        )}
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                                 <span className="font-extrabold text-gray-900 dark:text-white tabular-nums">
@@ -430,7 +591,10 @@ const RainBracketGame = ({
                                                 disabled={revealed}
                                                 aria-label={`${piece.from}–${piece.to} ч: ${bound === 'low' ? 'нижняя' : 'верхняя'} граница ниже`}
                                                 onClick={() => handleStep(index, half, bound, -1)}
-                                                className="h-8 w-8 rounded-lg border-2 border-gray-200 dark:border-gray-600 font-extrabold text-gray-600 dark:text-gray-300 hover:border-macaw disabled:opacity-40 disabled:cursor-default"
+                                                className={`h-11 w-11 shrink-0 rounded-xl border-2 text-lg border-gray-200 dark:border-gray-600 font-extrabold text-gray-600 dark:text-gray-300 hover:border-macaw disabled:opacity-40 disabled:cursor-default${
+                                                    index === 0 && ((coachStep === 'narrow' && bound === 'high') || (coachStep === 'above' && bound === 'low'))
+                                                        ? ' ring-4 ring-bee animate-pulse' : ''
+                                                }`}
                                             >
                                                 ‹
                                             </button>
@@ -442,7 +606,9 @@ const RainBracketGame = ({
                                                 disabled={revealed}
                                                 aria-label={`${piece.from}–${piece.to} ч: ${bound === 'low' ? 'нижняя' : 'верхняя'} граница выше`}
                                                 onClick={() => handleStep(index, half, bound, 1)}
-                                                className="h-8 w-8 rounded-lg border-2 border-gray-200 dark:border-gray-600 font-extrabold text-gray-600 dark:text-gray-300 hover:border-macaw disabled:opacity-40 disabled:cursor-default"
+                                                className={`h-11 w-11 shrink-0 rounded-xl border-2 text-lg border-gray-200 dark:border-gray-600 font-extrabold text-gray-600 dark:text-gray-300 hover:border-macaw disabled:opacity-40 disabled:cursor-default${
+                                                    coachStep === 'below' && index === 0 && bound === 'high' ? ' ring-4 ring-bee animate-pulse' : ''
+                                                }`}
                                             >
                                                 ›
                                             </button>
@@ -461,13 +627,30 @@ const RainBracketGame = ({
                                                 : 'border-gray-100 dark:border-gray-700'
                                         }`}
                                     >
-                                        <div className="text-[11px] font-bold text-gray-400 dark:text-gray-500 tabular-nums">
+                                        <div className="text-xs font-bold text-gray-500 dark:text-gray-400 tabular-nums">
                                             {piece.from}–{piece.to} ч · замеры {level.intensity[piece.from]} и{' '}
                                             {level.intensity[piece.to]} мм/ч
                                         </div>
                                         <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2">
                                             <Stepper bound="low" />
                                             <Stepper bound="high" />
+                                            {/* Верх ниже замера: причина — сразу под «сверху» и мигающей ›,
+                                                а не в начале карточки: на телефоне то уходило под шапку. */}
+                                            {coachStep === 'below' && index === 0 && half === 0 && (
+                                                <div ref={belowRef} data-testid="rain-coach" data-step="below" role="status"
+                                                    className="basis-full scroll-mt-20 rounded-2xl border-2 border-bee bg-bee/10 p-3 text-sm text-gray-800 dark:text-gray-100">
+                                                    <p>
+                                                        <b>Сверху {coachPick.high[0]} — ниже замера.</b> В конце участка дождь {hi0} мм/ч, значит
+                                                        вклад может доходить до {hi0} × {span0} = {mm(hi0 * span0)} мм, а вилка обещает не больше
+                                                        {' '}{mm(coachPick.high[0] * span0)} мм. Такая граница не гарантирована — участок засчитают как промах.
+                                                    </p>
+                                                    <p className="mt-1 font-bold">Нажмите › у «сверху» и поднимите границу до {tight0}.</p>
+                                                    <button type="button" onClick={closeCoach} data-testid="rain-coach-skip"
+                                                        className="mt-2 text-xs font-bold text-gray-500 dark:text-gray-400 hover:text-macaw">
+                                                        Пропустить подсказку
+                                                    </button>
+                                                </div>
+                                            )}
                                             <span className="text-xs font-bold text-gray-500 dark:text-gray-400 tabular-nums">
                                                 вклад {mm(low * span)}…{mm(high * span)} мм
                                             </span>

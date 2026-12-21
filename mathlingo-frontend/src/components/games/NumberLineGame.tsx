@@ -14,6 +14,7 @@
 // Вся математика — в чистом движке src/games/numberLine. Компонент не ходит в
 // API сам: телеметрию/прогресс дёргает страница через onRound/onComplete.
 import { useMemo, useRef, useState } from 'react';
+import { RulesFooter, RulesModal } from './RulesModal';
 import { type Question, type RoundResult, formatValue, judge, metricForRun, starsForRun } from '../../games/numberLine/engine';
 import { type NumberLineLevel, generateQuestions } from '../../games/numberLine/levels';
 import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
@@ -136,29 +137,31 @@ const NumberLineGame = ({
                 вести за руку не по чему. */}
             {!showIntro && <FirstMoveHint gameId="number-line" />}
             {showIntro && (
-                <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
-                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как играть</h3>
-                        <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
-                            <p><span className="font-medium text-gray-900 dark:text-white">📏 Идея:</span> у каждого числа есть своё место на прямой. Считать не нужно — нужно почувствовать, где именно.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> поставить маркер как можно ближе к настоящей точке.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🕹 Ход игры:</span></p>
-                            <ul className="list-disc pl-5 space-y-1">
-                                <li><b>Ткни</b> в прямую — маркер встанет туда</li>
-                                <li><b>Ползунком</b> снизу можно уточнить</li>
-                                <li><b>Поставить</b> — и прямая покажет, где число было на самом деле</li>
-                            </ul>
-                            <p className="text-gray-500 dark:text-gray-400">Промах видно глазами — в этом и смысл.</p>
-                        </div>
-                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                // Правила: текст прокручивается в окне, «Понятно» закреплена внизу;
+                // шапка и поле под окном недоступны (inert) — см. RulesModal.
+                <RulesModal onClose={() => closeIntro()}>
+                    <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как играть</h3>
+                    <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
+                        <p><span className="font-medium text-gray-900 dark:text-white">📏 Идея:</span> у каждого числа есть своё место на прямой. Считать не нужно — нужно почувствовать, где именно.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> поставить маркер как можно ближе к настоящей точке.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🕹 Ход игры:</span></p>
+                        <ul className="list-disc pl-5 space-y-1">
+                            <li><b>Ткни</b> в прямую — маркер встанет туда</li>
+                            <li><b>Ползунком</b> снизу можно уточнить</li>
+                            <li><b>Поставить</b> — и прямая покажет, где число было на самом деле</li>
+                        </ul>
+                        <p className="text-gray-500 dark:text-gray-400">Промах видно глазами — в этом и смысл.</p>
+                    </div>
+                    {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
                 кнопкой «?», а не только поймать один раз в подсказке. */}
-                        <div className="mt-4">
-                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
-                            <FirstMoveSteps gameId="number-line" />
-                        </div>
+                    <div className="mt-4">
+                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                        <FirstMoveSteps gameId="number-line" />
+                    </div>
 
-                        <TeachesNote gameId="number-line" />
+                    <TeachesNote gameId="number-line" />
 
+                    <RulesFooter>
                         <button
                             type="button"
                             onClick={closeIntro}
@@ -166,8 +169,8 @@ const NumberLineGame = ({
                         >
                             Понятно
                         </button>
-                    </div>
-                </div>
+                    </RulesFooter>
+                </RulesModal>
             )}
 
             {/* Верхняя панель */}

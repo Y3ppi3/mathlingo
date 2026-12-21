@@ -17,6 +17,7 @@ import NumberLineGame from '../components/games/NumberLineGame';
 import { NUMBER_LINE_LEVELS } from '../games/numberLine/levels';
 import { type RoundResult } from '../games/numberLine/engine';
 import { useGameLevels } from '../hooks/useGameLevels';
+import { goToCatalog } from '../utils/catalogReturn';
 
 const NumberLineGamePage = () => {
     const navigate = useNavigate();
@@ -66,7 +67,7 @@ const NumberLineGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => navigate('/games')}
+                            onClick={() => goToCatalog(navigate)}
                             className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
                         >
                             ← Ко всем играм

@@ -10,6 +10,7 @@ import WindThrowGame from '../components/games/WindThrowGame';
 import { WIND_LEVELS } from '../games/windThrow/levels';
 import { formatDrift } from '../games/windThrow/wind';
 import { useGameLevels } from '../hooks/useGameLevels';
+import { goToCatalog } from '../utils/catalogReturn';
 
 const WindThrowGamePage = () => {
     const navigate = useNavigate();
@@ -57,7 +58,7 @@ const WindThrowGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => navigate('/games')}
+                            onClick={() => goToCatalog(navigate)}
                             className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
                         >
                             ← Ко всем играм

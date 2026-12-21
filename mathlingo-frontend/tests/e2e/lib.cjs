@@ -142,4 +142,44 @@ function reporter(name) {
     };
 }
 
-module.exports = { BASE, OUT, USERS, LOCALES, WIDTHS, THEMES, sleep, launch, watch, presetStorage, login, apiFetch, reporter };
+/**
+ * Журнал игровых событий страницы. Подписка — сразу при создании, поэтому
+ * отметка mark, снятая ДО выбора уровня, видит и преждевременный level_start,
+ * отправленный самим выбором. since(mark) — типы событий из всех пачек после
+ * отметки, в порядке отправки.
+ */
+function captureGameEvents(page) {
+    const bodies = [];
+    page.on('request', (req) => {
+        if (req.method() === 'POST' && req.url().includes('/api/games/events')) bodies.push(req.postData() || '');
+    });
+    const since = (mark = 0) => bodies.slice(mark).flatMap((b) => {
+        try { return (JSON.parse(b).events || []).map((e) => e.event_type); } catch { return ['<нечитаемая пачка>']; }
+    });
+    return {
+        get mark() { return bodies.length; },
+        since,
+        /** Только границы уровня — ходы (move_made) не в счёт. */
+        bounds: (mark = 0) => since(mark).filter((t) => t !== 'move_made'),
+    };
+}
+
+/** Дать уйти отложенным запросам (пачки телеметрии, сохранение прогресса). */
+const settle = (page, idleTime = 500) => page.waitForNetworkIdle({ idleTime, timeout: 8000 }).catch(() => {});
+
+/** Уйти со страницы игры внутри SPA (страница размонтируется, без перезагрузки). */
+async function leaveViaSpa(page) {
+    const ok = await page.evaluate(() => {
+        const a = [...document.querySelectorAll('nav a[href]')].find((x) => !x.getAttribute('href').startsWith('/games'));
+        if (a) a.click();
+        return a ? a.getAttribute('href') : null;
+    });
+    if (!ok) throw new Error('в навбаре нет ссылки для ухода со страницы игры');
+    await sleep(800);
+    return ok;
+}
+
+module.exports = {
+    BASE, OUT, USERS, LOCALES, WIDTHS, THEMES, sleep, launch, watch, presetStorage, login, apiFetch, reporter,
+    captureGameEvents, settle, leaveViaSpa,
+};

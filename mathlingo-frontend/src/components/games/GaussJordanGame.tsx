@@ -12,6 +12,7 @@
 // Вся математика — в чистом движке src/games/gaussJordan. Компонент не ходит
 // в API сам: телеметрию/прогресс дёргает страница через onMove/onComplete.
 import { useMemo, useRef, useState } from 'react';
+import { RulesFooter, RulesModal } from './RulesModal';
 import {
     Board, buildAugmented, combineRows, isSolved, rightBlock, scaleRow, solvedColumns, swapRows,
 } from '../../games/gaussJordan/engine';
@@ -54,6 +55,17 @@ const MODE_LABEL: Record<RowOpType, string> = {
 
 const rowLabel = (i: number) => `R${i + 1}`;
 
+/**
+ * Проводка первого уровня. Строки недоступны, пока не выбрана операция, —
+ * поэтому порядок «Умножить → R1 → 1/2» показывается шаг за шагом, а после
+ * хода подсвечивается следующий ненулевой элемент левого блока. Шаг
+ * выводится из доски и выбора, так что отмена хода откатывает и подсказку.
+ */
+const COACH_LEVEL_ID = 'gj-1';
+type CoachStep = 'op' | 'row' | 'factor' | 'next';
+const sameBoard = (a: Board, b: Board) =>
+    a.rows.every((row, i) => row.every((cell, j) => frFormat(cell) === frFormat(b.rows[i][j])));
+
 const GaussJordanGame = ({
     level, bestMetric, hasNextLevel, onMove, onComplete, onExit, onNextLevel,
 }: GaussJordanGameProps) => {
@@ -72,6 +84,8 @@ const GaussJordanGame = ({
     const [den, setDen] = useState('');
 
     const [showIntro, setShowIntro] = useState(!introSeenThisSession);
+
+    const [coachHidden, setCoachHidden] = useState(false);
     const [flash, setFlash] = useState<string | null>(null);
     const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -198,7 +212,7 @@ const GaussJordanGame = ({
 
     const hint = (() => {
         if (solvedResult) return 'Готово!';
-        if (!mode) return 'Выберите операцию';
+        if (!mode) return 'Сначала выберите операцию — строки станут доступны после неё';
         if (mode === 'swap') {
             return target === null ? 'Выберите первую строку' : 'Выберите вторую строку для обмена';
         }
@@ -229,6 +243,27 @@ const GaussJordanGame = ({
 
     const rowSelectable = !solvedResult && mode !== null;
 
+    const coachBoard = useMemo(
+        () => (level.level_id === COACH_LEVEL_ID ? scaleRow(initialBoard, 0, fr(1, 2)) : null),
+        [level.level_id, initialBoard],
+    );
+    const coach: CoachStep | null = (() => {
+        if (!coachBoard || coachHidden || solvedResult) return null;
+        if (sameBoard(board, initialBoard)) {
+            if (mode === null) return 'op';
+            if (mode === 'scale' && target === null) return 'row';
+            if (mode === 'scale' && target === 0) return 'factor';
+            return null; // свернули с показанного пути — не мешаем
+        }
+        return sameBoard(board, coachBoard) ? 'next' : null;
+    })();
+    const COACH_TEXT: Record<CoachStep, string> = {
+        op: 'Шаг 1 из 3. Сначала операция, потом строка: нажмите «Умножить» — строки R1 и R2 станут доступны.',
+        row: 'Шаг 2 из 3. Выберите R1 — меняться будет вся строка, и слева, и справа от черты.',
+        factor: 'Шаг 3 из 3. Множитель 1/2: 2 × 1/2 = 1 — в левом верхнем углу встанет единица. Вся строка R1 умножится на 1/2.',
+        next: 'Готово: в углу 1. Под первой единицей уже стоит 0 — его не трогаем. Следующий ненулевой элемент слева — 1/2 над второй единицей: обнулите его через «Сложить».',
+    };
+
     const beatPar = solvedResult && solvedResult.moves <= level.par;
     const newRecord = solvedResult && (bestMetric == null || solvedResult.moves < bestMetric);
 
@@ -237,31 +272,36 @@ const GaussJordanGame = ({
             {/* Вводный экран «как играть» */}
             {/* Проводка появляется только после интро: пока правила на экране,
                 вести за руку не по чему. */}
-            {!showIntro && <FirstMoveHint gameId="gauss_jordan" />}
+            {/* На первом уровне ведёт свой пошаговый тренер (gj-coach) с теми же
+                шагами — общая карточка «Первый ход» его бы дублировала и на
+                телефоне отодвигала матрицу и «Умножить» за экран. */}
+            {!showIntro && !coachBoard && <FirstMoveHint gameId="gauss_jordan" />}
             {showIntro && (
-                <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
-                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как играть</h3>
-                        <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
-                            <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> сделать левый блок единичной матрицей (1 по диагонали, 0 вокруг). Тогда справа сама появится обратная матрица.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🕹 Операции над строками:</span></p>
-                            <ul className="list-disc pl-5 space-y-1">
-                                <li><b>Умножить</b> строку на число</li>
-                                <li><b>Сложить</b>: к одной строке прибавить другую × число</li>
-                                <li><b>Поменять</b> две строки местами</li>
-                            </ul>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🏁 Гольф:</span> чем меньше ходов, тем больше звёзд. Столбцы загораются зелёным, когда «закрыты».</p>
-                            <p className="text-gray-500 dark:text-gray-400">Подсказка: обычно первый ход — сделать верхний-левый элемент единицей.</p>
-                        </div>
-                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                // Правила: текст прокручивается в окне, «Понятно» закреплена внизу;
+                // шапка и поле под окном недоступны (inert) — см. RulesModal.
+                <RulesModal onClose={() => dismissIntro()}>
+                    <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как играть</h3>
+                    <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
+                        <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> сделать левый блок единичной матрицей (1 по диагонали, 0 вокруг). Тогда справа сама появится обратная матрица.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🕹 Операции над строками:</span></p>
+                        <ul className="list-disc pl-5 space-y-1">
+                            <li><b>Умножить</b> строку на число</li>
+                            <li><b>Сложить</b>: к одной строке прибавить другую × число</li>
+                            <li><b>Поменять</b> две строки местами</li>
+                        </ul>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🏁 Гольф:</span> чем меньше ходов, тем больше звёзд. Столбцы загораются зелёным, когда «закрыты».</p>
+                        <p className="text-gray-500 dark:text-gray-400">Подсказка: обычно первый ход — сделать верхний-левый элемент единицей.</p>
+                    </div>
+                    {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
                 кнопкой «?», а не только поймать один раз в подсказке. */}
-                        <div className="mt-4">
-                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
-                            <FirstMoveSteps gameId="gauss_jordan" />
-                        </div>
+                    <div className="mt-4">
+                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                        <FirstMoveSteps gameId="gauss_jordan" />
+                    </div>
 
-                        <TeachesNote gameId="gauss_jordan" />
+                    <TeachesNote gameId="gauss_jordan" />
 
+                    <RulesFooter>
                         <button
                             type="button"
                             onClick={dismissIntro}
@@ -269,8 +309,8 @@ const GaussJordanGame = ({
                         >
                             Понятно, поехали
                         </button>
-                    </div>
-                </div>
+                    </RulesFooter>
+                </RulesModal>
             )}
 
             {/* Верхняя панель */}
@@ -321,16 +361,28 @@ const GaussJordanGame = ({
             <div className="p-4 rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40">
                 <div className="space-y-2">
                     {board.rows.map((row, i) => (
-                        <div key={i} className="flex items-center gap-2">
+                        <div
+                            key={i}
+                            data-testid={`gj-row-${i}`}
+                            data-active={i === target || (coach === 'row' && i === 0) ? 'true' : undefined}
+                            className={`flex items-center gap-2 rounded-xl transition-colors ${
+                                i === target || (coach === 'row' && i === 0)
+                                    ? 'bg-brand/10 ring-2 ring-brand ring-offset-2 ring-offset-gray-50 dark:ring-offset-gray-900'
+                                    : ''
+                            }`}
+                        >
                             <button
                                 type="button"
+                                data-coach={coach === 'row' && i === 0 ? 'true' : undefined}
                                 disabled={!rowSelectable}
                                 onClick={() => handleRowTap(i)}
                                 className={`w-10 h-11 shrink-0 rounded-lg text-sm font-semibold transition-colors ${
                                     rowSelectable
                                         ? 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600 cursor-pointer'
                                         : 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-600'
-                                } ${i === target ? 'ring-2 ring-brand' : i === source ? 'ring-2 ring-bee' : ''}`}
+                                } ${i === target ? 'ring-2 ring-brand' : i === source ? 'ring-2 ring-bee' : ''}${
+                                    coach === 'row' && i === 0 ? ' ring-4 ring-bee animate-pulse' : ''
+                                }`}
                             >
                                 {rowLabel(i)}
                             </button>
@@ -339,7 +391,11 @@ const GaussJordanGame = ({
                                     <div key={j} className="flex items-center">
                                         {j === n && <div className="w-px h-8 bg-gray-300 dark:bg-gray-600 mx-1.5" aria-hidden="true" />}
                                         <div
-                                            className={cellClass(i, j)}
+                                            data-cell={`${i}-${j}`}
+                                            data-coach-target={coach === 'next' && i === 0 && j === 1 ? 'true' : undefined}
+                                            className={`${cellClass(i, j)}${
+                                                coach === 'next' && i === 0 && j === 1 ? ' ring-4 ring-bee bg-bee/20 font-bold' : ''
+                                            }`}
                                             onClick={() => rowSelectable && handleRowTap(i)}
                                         >
                                             {frFormat(cell)}
@@ -351,6 +407,22 @@ const GaussJordanGame = ({
                     ))}
                 </div>
             </div>
+
+            {coach && (
+                <div data-testid="gj-coach" role="status" className="mt-3 p-3 rounded-2xl border-2 border-bee bg-bee/10 text-sm text-gray-800 dark:text-gray-100">
+                    <div className="flex items-start justify-between gap-3">
+                        <span>{COACH_TEXT[coach]}</span>
+                        <button
+                            type="button"
+                            data-testid="gj-coach-hide"
+                            onClick={() => setCoachHidden(true)}
+                            className="shrink-0 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+                        >
+                            скрыть ✕
+                        </button>
+                    </div>
+                </div>
+            )}
 
             {/* Фидбэк «столбец закрыт» / подсказка шага */}
             {!solvedResult && (
@@ -369,8 +441,9 @@ const GaussJordanGame = ({
                             <button
                                 key={`${qn}/${qd}`}
                                 type="button"
+                                data-coach={coach === 'factor' && qn === 1 && qd === 2 ? 'true' : undefined}
                                 onClick={() => applyWithFactor([qn, qd])}
-                                className="px-3 h-10 rounded-xl bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 text-sm font-mono text-gray-800 dark:text-gray-100 hover:border-brand transition-colors"
+                                className={`${coach === 'factor' && qn === 1 && qd === 2 ? 'ring-4 ring-bee animate-pulse ' : ''}px-3 h-10 rounded-xl bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 text-sm font-mono text-gray-800 dark:text-gray-100 hover:border-brand transition-colors`}
                             >
                                 {qd === 1 ? `${qn}` : `${qn}/${qd}`}
                             </button>
@@ -410,8 +483,11 @@ const GaussJordanGame = ({
                         <button
                             key={m}
                             type="button"
+                            data-coach={coach === 'op' && m === 'scale' ? 'true' : undefined}
                             onClick={() => pickMode(m)}
                             className={`h-11 rounded-2xl text-sm font-bold border-2 transition-colors ${
+                                coach === 'op' && m === 'scale' ? 'ring-4 ring-bee animate-pulse ' : ''
+                            }${
                                 mode === m
                                     ? 'border-brand bg-brand/10 text-brand dark:text-brand-light'
                                     : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:border-brand dark:hover:border-brand'

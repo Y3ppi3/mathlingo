@@ -16,6 +16,7 @@
 // Вся математика — в src/games/basisEmpire и src/games/matrix. Компонент не
 // ходит в API сам.
 import { useRef, useState } from 'react';
+import { useRulesDialog } from '../../hooks/useRulesDialog';
 import { frFormat, frToNumber } from '../../games/matrix/fraction';
 import {
     availableWorkshops, createRun, freeSlots, insertPreview, insertWorkshop, removeAt,
@@ -105,6 +106,7 @@ const BasisEmpireGame = ({
     const [selected, setSelected] = useState<string | null>(null);
     const [showMatrices, setShowMatrices] = useState(false);
     const [showIntro, setShowIntro] = useState(!introSeenThisSession);
+    const rulesRef = useRulesDialog(showIntro, () => dismissIntro(), { modal: false });
     const startRef = useRef<number>(Date.now());
     const reportedRef = useRef(false);
     // Рекорд на момент входа: сохранение результата обновляет bestStars ещё до
@@ -164,7 +166,7 @@ const BasisEmpireGame = ({
     // — Вводный экран —
     if (showIntro) {
         return (
-            <div className="card-soft p-6 sm:p-8">
+            <div ref={rulesRef} role="region" aria-label="Как играть" tabIndex={-1} data-rules-root className="card-soft p-6 sm:p-8 focus:outline-none">
                 <div className="brand-icon-badge mb-4">🏭</div>
                 <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white">Империя базисов</h2>
                 <p className="mt-2 text-gray-600 dark:text-gray-300">
@@ -322,11 +324,20 @@ const BasisEmpireGame = ({
                                     <button
                                         type="button"
                                         onClick={() => handleInsert(gap)}
-                                        className="animate-pop-in flex w-24 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-brand bg-brand/5 px-2 py-2 transition-colors hover:bg-brand/15"
+                                        aria-label={`Поставить сюда: на выходе ${preview!
+                                            .map((value, i) => `${RESOURCES[i].name} ${value}`).join(', ')}`}
+                                        className="animate-pop-in flex w-28 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-brand bg-brand/5 px-2 py-2 transition-colors hover:bg-brand/15"
                                     >
                                         <span className="text-xs font-extrabold text-brand">сюда</span>
-                                        <span className="mt-1 text-[10px] font-bold tabular-nums text-gray-500 dark:text-gray-400">
-                                            {preview!.join(' / ')}
+                                        {/* Предпросмотр выхода — с названиями: три голых числа
+                                            через «/» не говорили, где золото, а где эссенция. */}
+                                        <span data-testid="basis-slot-preview" className="mt-1 flex flex-col items-start text-[10px] font-bold tabular-nums text-gray-500 dark:text-gray-400">
+                                            {preview!.map((value, i) => (
+                                                <span key={RESOURCES[i].name} className="whitespace-nowrap">
+                                                    <span className={TONE_TEXT[RESOURCES[i].tone]}>{RESOURCES[i].icon}</span>{' '}
+                                                    {RESOURCES[i].name} {value}
+                                                </span>
+                                            ))}
                                         </span>
                                     </button>
                                 )}
@@ -349,7 +360,8 @@ const BasisEmpireGame = ({
                                                 onClick={() => handleRemove(gap)}
                                                 className="mt-1 text-[11px] font-bold text-gray-400 transition-colors hover:text-cardinal"
                                             >
-                                                снять (−1 ход)
+                                                {/* Снятие — тоже ход: счётчик растёт. «(−1 ход)» читалось как «вернёт ход». */}
+                                                Снять · ещё один ход
                                             </button>
                                         )}
                                     </div>

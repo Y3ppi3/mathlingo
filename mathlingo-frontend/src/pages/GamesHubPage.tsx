@@ -6,8 +6,8 @@
 // отфильтрованы под учебный уровень ученика (Школьник/Студент/Продвинутый) с
 // тумблером «показать все». Источник списка — бэкенд-каталог (game_catalog.py).
 // Тон спокойный, без давления (project_vision_design).
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import {
     getAssessmentStatus, getGameCatalog, getMyLevel, setMyLevel,
     type AssessmentStatus, type GameCatalogEntry, type LearnerLevel,
@@ -17,6 +17,9 @@ import { useTranslation } from 'react-i18next';
 import MyLearning from '../components/learning/MyLearning';
 import { buildGameLink } from '../utils/gameLink';
 import { useFeatures } from '../features/flags/FeaturesContext';
+import {
+    FROM_CATALOG_STATE, isReturnFromGame, readCatalogSnapshot, saveCatalogSnapshot, type CatalogSnapshot,
+} from '../utils/catalogReturn';
 
 const LEVELS: Array<{ id: LearnerLevel; label: string; hint: string }> = [
     { id: 'school', label: 'Школьник', hint: 'Школьная программа' },
@@ -24,6 +27,7 @@ const LEVELS: Array<{ id: LearnerLevel; label: string; hint: string }> = [
     { id: 'advanced', label: 'Продвинутый', hint: 'Углублённо и олимпиадно' },
 ];
 const LEVEL_LABEL: Record<string, string> = Object.fromEntries(LEVELS.map((l) => [l.id, l.label]));
+const isLevel = (v: string | null | undefined): v is LearnerLevel => LEVELS.some((l) => l.id === v);
 
 
 // Тематические игры (анализ) не привязаны жёстко к предмету — движок грузит
@@ -55,14 +59,27 @@ const QuizNudge = ({ status, onGo }: { status: AssessmentStatus; onGo: (t: 'pre'
 
 const GamesHubPage = () => {
     const navigate = useNavigate();
+    const location = useLocation();
+    const navType = useNavigationType();
     const { isOn } = useFeatures();
     const { t } = useTranslation('learning');
+
+    // Куда встать при входе — решается один раз: «Ко всем играм» из выбранной
+    // игры и «Назад» браузера на эту же запись истории — восстановить позицию
+    // карточки и фильтры; любой другой переход (дашборд, навбар) — сверху.
+    const [restore] = useState<CatalogSnapshot | null>(() => {
+        const snap = readCatalogSnapshot();
+        if (isReturnFromGame(location.state, snap)) return snap;
+        if (navType === 'POP' && snap && snap.entryKey === location.key) return snap;
+        return null;
+    });
+
     const [catalog, setCatalog] = useState<GameCatalogEntry[]>([]);
     // Каталог не загрузился — это сбой, а не «игр нет»: говорим честно.
     const [catalogFailed, setCatalogFailed] = useState(false);
     const [level, setLevel] = useState<LearnerLevel | null>(null);
     const [quizStatus, setQuizStatus] = useState<AssessmentStatus | null>(null);
-    const [showAll, setShowAll] = useState(false);
+    const [showAll, setShowAll] = useState(() => restore?.showAll ?? false);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -72,10 +89,70 @@ const GamesHubPage = () => {
         ]).then(([cat, lvl]) => {
             setCatalog(cat ?? []);
             setCatalogFailed(cat === null);
-            setLevel(lvl);
+            // Возврат: фильтр уровня — как был при уходе (выбор мог не успеть сохраниться).
+            setLevel(isLevel(restore?.level) ? restore.level : lvl);
             setLoading(false);
         });
         getAssessmentStatus().then(setQuizStatus).catch(() => undefined);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // Обычный вход — каталог сверху. SPA-переход сам прокрутку не сбрасывает,
+    // и с прокрученного дашборда каталог открывался с середины.
+    useLayoutEffect(() => {
+        if (!restore && navType !== 'POP') window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // Возврат: выбранная карточка — там же на экране, где была при щелчке.
+    // Над сеткой догружаются блоки («Мои занятия», замер) и сдвигают её —
+    // выравниваем заново при каждом изменении высоты, пока ученик сам не
+    // начал листать (или 2,5 с).
+    useLayoutEffect(() => {
+        if (!restore || loading) return;
+        const card = restore.gameId
+            ? document.querySelector<HTMLElement>(`[data-game-card="${CSS.escape(restore.gameId)}"]`)
+            : null;
+        const align = () => {
+            const top = card && card.isConnected && restore.cardTop !== null
+                ? card.getBoundingClientRect().top + window.scrollY - restore.cardTop
+                : restore.scrollY;
+            window.scrollTo({ top: Math.max(0, top), left: 0, behavior: 'instant' });
+        };
+        align();
+        card?.focus({ preventScroll: true });
+        const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(align) : null;
+        ro?.observe(document.body);
+        const stopEvents = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+        const stop = () => {
+            ro?.disconnect();
+            window.clearTimeout(timer);
+            stopEvents.forEach((e) => window.removeEventListener(e, stop, true));
+        };
+        const timer = window.setTimeout(stop, 2500);
+        stopEvents.forEach((e) => window.addEventListener(e, stop, { capture: true, passive: true }));
+        return stop;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [loading]);
+
+    // Снимок для возврата: последняя прокрутка, фильтры и карточка, с которой ушли в игру.
+    const filtersRef = useRef({ showAll, level });
+    useEffect(() => { filtersRef.current = { showAll, level }; }, [showAll, level]);
+    const launchedRef = useRef<{ gameId: string; cardTop: number } | null>(null);
+    useEffect(() => {
+        let y = window.scrollY;
+        const onScroll = () => { y = window.scrollY; };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        const entryKey = location.key;
+        return () => {
+            window.removeEventListener('scroll', onScroll);
+            saveCatalogSnapshot({
+                entryKey, scrollY: y, ...filtersRef.current,
+                gameId: launchedRef.current?.gameId ?? null,
+                cardTop: launchedRef.current?.cardTop ?? null,
+            });
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const chooseLevel = useCallback(async (lvl: LearnerLevel) => {
@@ -88,7 +165,10 @@ const GamesHubPage = () => {
         }
     }, []);
 
-    const launch = useCallback((entry: GameCatalogEntry) => navigate(buildGameLink(entry)), [navigate]);
+    const launch = useCallback((entry: GameCatalogEntry, card: HTMLElement) => {
+        launchedRef.current = { gameId: entry.id, cardTop: card.getBoundingClientRect().top };
+        navigate(buildGameLink(entry), { state: FROM_CATALOG_STATE });
+    }, [navigate]);
 
     const visible = useMemo(() => {
         if (!level || showAll) return catalog;
@@ -214,7 +294,8 @@ const GamesHubPage = () => {
                                         <button
                                             key={game.id}
                                             type="button"
-                                            onClick={() => launch(game)}
+                                            data-game-card={game.id}
+                                            onClick={(e) => launch(game, e.currentTarget)}
                                             className="card-interactive text-left p-5 group"
                                         >
                                             <div className="flex items-start gap-3.5">

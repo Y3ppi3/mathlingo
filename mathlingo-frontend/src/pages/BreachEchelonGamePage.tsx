@@ -12,6 +12,7 @@ import BreachEchelonGame, { type BreachRunResult } from '../components/games/Bre
 import { BREACH_LEVELS } from '../games/breachEchelon/levels';
 import type { RowOp } from '../games/matrix/rowOps';
 import { useGameLevels } from '../hooks/useGameLevels';
+import { goToCatalog } from '../utils/catalogReturn';
 
 const BreachEchelonGamePage = () => {
     const navigate = useNavigate();
@@ -70,7 +71,7 @@ const BreachEchelonGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => navigate('/games')}
+                            onClick={() => goToCatalog(navigate)}
                             className="text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand transition-colors"
                         >
                             ← Ко всем играм

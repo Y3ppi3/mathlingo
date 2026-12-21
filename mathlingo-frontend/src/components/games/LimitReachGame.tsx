@@ -11,6 +11,7 @@
 //
 // Вся математика — в чистом src/games/limitReach; сеть — на странице.
 import { useEffect, useRef, useState } from 'react';
+import { RulesFooter, RulesModal } from './RulesModal';
 import {
     ceilingPhrase, describeCeiling, formatNumber, payoutAt, stepsPhrase, totalAfter,
     type ReachLevel,
@@ -97,24 +98,26 @@ const LimitReachGame = ({
                 вести за руку не по чему. */}
             {!showIntro && <FirstMoveHint gameId="limit_reach" />}
             {showIntro && (
-                <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
-                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как выбирать</h3>
-                        <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
-                            <p><span className="font-medium text-gray-900 dark:text-white">⛰ Идея:</span> каждый генератор выдаёт всё меньше и меньше. Его сумма подбирается к потолку <b>a / (1 − r)</b> — и выше не поднимется никогда.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> выбрать генератор, который возьмёт нужную сумму за меньшее число шагов.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🪤 Ловушка:</span> самый щедрый на первом шаге часто имеет низкий потолок — и не дотянется вообще никогда, сколько ни жди.</p>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">Ждать не нужно: выбрали — и сразу видно, что из этого вышло.</p>
-                        </div>
-                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                // Правила: текст прокручивается в окне, «Понятно» закреплена внизу;
+                // шапка и поле под окном недоступны (inert) — см. RulesModal.
+                <RulesModal onClose={() => dismissIntro()}>
+                    <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как выбирать</h3>
+                    <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
+                        <p><span className="font-medium text-gray-900 dark:text-white">⛰ Идея:</span> каждый генератор выдаёт всё меньше и меньше. Его сумма подбирается к потолку <b>a / (1 − r)</b> — и выше не поднимется никогда.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> выбрать генератор, который возьмёт нужную сумму за меньшее число шагов.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🪤 Ловушка:</span> самый щедрый на первом шаге часто имеет низкий потолок — и не дотянется вообще никогда, сколько ни жди.</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Ждать не нужно: выбрали — и сразу видно, что из этого вышло.</p>
+                    </div>
+                    {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
                 кнопкой «?», а не только поймать один раз в подсказке. */}
-                        <div className="mt-4">
-                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
-                            <FirstMoveSteps gameId="limit_reach" />
-                        </div>
+                    <div className="mt-4">
+                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                        <FirstMoveSteps gameId="limit_reach" />
+                    </div>
 
-                        <TeachesNote gameId="limit_reach" />
+                    <TeachesNote gameId="limit_reach" />
 
+                    <RulesFooter>
                         <button
                             type="button"
                             onClick={dismissIntro}
@@ -122,8 +125,8 @@ const LimitReachGame = ({
                         >
                             Понятно, выбираем
                         </button>
-                    </div>
-                </div>
+                    </RulesFooter>
+                </RulesModal>
             )}
 
             <div className="flex items-center justify-between mb-3">

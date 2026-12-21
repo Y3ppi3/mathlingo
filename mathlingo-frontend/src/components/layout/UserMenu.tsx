@@ -40,15 +40,25 @@ const UserMenu = ({ username, email, avatarId, onLogout, onClose, isOpen }: User
         const handleKey = (event: KeyboardEvent) => {
             if (event.key === 'Escape') onClose();
         };
+        // Фокус ушёл из меню (Tab дальше, открылось окно правил и т. п.) — меню
+        // закрывается: иначе оно оставалось висеть под модальным окном, и
+        // после его закрытия Escape приходилось жать ещё раз.
+        const handleFocus = (event: FocusEvent) => {
+            const target = event.target as Element | null;
+            if (target?.closest?.('[data-testid="profile-menu-button"]')) return;
+            if (menuRef.current && target instanceof Node && !menuRef.current.contains(target)) onClose();
+        };
         if (isOpen) {
             document.addEventListener('mousedown', handleClickOutside);
             document.addEventListener('touchstart', handleClickOutside);
             document.addEventListener('keydown', handleKey);
+            document.addEventListener('focusin', handleFocus);
         }
         return () => {
             document.removeEventListener('mousedown', handleClickOutside);
             document.removeEventListener('touchstart', handleClickOutside);
             document.removeEventListener('keydown', handleKey);
+            document.removeEventListener('focusin', handleFocus);
         };
     }, [isOpen, onClose]);
 

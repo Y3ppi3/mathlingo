@@ -10,6 +10,7 @@
 //
 // Вся математика — в чистом src/games/velocityRun. Компонент не ходит в API.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRulesDialog } from '../../hooks/useRulesDialog';
 import {
     bumpSpeed, createRun, launch, reachableSegments, setSpeed, starsForRun,
     type RunState,
@@ -72,6 +73,7 @@ const VelocityRunGame = ({
     const [state, setState] = useState<RunState>(() => createRun(track));
     const [selected, setSelected] = useState(0);
     const [showIntro, setShowIntro] = useState(!introSeenThisSession);
+    const rulesRef = useRulesDialog(showIntro, () => dismissIntro(), { modal: false });
     /** Позиция курьера во время анимации заезда (в участках, дробная). */
     const [runner, setRunner] = useState<number | null>(null);
 
@@ -223,7 +225,7 @@ const VelocityRunGame = ({
     // — Вводный экран —
     if (showIntro) {
         return (
-            <div className="card-soft p-6 sm:p-8">
+            <div ref={rulesRef} role="region" aria-label="Как играть" tabIndex={-1} data-rules-root className="card-soft p-6 sm:p-8 focus:outline-none">
                 <div className="brand-icon-badge mb-4">🛵</div>
                 <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white">
                     Скорость на кончиках пальцев

@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import ConvergenceSolitaireGame, { type SolitaireRunResult } from '../components/games/ConvergenceSolitaireGame';
 import { CONVERGENCE_SOLITAIRE_LEVELS } from '../games/convergenceSolitaire/levels';
 import { useGameLevels } from '../hooks/useGameLevels';
+import { goToCatalog } from '../utils/catalogReturn';
 
 const ConvergenceSolitaireGamePage = () => {
     const navigate = useNavigate();
@@ -71,7 +72,7 @@ const ConvergenceSolitaireGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => navigate('/games')}
+                            onClick={() => goToCatalog(navigate)}
                             className="text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand transition-colors"
                         >
                             ← Ко всем играм

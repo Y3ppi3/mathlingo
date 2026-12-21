@@ -13,6 +13,7 @@
 // Вся математика и подсчёт очков — в чистом движке src/games/speedMath.
 // Компонент владеет только таймером и вводом.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { RulesFooter, RulesModal } from './RulesModal';
 import {
     type RunState, type SpeedTask,
     applyAnswer, emptyRun, multiplierFor, starsForScore,
@@ -126,28 +127,30 @@ const SpeedMathGame = ({
                 вести за руку не по чему. */}
             {!showIntro && <FirstMoveHint gameId="speed-math" />}
             {showIntro && (
-                <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
-                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как играть</h3>
-                        <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
-                            <p><span className="font-medium text-gray-900 dark:text-white">⚡ Идея:</span> минута на устный счёт. Чем длиннее серия верных ответов, тем дороже каждый следующий.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> набрать {level.target} очков — это три звезды.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🕹 Ход игры:</span></p>
-                            <ul className="list-disc pl-5 space-y-1">
-                                <li>Три подряд — множитель <b>×2</b>, пять — <b>×3</b>, восемь — <b>×5</b></li>
-                                <li>Ошибка сбрасывает множитель, но <b>не отнимает время</b></li>
-                                <li>Забег идёт до конца — оборвать его ошибкой нельзя</li>
-                            </ul>
-                        </div>
-                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                // Правила: текст прокручивается в окне, «Понятно» закреплена внизу;
+                // шапка и поле под окном недоступны (inert) — см. RulesModal.
+                <RulesModal onClose={() => { introSeenThisSession = true; setShowIntro(false); }}>
+                    <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как играть</h3>
+                    <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
+                        <p><span className="font-medium text-gray-900 dark:text-white">⚡ Идея:</span> минута на устный счёт. Чем длиннее серия верных ответов, тем дороже каждый следующий.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> набрать {level.target} очков — это три звезды.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🕹 Ход игры:</span></p>
+                        <ul className="list-disc pl-5 space-y-1">
+                            <li>Три подряд — множитель <b>×2</b>, пять — <b>×3</b>, восемь — <b>×5</b></li>
+                            <li>Ошибка сбрасывает множитель, но <b>не отнимает время</b></li>
+                            <li>Забег идёт до конца — оборвать его ошибкой нельзя</li>
+                        </ul>
+                    </div>
+                    {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
                 кнопкой «?», а не только поймать один раз в подсказке. */}
-                        <div className="mt-4">
-                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
-                            <FirstMoveSteps gameId="speed-math" />
-                        </div>
+                    <div className="mt-4">
+                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                        <FirstMoveSteps gameId="speed-math" />
+                    </div>
 
-                        <TeachesNote gameId="speed-math" />
+                    <TeachesNote gameId="speed-math" />
 
+                    <RulesFooter>
                         <button
                             type="button"
                             onClick={() => { introSeenThisSession = true; setShowIntro(false); }}
@@ -155,8 +158,8 @@ const SpeedMathGame = ({
                         >
                             Понятно
                         </button>
-                    </div>
-                </div>
+                    </RulesFooter>
+                </RulesModal>
             )}
 
             {/* Верхняя панель */}

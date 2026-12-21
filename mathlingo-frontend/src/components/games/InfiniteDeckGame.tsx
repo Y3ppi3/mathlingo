@@ -12,6 +12,7 @@
 //
 // Вся математика — в чистом src/games/infiniteDeck; сеть — на странице.
 import { useRef, useState } from 'react';
+import { RulesFooter, RulesModal } from './RulesModal';
 import { formatSum, formatValue, type DeckLevel } from '../../games/infiniteDeck/deck';
 import {
     canPlay, chooseX, createRun, finish, hasLegalMove, inTarget, isPlayed, planOf,
@@ -104,24 +105,26 @@ const InfiniteDeckGame = ({
                 вести за руку не по чему. */}
             {!showIntro && <FirstMoveHint gameId="infinite_deck" />}
             {showIntro && (
-                <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
-                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как играть</h3>
-                        <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
-                            <p><span className="font-medium text-gray-900 dark:text-white">🃏 Идея:</span> карты — это члены ряда. Разыгрывая их, вы набираете частичную сумму и должны привести её в цель.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🚧 Коридор:</span> сумма обязана оставаться в коридоре <b>на каждом шаге</b>, а не только в конце. Поэтому порядок розыгрыша решает: те же карты в другом порядке могут не пройти.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🏁 Гольф:</span> чем меньше карт потрачено, тем больше звёзд.</p>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">Недоступные ходы просто не проходят — забег этим не портится. Отменить последний ход можно всегда.</p>
-                        </div>
-                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                // Правила: текст прокручивается в окне, «Понятно» закреплена внизу;
+                // шапка и поле под окном недоступны (inert) — см. RulesModal.
+                <RulesModal onClose={() => dismissIntro()}>
+                    <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как играть</h3>
+                    <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
+                        <p><span className="font-medium text-gray-900 dark:text-white">🃏 Идея:</span> карты — это члены ряда. Разыгрывая их, вы набираете частичную сумму и должны привести её в цель.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🚧 Коридор:</span> сумма обязана оставаться в коридоре <b>на каждом шаге</b>, а не только в конце. Поэтому порядок розыгрыша решает: те же карты в другом порядке могут не пройти.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🏁 Гольф:</span> чем меньше карт потрачено, тем больше звёзд.</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Недоступные ходы просто не проходят — забег этим не портится. Отменить последний ход можно всегда.</p>
+                    </div>
+                    {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
                 кнопкой «?», а не только поймать один раз в подсказке. */}
-                        <div className="mt-4">
-                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
-                            <FirstMoveSteps gameId="infinite_deck" />
-                        </div>
+                    <div className="mt-4">
+                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                        <FirstMoveSteps gameId="infinite_deck" />
+                    </div>
 
-                        <TeachesNote gameId="infinite_deck" />
+                    <TeachesNote gameId="infinite_deck" />
 
+                    <RulesFooter>
                         <button
                             type="button"
                             onClick={dismissIntro}
@@ -129,8 +132,8 @@ const InfiniteDeckGame = ({
                         >
                             Понятно, играем
                         </button>
-                    </div>
-                </div>
+                    </RulesFooter>
+                </RulesModal>
             )}
 
             <div className="flex items-center justify-between mb-3">

@@ -21,6 +21,7 @@ import {
     mapSeriesTasks,
     mapSlopeFieldTasks,
 } from '../api/studentApi';
+import { goToCatalog } from '../utils/catalogReturn';
 
 // Игры грузятся по требованию, а не все пять сразу. Статический импорт тянул
 // на страницу и mathjs, и recharts (SlopeField с зависимостями — около 1,4 МБ),
@@ -165,7 +166,7 @@ const GamePage = () => {
 
     // Открыта с /games/{id} (каталог, маршрут, задание) — назад в каталог;
     // со старого адреса предмета — на его карту, как раньше.
-    const handleReturnToMap = () => navigate(subjectId ? `/subject/${subjectId}/map` : '/games');
+    const handleReturnToMap = () => (subjectId ? navigate(`/subject/${subjectId}/map`) : goToCatalog(navigate));
     const handleExitClick   = () => setShowExitConfirm(true);
     const handleCancelExit  = () => setShowExitConfirm(false);
 
@@ -237,6 +238,8 @@ const GamePage = () => {
         }
     };
 
+    // z-30: слой игры выше подвала сайта (иначе его логотип с position: relative
+    // ложился поверх поля и подсказок), но ниже навбара (z-50) и баннера техработ (z-40).
     const pageStyle = {
         paddingTop: NAVBAR_HEIGHT,
         height: '100dvh', // dvh учитывает мобильный браузер
@@ -245,7 +248,7 @@ const GamePage = () => {
     // — Loading —
     if (loading) {
         return (
-            <div className="fixed inset-0 bg-white dark:bg-gray-900 overflow-hidden select-none transition-colors flex flex-col" style={pageStyle}>
+            <div className="fixed inset-0 z-30 bg-white dark:bg-gray-900 overflow-hidden select-none transition-colors flex flex-col" style={pageStyle}>
                 <div className="flex-1 flex items-center justify-center">
                     <div className="flex items-center gap-3 text-gray-400 dark:text-gray-500">
                         <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin" />
@@ -259,7 +262,7 @@ const GamePage = () => {
     // — Error —
     if (error) {
         return (
-            <div className="fixed inset-0 bg-white dark:bg-gray-900 overflow-hidden select-none transition-colors" style={pageStyle}>
+            <div className="fixed inset-0 z-30 bg-white dark:bg-gray-900 overflow-hidden select-none transition-colors" style={pageStyle}>
                 <div className="flex items-center justify-center h-full px-4">
                     <div className="card-soft p-8 text-center max-w-sm w-full animate-pop-in">
                         <p className="text-cardinal text-lg font-bold mb-4">{error}</p>
@@ -272,7 +275,7 @@ const GamePage = () => {
 
     return (
         <div
-            className="fixed inset-0 bg-white dark:bg-gray-900 overflow-hidden select-none transition-colors flex flex-col"
+            className="fixed inset-0 z-30 bg-white dark:bg-gray-900 overflow-hidden select-none transition-colors flex flex-col"
             style={{ paddingTop: NAVBAR_HEIGHT }}
         >
             {/* Контент строго под Navbar — занимает оставшееся место */}

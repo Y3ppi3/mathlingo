@@ -12,6 +12,7 @@
 //
 // Вся математика — в чистом src/games/infiniteDescent; сеть — на странице.
 import { useMemo, useRef, useState } from 'react';
+import { RulesFooter, RulesModal } from './RulesModal';
 import {
     MAX_FLOORS, formatAmount, termLabel, type Descent,
 } from '../../games/infiniteDescent/series';
@@ -123,24 +124,26 @@ const InfiniteDescentGame = ({
                 вести за руку не по чему. */}
             {!showIntro && <FirstMoveHint gameId="infinite_descent" />}
             {showIntro && (
-                <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
-                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как спускаться</h3>
-                        <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
-                            <p><span className="font-medium text-gray-900 dark:text-white">🪢 Идея:</span> на каждом этаже добавляется очередной член ряда. Верёвка держит известный вес — если накопленная сумма его перейдёт, она рвётся, и добыча остаётся внизу.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> уйти с самого глубокого этажа, на котором верёвка ещё цела.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🧮 Здесь нет удачи.</span> Обрыв не бросок кубика, а строгое неравенство: он полностью предсказуем, если оценить, сколько ряд ещё может добавить.</p>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">Следующий этаж закрыт до того, как вы на него шагнёте. Шпаргалка по семействам рядов висит на экране всегда.</p>
-                        </div>
-                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                // Правила: текст прокручивается в окне, «Понятно» закреплена внизу;
+                // шапка и поле под окном недоступны (inert) — см. RulesModal.
+                <RulesModal onClose={() => dismissIntro()}>
+                    <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как спускаться</h3>
+                    <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
+                        <p><span className="font-medium text-gray-900 dark:text-white">🪢 Идея:</span> на каждом этаже добавляется очередной член ряда. Верёвка держит известный вес — если накопленная сумма его перейдёт, она рвётся, и добыча остаётся внизу.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> уйти с самого глубокого этажа, на котором верёвка ещё цела.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🧮 Здесь нет удачи.</span> Обрыв не бросок кубика, а строгое неравенство: он полностью предсказуем, если оценить, сколько ряд ещё может добавить.</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Следующий этаж закрыт до того, как вы на него шагнёте. Шпаргалка по семействам рядов висит на экране всегда.</p>
+                    </div>
+                    {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
                 кнопкой «?», а не только поймать один раз в подсказке. */}
-                        <div className="mt-4">
-                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
-                            <FirstMoveSteps gameId="infinite_descent" />
-                        </div>
+                    <div className="mt-4">
+                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                        <FirstMoveSteps gameId="infinite_descent" />
+                    </div>
 
-                        <TeachesNote gameId="infinite_descent" />
+                    <TeachesNote gameId="infinite_descent" />
 
+                    <RulesFooter>
                         <button
                             type="button"
                             onClick={dismissIntro}
@@ -148,8 +151,8 @@ const InfiniteDescentGame = ({
                         >
                             Понятно, вниз
                         </button>
-                    </div>
-                </div>
+                    </RulesFooter>
+                </RulesModal>
             )}
 
             <div className="flex items-center justify-between mb-3">

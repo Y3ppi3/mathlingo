@@ -11,6 +11,7 @@ import {
     getGameLevels, getGameProgress, postGameEvents, upsertGameProgress,
     type GameLevelConfig, type GameProgress,
 } from '../api/studentApi';
+import { goToCatalog } from '../utils/catalogReturn';
 
 // Заглушка обслуживает только матричные игры — у остальных есть свои движки.
 // Поэтому здесь свой узкий тип, а не общий GameId из каталога.
@@ -92,7 +93,7 @@ const MatrixGameStubPage = () => {
             <div className="max-w-3xl mx-auto px-4 py-10 mt-16">
                 <button
                     type="button"
-                    onClick={() => navigate('/games')}
+                    onClick={() => goToCatalog(navigate)}
                     className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
                 >
                     ← Ко всем играм
