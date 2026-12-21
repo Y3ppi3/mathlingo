@@ -147,6 +147,14 @@ def submit_answer(
 
 # --- Диагностика (R2 task 3) ---
 
+def _available_tasks(db: Session, task_ids) -> list:
+    return (
+        db.query(Task)
+        .filter(Task.id.in_(task_ids), Task.status == "published", Task.archived_at.is_(None))
+        .all()
+    )
+
+
 @router.get("/skills/{skill_id}/diagnostic", response_model=DiagnosticView)
 def get_skill_diagnostic(
         skill_id: int,
@@ -162,10 +170,15 @@ def get_skill_diagnostic(
     if not diagnostic:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Диагностика по этой теме недоступна")
 
-    tasks = db.query(Task).filter(Task.id.in_(diagnostic.task_ids)).all()
+    # Только опубликованные задания: при создании диагностика их проверяет,
+    # но задание могут снять позже (архив, возврат на доработку) — снятый
+    # контент ученику не показываем.
+    tasks = _available_tasks(db, diagnostic.task_ids)
     tasks_by_id = {t.id: t for t in tasks}
     # Порядок задаётся diagnostic.task_ids, а не порядком в БД
     ordered_tasks = [tasks_by_id[tid] for tid in diagnostic.task_ids if tid in tasks_by_id]
+    if not ordered_tasks:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Диагностика по этой теме недоступна")
 
     return DiagnosticView(
         id=diagnostic.id,
@@ -195,6 +208,9 @@ def submit_diagnostic(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Диагностика не найдена")
 
     valid_task_ids = set(diagnostic.task_ids)
+    # Снятые после выдачи задания не засчитываются: их ответ не попадает в
+    # попытки и освоение (тот же набор, что отдаёт GET выше).
+    available = {t.id: t for t in _available_tasks(db, diagnostic.task_ids)}
     results = []
     correct_count = 0
 
@@ -204,7 +220,7 @@ def submit_diagnostic(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Задание {item.task_id} не входит в эту диагностику",
             )
-        task = db.query(Task).filter(Task.id == item.task_id).first()
+        task = available.get(item.task_id)
         if not task:
             continue
 
