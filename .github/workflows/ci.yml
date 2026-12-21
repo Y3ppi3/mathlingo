@@ -28,7 +28,10 @@ jobs:
           cache: pip
           cache-dependency-path: mathlingo-backend/requirements*.txt
       - run: pip install -r requirements-dev.txt pip-audit bandit
-      - run: pytest -q
+      # python -m pytest: текущий каталог (mathlingo-backend) попадает в sys.path,
+      # и `import app` работает. Голый `pytest` добавляет только tests/ (там нет
+      # __init__.py) — ModuleNotFoundError: No module named 'app' до сбора тестов.
+      - run: python -m pytest -q
       - name: Dependency audit
         run: pip-audit -r requirements.txt
       - name: Static analysis (high severity)
@@ -85,7 +88,7 @@ jobs:
               echo "::error::$tool $client_major не совпадает с сервером PostgreSQL $server_major"; exit 1
             fi
           done
-      - run: pytest -q -rs
+      - run: python -m pytest -q -rs
 
   frontend:
     runs-on: ubuntu-latest
