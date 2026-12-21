@@ -297,6 +297,11 @@ describe('слой путешествия', () => {
         rects.clear();
         scroll = 0;
         clock = performance.now();
+        // Один искусственный clock для кадров и для обработчика прокрутки (он
+        // меряет скорость по performance.now()). Иначе скорость считалась по
+        // реальному времени между событиями теста и зависела от загрузки машины:
+        // < 100 мс реального времени → «быстрая прокрутка» → нестабильный результат.
+        vi.spyOn(performance, 'now').mockImplementation(() => clock);
         vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => scroll);
         vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockImplementation(() => 6000);
         vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
