@@ -52,6 +52,7 @@ services:
       SECRET_KEY: ${SECRET_KEY:?задайте SECRET_KEY в .env.prod}
       DATABASE_URL: postgresql://mathlingo:${POSTGRES_PASSWORD}@db:5432/mathlingo
       REDIS_URL: redis://redis:6379/0
+      REDIS_TIMEOUT_S: ${REDIS_TIMEOUT_S:-}
       DEMO_PASSWORD: ${DEMO_PASSWORD:?задайте DEMO_PASSWORD в .env.prod}
       DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-}
       # Отдельный пароль администратора (не DEMO_PASSWORD, см. SEC-013).

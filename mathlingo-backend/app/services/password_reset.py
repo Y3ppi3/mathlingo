@@ -46,7 +46,7 @@ def _is_rate_limited(email: str) -> bool:
     client = cache.get_client()
     key = _rate_limit_key(email)
     count = client.incr(key)
-    if count == 1:
+    if count == 1 or client.ttl(key) == -1:  # -1: EXPIRE потерялся, см. rate_limit.check
         client.expire(key, RATE_LIMIT_WINDOW)
     return count > RATE_LIMIT_MAX_REQUESTS
 

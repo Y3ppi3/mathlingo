@@ -95,7 +95,9 @@ def check(request: Request, checks: Iterable[tuple]) -> None:
     for limit, identifier in checks:
         key = _key(limit, identifier)
         count = client.incr(key)
-        if count == 1:
+        # EXPIRE — отдельная команда и может потеряться (таймаут, перезапуск).
+        # Ключ без срока (ttl == -1) блокировал бы навсегда — ставим заново.
+        if count == 1 or client.ttl(key) == -1:
             client.expire(key, limit.window_seconds)
         if count > limit.limit:
             ttl = client.ttl(key)

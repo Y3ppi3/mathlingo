@@ -95,7 +95,8 @@ def make_csrf_middleware(allowed_origins: Iterable[str], origin_regex: Optional[
                 session = request.cookies.get(cookie_name)
                 if session and "authorization" not in request.headers:
                     token = secrets.token_urlsafe(32)
-                    cache.get_client().setex(csrf_key(session), CSRF_TOKEN_EXPIRY, token)
+                    await cache.run_off_loop(
+                        cache.get_client().setex, csrf_key(session), CSRF_TOKEN_EXPIRY, token)
                     response.headers[CSRF_HEADER] = token
             return response
 
@@ -115,7 +116,7 @@ def make_csrf_middleware(allowed_origins: Iterable[str], origin_regex: Optional[
 
         client = cache.get_client()
         for session in sessions:
-            stored: Optional[str] = client.get(csrf_key(session))
+            stored: Optional[str] = await cache.run_off_loop(client.get, csrf_key(session))
             if stored and hmac.compare_digest(stored, supplied):
                 return await call_next(request)
 

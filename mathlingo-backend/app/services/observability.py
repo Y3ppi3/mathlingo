@@ -27,6 +27,8 @@ import uuid
 from collections import Counter, deque
 from typing import Deque, Dict, List, Optional, Tuple
 
+from anyio import CapacityLimiter
+
 request_id_var: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("request_id", default=None)
 _VALID_RID = re.compile(r"^[A-Za-z0-9\-_.]{8,64}$")
 WINDOW_S = 15 * 60
@@ -98,13 +100,35 @@ def _redis():
     return cache.get_client()
 
 
+# Отдельно от CSRF-проверок: иначе при зависшем Redis метрика /healthz ждала бы
+# в очереди за каждым изменяющим запросом.
+LIMITER = CapacityLimiter(10)
+
+# После сбоя метрики RETRY_REDIS_S секунд пишутся в память процесса, не трогая
+# Redis: иначе при зависшем Redis каждый запрос ждал бы таймаут ради метрики.
+RETRY_REDIS_S = 10.0
+_skip_redis_until = 0.0
+
+
+def _redis_for_write():
+    if time.monotonic() < _skip_redis_until:
+        raise ConnectionError("Redis недавно не отвечал")
+    return _redis()
+
+
+def _redis_failed() -> None:
+    global _skip_redis_until
+    if time.monotonic() >= _skip_redis_until:  # пропущенная запись срок не продлевает
+        _skip_redis_until = time.monotonic() + RETRY_REDIS_S
+
+
 def record(path: str, status: int, duration_ms: float) -> None:
     """Учесть запрос. Не бросает: сбой Redis — запись в память процесса."""
     minute = int(time.time() // 60)
     b = _bucket(duration_ms)
     try:
         key = f"{REQ_KEY}{minute}"
-        p = _redis().pipeline(transaction=False)
+        p = _redis_for_write().pipeline(transaction=False)
         p.hincrby(key, "n", 1)
         p.hincrby(key, f"h{b}", 1)
         if status >= 500:
@@ -115,6 +139,7 @@ def record(path: str, status: int, duration_ms: float) -> None:
         p.expire(key, _REQ_TTL_S)
         p.execute()
     except Exception:
+        _redis_failed()
         with _lock:
             _samples.append((time.time(), path, status, duration_ms))
 
@@ -125,13 +150,14 @@ def record_error(exc: BaseException, path: Optional[str] = None) -> None:
                         "request_id": request_id_var.get()})
     try:
         key = f"{ERR_KEY}{int(time.time() // 60)}"
-        p = _redis().pipeline(transaction=False)
+        p = _redis_for_write().pipeline(transaction=False)
         p.hincrby(key, cls, 1)
         p.expire(key, _ERR_TTL_S)
         p.lpush(RECENT_ERRORS_KEY, entry)
         p.ltrim(RECENT_ERRORS_KEY, 0, 19)
         p.execute()
     except Exception:
+        _redis_failed()
         with _lock:
             _errors[cls] += 1
             _recent_local.appendleft(json.loads(entry))
@@ -241,6 +267,8 @@ def snapshot() -> dict:
 
 
 def reset() -> None:
+    global _skip_redis_until
+    _skip_redis_until = 0.0
     with _lock:
         _samples.clear()
         _errors.clear()

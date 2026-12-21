@@ -5,7 +5,7 @@ import time
 from contextlib import contextmanager
 from contextlib import asynccontextmanager
 
-from anyio import to_thread
+from anyio import CancelScope, to_thread
 from fastapi import Depends, FastAPI, Response, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -68,7 +68,8 @@ observability.configure_logging(os.getenv("LOG_FORMAT", "text").strip().lower())
 @app.exception_handler(Exception)
 async def unhandled_exception(request: Request, exc: Exception):
     """No stack traces, SQL or file paths in responses; details go to the log."""
-    observability.record_error(exc, observability.route_template(request))
+    await cache.run_off_loop(observability.record_error, exc, observability.route_template(request),
+                             limiter=observability.LIMITER)
     logging.getLogger("mathlingo.errors").exception("unhandled_error path=%s", request.url.path)
     # request_id помогает найти запись в логе; других подробностей в ответе нет.
     return JSONResponse({"detail": "Внутренняя ошибка сервера", "request_id": observability.request_id_var.get()},
@@ -269,8 +270,11 @@ async def request_context(request: Request, call_next):
         response.headers["X-Request-ID"] = rid
         return response
     finally:
-        observability.record(observability.route_template(request), status_code,
-                             (time.perf_counter() - started) * 1000)
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        # shield: отключившийся клиент не должен отменять запись метрики.
+        with CancelScope(shield=True):
+            await cache.run_off_loop(observability.record, observability.route_template(request),
+                                     status_code, elapsed_ms, limiter=observability.LIMITER)
 
 # Regular routes
 app.include_router(admin.router)
@@ -319,7 +323,7 @@ app.include_router(system.router)
 
 
 @app.get("/healthz", include_in_schema=False)
-def healthz():
+async def healthz():
     """Проверка живости для хостинга: без обращения к БД, чтобы health-чек не
     падал вместе с базой и не перезапускал сервис по кругу.
 
