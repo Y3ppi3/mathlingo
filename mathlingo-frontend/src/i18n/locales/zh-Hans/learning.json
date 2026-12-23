@@ -139,6 +139,11 @@
     "game": "相关游戏",
     "criterionCount": "复测题中至少有 {{n}}/{{total}} 道首次作答正确",
     "showAll": "显示全部主题（{{n}}）",
-    "showLess": "收起"
+    "showLess": "收起",
+    "again": "重做",
+    "retryPractice": "重新练习",
+    "retryCheck": "重新测验",
+    "retryHint": "要计入该主题，请重新练习并重新测验。题目相同。",
+    "passedRetry": "✓ 重测通过"
   }
 }

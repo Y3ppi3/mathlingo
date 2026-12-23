@@ -216,7 +216,11 @@
     "cardStart": "Make a plan",
     "cardOpen": "Open plan",
     "conflictExam": "To cover everything before the test day ({{deadline}}) you need {{n}} min a day. At {{daily}} min a day you finish: {{finish}}.",
-    "deadlinePassed": "The date has passed. Change your goal to set a new one."
+    "deadlinePassed": "The date has passed. Change your goal to set a new one.",
+    "again": "again",
+    "todayDone": "Today’s goal is done. The plan puts the next lesson on {{date}}, but you can continue now.",
+    "todayDoneShort": "Today’s goal is done.",
+    "failedCheck": "Check not passed: {{correct}} of {{total}}. Practice and the check are back in the plan."
   },
   "roster": {
     "title": "Group list",

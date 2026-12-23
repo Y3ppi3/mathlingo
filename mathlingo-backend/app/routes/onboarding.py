@@ -57,10 +57,16 @@ def _catalog(states: list[dict]) -> list[dict]:
     return list(subjects.values())
 
 
-def _view(db: Session, user: User, today: date) -> dict:
+# Смещение часов ученика от UTC в минутах: от UTC−12 до UTC+14.
+OFFSET = Query(default=0, description="минуты восточнее UTC")
+
+
+def _view(db: Session, user: User, today: date, utc_offset: int) -> dict:
+    utc_offset = max(-720, min(840, utc_offset))
     if role_of(db, user.id) != "student":
         return {"eligible": False, "catalog": [], "profile": None, "pending": [], "plan": None, "assignment": None}
-    states = onboarding.skill_states(db, user)
+    counted: set[int] = set()
+    states = onboarding.skill_states(db, user, counted)
     row = db.get(LearnerProfile, user.id)
     profile, pending, plan = None, [], None
     if row is not None:
@@ -70,7 +76,8 @@ def _view(db: Session, user: User, today: date) -> dict:
                    for s in chosen if not s["diagnostic"]["done"]]
         if chosen and not pending:
             deadline = profile["deadline"] if profile["motive"] != "interest" else None
-            plan = onboarding.build_plan({**profile, "deadline": deadline}, chosen, today)
+            spent = onboarding.spent_today(db, chosen, counted, today, utc_offset)
+            plan = onboarding.build_plan({**profile, "deadline": deadline}, chosen, today, spent)
     # Назначение преподавателя показывается выше плана.
     return {"eligible": True, "catalog": _catalog(states), "profile": profile, "pending": pending,
             "plan": plan, "assignment": pilot.teacher_assignment(db, user)}
@@ -101,14 +108,14 @@ def _check_goal(body: ProfileBody, catalog: list[dict], today: date) -> None:
 
 
 @router.get("")
-def get_onboarding(today: Optional[date] = Query(default=None), db: Session = Depends(get_db),
-                   user: User = Depends(get_current_user)):
-    return _view(db, user, _today(today))
+def get_onboarding(today: Optional[date] = Query(default=None), utc_offset: int = OFFSET,
+                   db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return _view(db, user, _today(today), utc_offset)
 
 
 @router.put("")
-def save_onboarding(body: ProfileBody, today: Optional[date] = Query(default=None), db: Session = Depends(get_db),
-                    user: User = Depends(get_current_user)):
+def save_onboarding(body: ProfileBody, today: Optional[date] = Query(default=None), utc_offset: int = OFFSET,
+                    db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     if role_of(db, user.id) != "student":
         raise HTTPException(status_code=403, detail={"code": "wrong_role", "message": "План строится для ученика"})
     day = _today(today)
@@ -129,4 +136,4 @@ def save_onboarding(body: ProfileBody, today: Optional[date] = Query(default=Non
     except IntegrityError:  # параллельное первое сохранение
         db.rollback()
         raise HTTPException(status_code=409, detail={"code": "retry"})
-    return _view(db, user, day)
+    return _view(db, user, day, utc_offset)

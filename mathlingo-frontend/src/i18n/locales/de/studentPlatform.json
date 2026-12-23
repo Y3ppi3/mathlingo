@@ -216,7 +216,11 @@
     "cardStart": "Plan erstellen",
     "cardOpen": "Plan öffnen",
     "conflictExam": "Um vor dem Prüfungstag ({{deadline}}) fertig zu sein, brauchst du {{n}} Min. täglich. Bei {{daily}} Min. täglich bist du fertig: {{finish}}.",
-    "deadlinePassed": "Der Termin ist vorbei. Ändere dein Ziel, um ein neues Datum zu setzen."
+    "deadlinePassed": "Der Termin ist vorbei. Ändere dein Ziel, um ein neues Datum zu setzen.",
+    "again": "erneut",
+    "todayDone": "Das Tagesziel ist erreicht. Laut Plan ist die nächste Einheit am {{date}}, du kannst aber jetzt weitermachen.",
+    "todayDoneShort": "Das Tagesziel für heute ist erreicht.",
+    "failedCheck": "Prüfung nicht bestanden: {{correct}} von {{total}}. Übung und Prüfung stehen wieder im Plan."
   },
   "roster": {
     "title": "Gruppenliste",

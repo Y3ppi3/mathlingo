@@ -27,9 +27,12 @@ export default function PlanCard() {
             <p className="break-words text-sm text-gray-600 dark:text-gray-300">
                 {!data.profile ? t('onboarding.cardEmpty')
                     : data.pending.length > 0 ? t('onboarding.diagnosticHint', { n: data.pending.length })
-                        : next ? `${next.name} · ${t(`onboarding.kind.${next.kind}`)}`
+                        : next ? `${next.name} · ${t(`onboarding.kind.${next.kind}`)}${next.retry ? ` (${t('onboarding.again')})` : ''}`
                             : data.plan ? t('onboarding.done') : t('onboarding.noContent')}
             </p>
+            {data.plan?.today_done && (
+                <p className="text-sm text-gray-500 dark:text-gray-400" data-testid="plan-card-today">{t('onboarding.todayDoneShort')}</p>
+            )}
             {data.assignment && (
                 <Link to="/games" className="flex min-h-11 items-center break-words text-sm font-bold text-brand dark:text-brand-light" data-testid="plan-card-assignment">
                     {t('onboarding.assignment', { title: data.assignment.title })}

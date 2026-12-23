@@ -1064,7 +1064,16 @@ export interface PilotSkill {
     diagnostic: { diagnostic_id: number; total: number; done: boolean };
     practice: PilotSetState;
     recheck: PilotSetState;
+    /** Текущий круг после несданной проверки; первые результаты выше не меняются. */
+    retry: PilotRetry | null;
     next: PilotStep | null;
+}
+
+export interface PilotRetry {
+    attempt: number;
+    previous: { correct: number; total: number };
+    practice: PilotSetState;
+    recheck: PilotSetState;
 }
 
 export interface PilotOverview {

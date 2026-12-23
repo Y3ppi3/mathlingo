@@ -139,6 +139,11 @@
     "game": "Game on this topic",
     "criterionCount": "at least {{n}} of {{total}} re-check tasks are right on the first answer",
     "showAll": "Show all topics ({{n}})",
-    "showLess": "Show fewer"
+    "showLess": "Show fewer",
+    "again": "again",
+    "retryPractice": "Repeat practice",
+    "retryCheck": "Retake the check",
+    "retryHint": "To count the topic, repeat the practice and retake the check. The tasks are the same.",
+    "passedRetry": "✓ Check passed on a retake"
   }
 }

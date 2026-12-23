@@ -20,11 +20,16 @@ export interface Profile {
 export interface CatalogSubject { subject_id: number; name: string; skills: { skill_id: number; name: string }[] }
 export interface Lesson {
     skill_id: number; subject_id: number; name: string; kind: LessonKind; tasks: number; minutes: number;
+    retry: boolean;
 }
 export interface Plan {
-    next: { skill_id: number; subject_id: number; name: string; kind: LessonKind; skip_practice: boolean } | null;
+    next: { skill_id: number; subject_id: number; name: string; kind: LessonKind; skip_practice: boolean; retry: boolean } | null;
     week: { date: string; minutes: number; lessons: Lesson[] }[];
     week_minutes: number;
+    today_minutes: number;
+    /** Дневная норма выполнена: по плану следующее занятие в next_date. */
+    today_done: boolean;
+    next_date: string | null;
     total_minutes: number;
     finish_date: string | null;
     conflict: { deadline: string; minutes_needed: number } | null;
@@ -33,6 +38,8 @@ export interface Plan {
     skills: {
         skill_id: number; name: string; status: 'planned' | 'passed' | 'not_passed' | 'practised';
         correct: number; total: number; practice_skipped: boolean; review: string[];
+        /** Результат несданной проверки, пока тема не закрыта. */
+        check: { correct: number; total: number } | null;
     }[];
 }
 export interface Onboarding {
@@ -50,7 +57,10 @@ export function localToday(now = new Date()): string {
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+/** День ученика: дата и смещение часов от UTC в минутах. */
+const day = () => ({ today: localToday(), utc_offset: -new Date().getTimezoneOffset() });
+
 export const fetchOnboarding = () =>
-    api.get<Onboarding>('/api/onboarding', { params: { today: localToday() } }).then((r) => r.data);
+    api.get<Onboarding>('/api/onboarding', { params: day() }).then((r) => r.data);
 export const saveProfile = (profile: Profile) =>
-    api.put<Onboarding>('/api/onboarding', profile, { params: { today: localToday() } }).then((r) => r.data);
+    api.put<Onboarding>('/api/onboarding', profile, { params: day() }).then((r) => r.data);

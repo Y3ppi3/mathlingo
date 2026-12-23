@@ -10,13 +10,20 @@ export default function PlanView({ plan, profile, busy, onPace }: {
     const { t, i18n } = useTranslation('studentPlatform');
     const date = (value: string) => planDate(value, i18n.language);
     const { next, conflict, finish_date: finish } = plan;
+    const kind = (l: { kind: 'practice' | 'recheck'; retry: boolean }) =>
+        `${t(`onboarding.kind.${l.kind}`)}${l.retry ? ` (${t('onboarding.again')})` : ''}`;
 
     return (
         <div className="space-y-4" data-testid="plan">
             <section className={`${CARD} space-y-3`}>
                 {next ? (
                     <>
-                        <p className="break-words font-bold">{next.name} · {t(`onboarding.kind.${next.kind}`)}</p>
+                        <p className="break-words font-bold">{next.name} · {kind(next)}</p>
+                        {plan.today_done && plan.next_date && (
+                            <p className="text-sm text-gray-600 dark:text-gray-300" data-testid="today-done">
+                                {t('onboarding.todayDone', { date: date(plan.next_date) })}
+                            </p>
+                        )}
                         <Link to={lessonPath(next)} className={`${PRIMARY} inline-flex items-center`} data-testid="start-lesson">{t('onboarding.start')}</Link>
                     </>
                 ) : <p className="font-bold" data-testid="plan-done">{t('onboarding.done')}</p>}
@@ -53,7 +60,7 @@ export default function PlanView({ plan, profile, busy, onPace }: {
                                 <p className="text-sm font-bold">{date(day.date)} · {t('onboarding.minutes', { n: day.minutes })}</p>
                                 {day.lessons.map((l) => (
                                     <p key={`${l.skill_id}-${l.kind}`} className="break-words text-sm text-gray-600 dark:text-gray-300">
-                                        {l.name} — {t(`onboarding.kind.${l.kind}`)}, {t('onboarding.tasks', { n: l.tasks })}
+                                        {l.name} — {kind(l)}, {t('onboarding.tasks', { n: l.tasks })}
                                     </p>
                                 ))}
                             </li>
@@ -71,7 +78,12 @@ export default function PlanView({ plan, profile, busy, onPace }: {
                             {t('onboarding.score', { correct: s.correct, total: s.total })} · {t(`onboarding.status.${s.status}`)}
                             {s.practice_skipped && ` · ${t('onboarding.skipped')}`}
                         </p>
-                        {s.status === 'planned' && s.review.length > 0 && (
+                        {s.check && (
+                            <p className="text-amber-700 dark:text-amber-300" data-testid="failed-check">
+                                {t('onboarding.failedCheck', { correct: s.check.correct, total: s.check.total })}
+                            </p>
+                        )}
+                        {(s.status === 'planned' || s.status === 'not_passed') && s.review.length > 0 && (
                             <p className="text-gray-500 dark:text-gray-400">{t('onboarding.review', { list: s.review.join('; ') })}</p>
                         )}
                     </div>

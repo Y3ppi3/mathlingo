@@ -43,7 +43,10 @@ export default function PilotSet({ mode }: { mode: Mode }) {
     const skillId = Number(useParams<{ skillId: string }>().skillId);
     const [view, setView] = useState<View>({ kind: 'loading' });
     // План онбординга может вести сразу на проверку: практика не нужна по диагностике.
-    const skipPractice = useSearchParams()[0].get('skip') === 'practice';
+    const params = useSearchParams()[0];
+    const skipPractice = params.get('skip') === 'practice';
+    // Пересдача после несданной проверки: задания те же, засчитывается новый круг.
+    const retry = params.get('retry') === '1';
     const [answer, setAnswer] = useState('');
     const [verdict, setVerdict] = useState<{ correct: boolean; explanation: string | null } | null>(null);
     const [repeated, setRepeated] = useState(false);
@@ -66,13 +69,16 @@ export default function PilotSet({ mode }: { mode: Mode }) {
         try {
             const skill = (await getPilot()).skills.find((s) => s.skill_id === skillId);
             if (!skill) return show({ kind: 'missing' });
-            if (skill[mode].done) return show({ kind: 'summary', skill });
+            const repeat = retry ? skill.retry : null;
+            const set = repeat ? repeat[mode] : skill[mode];
+            // Проверка в новом круге открывается после практики; до этого виден прошлый результат.
+            if (set.done || (repeat && mode === 'recheck' && !repeat.practice.done)) return show({ kind: 'summary', skill });
             const skipped = skipPractice && mode === 'recheck' && skill.next === 'practice';
-            if (skill.next && !skipped && ORDER.indexOf(skill.next) < ORDER.indexOf(mode)) {
+            if (!repeat && skill.next && !skipped && ORDER.indexOf(skill.next) < ORDER.indexOf(mode)) {
                 return show({ kind: 'locked', first: skill.next, skill });
             }
-            const group = await fetchTaskGroup(skill[mode].group_id);
-            const answered = new Set(skill[mode].answered_task_ids);
+            const group = await fetchTaskGroup(set.group_id);
+            const answered = new Set(set.answered_task_ids);
             const tasks: SetTask[] = group.tasks;
             const index = tasks.findIndex((task) => !answered.has(task.id));
             startedAt.current = Date.now();
@@ -81,7 +87,7 @@ export default function PilotSet({ mode }: { mode: Mode }) {
             const off = axios.isAxiosError(error) && error.response?.data?.detail?.code === 'feature_disabled';
             show({ kind: off ? 'off' : 'error' });
         }
-    }, [skillId, mode, skipPractice]);
+    }, [skillId, mode, skipPractice, retry]);
 
     useEffect(() => {
         setView({ kind: 'loading' });
@@ -96,6 +102,15 @@ export default function PilotSet({ mode }: { mode: Mode }) {
     const home = <Link to="/dashboard" className={SECONDARY}>{t('pilot.toDashboard')}</Link>;
 
     if (view.kind !== 'tasks') {
+        const skill = view.kind === 'summary' ? view.skill : null;
+        const repeat = skill && retry ? skill.retry : null;
+        const passed = skill?.recheck.passed === true || skill?.retry?.recheck.passed === true;
+        const failed = Boolean(skill?.retry) && !passed;
+        // Что показать в итоге: результат этого круга, а пока проверка не начата — прошлый.
+        const result = !skill ? null : !repeat ? skill[mode]
+            : mode === 'recheck' && !repeat.recheck.done ? repeat.previous : repeat[mode];
+        const base = skill ? `/subject/${skill.subject_id}/skill/${skill.skill_id}` : '';
+        const toCheck = skill && mode === 'practice' && (repeat ? !repeat.recheck.done : skill.next === 'recheck');
         return (
             <main className={`${PAGE} text-center`} data-testid={`pilot-${view.kind}`}>
                 {view.kind === 'loading' && <p role="status" className="text-gray-500 dark:text-gray-400">{t('pilot.loading')}</p>}
@@ -104,24 +119,32 @@ export default function PilotSet({ mode }: { mode: Mode }) {
                 {view.kind === 'locked' && (
                     <p className="mb-6 text-gray-600 dark:text-gray-300">{t('pilot.firstDo', { step: t(`pilot.step.${view.first}`) })}</p>
                 )}
-                {view.kind === 'summary' && (
+                {skill && result && (
                     <>
                         <h1 className="mb-2 text-2xl font-extrabold text-gray-900 dark:text-white">{t(`pilot.finished.${mode}`)}</h1>
                         <p className="mb-6 text-gray-600 dark:text-gray-300" data-testid="pilot-score">
-                            {t('pilot.firstTry', { correct: view.skill[mode].correct ?? 0, total: view.skill[mode].total })}
+                            {t('pilot.firstTry', { correct: result.correct ?? 0, total: result.total })}
                         </p>
-                        {mode === 'recheck' && view.skill.recheck.passed != null && (
-                            <p className="-mt-4 mb-6 font-bold text-gray-900 dark:text-white" data-testid="pilot-transfer" data-passed={view.skill.recheck.passed}>
-                                {t(view.skill.recheck.passed ? 'pilot.passed' : 'pilot.notPassed')}
+                        {mode === 'recheck' && skill.recheck.passed != null && (
+                            <p className="-mt-4 mb-6 font-bold text-gray-900 dark:text-white" data-testid="pilot-transfer" data-passed={passed}>
+                                {t(!passed ? 'pilot.notPassed' : skill.recheck.passed ? 'pilot.passed' : 'pilot.passedRetry')}
                             </p>
+                        )}
+                        {failed && mode === 'recheck' && (
+                            <p className="-mt-4 mb-6 text-sm text-gray-600 dark:text-gray-300" data-testid="pilot-retry-hint">{t('pilot.retryHint')}</p>
                         )}
                     </>
                 )}
                 {view.kind !== 'loading' && (
                     <div className="flex flex-wrap justify-center gap-3">
-                        {view.kind === 'summary' && mode === 'practice' && view.skill.next === 'recheck' && (
-                            <Link to={`/subject/${view.skill.subject_id}/skill/${view.skill.skill_id}/recheck`} className={PRIMARY}>
+                        {toCheck && (
+                            <Link to={`${base}/recheck${repeat ? '?retry=1' : ''}`} className={PRIMARY}>
                                 {t('pilot.toRecheck')}
+                            </Link>
+                        )}
+                        {failed && !toCheck && (
+                            <Link to={`${base}/practice?retry=1`} className={PRIMARY} data-testid="pilot-retry">
+                                {t('pilot.retryPractice')}
                             </Link>
                         )}
                         {home}
@@ -171,7 +194,8 @@ export default function PilotSet({ mode }: { mode: Mode }) {
 
     return (
         <main className={PAGE} data-testid={`pilot-${mode}`} data-task-id={task.id}>
-            <p className="text-sm font-bold text-gray-500 dark:text-gray-400">{view.skill.name} · {t(`pilot.step.${mode}`)}</p>
+            <p className="text-sm font-bold text-gray-500 dark:text-gray-400">{view.skill.name} · {t(`pilot.step.${mode}`)}
+                {retry && view.skill.retry && ` · ${t('pilot.again')}`}</p>
             <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">{t('pilot.question', { current: view.index + 1, total: view.tasks.length })}</p>
             {mode === 'recheck' && <RestrictedAssistantNote className="mb-4" />}
 

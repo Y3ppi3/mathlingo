@@ -87,6 +87,27 @@ function About({ meta, total }: { meta: PilotSkillMeta; total: number }) {
     );
 }
 
+/** Итог проверки; пока она не сдана — ссылка на текущий шаг пересдачи. */
+function Outcome({ skill }: { skill: PilotSkill }) {
+    const { t } = useTranslation('learning');
+    const passed = skill.recheck.passed === true || skill.retry?.recheck.passed === true;
+    const step = skill.retry?.practice.done ? 'recheck' : 'practice';
+    return (
+        <div className="mt-2">
+            <p data-testid="pilot-transfer" data-passed={passed}
+                className={`text-sm font-bold ${passed ? 'text-feather-shade dark:text-feather' : 'text-gray-600 dark:text-gray-300'}`}>
+                {t(!passed ? 'pilot.notPassed' : skill.recheck.passed ? 'pilot.passed' : 'pilot.passedRetry')}
+            </p>
+            {!passed && skill.retry && (
+                <Link to={`/subject/${skill.subject_id}/skill/${skill.skill_id}/${step}?retry=1`} data-testid="pilot-retry"
+                    className="flex min-h-11 w-fit items-center text-sm font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+                    {t(step === 'practice' ? 'pilot.retryPractice' : 'pilot.retryCheck')}
+                </Link>
+            )}
+        </div>
+    );
+}
+
 /** Начатые темы и по одной следующей в каждом разделе; остальные — по кнопке. */
 function inFocus(skills: PilotSkill[]): PilotSkill[] {
     const offered = new Set<number>();
@@ -141,12 +162,7 @@ const PilotCard = () => {
                         <ol className="space-y-1">
                             {STEPS.map((step) => <Step key={step} skill={skill} step={step} secondary={data.assignment !== null} />)}
                         </ol>
-                        {skill.recheck.passed != null && (
-                            <p data-testid="pilot-transfer" data-passed={skill.recheck.passed}
-                                className={`mt-2 text-sm font-bold ${skill.recheck.passed ? 'text-feather-shade dark:text-feather' : 'text-gray-600 dark:text-gray-300'}`}>
-                                {t(skill.recheck.passed ? 'pilot.passed' : 'pilot.notPassed')}
-                            </p>
-                        )}
+                        {skill.recheck.passed != null && <Outcome skill={skill} />}
                         {skill.meta && <About meta={skill.meta} total={skill.recheck.total} />}
                     </article>
                 ))}

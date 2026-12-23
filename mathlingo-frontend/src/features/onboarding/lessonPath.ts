@@ -1,8 +1,9 @@
 import type { Plan } from '../../api/onboardingApi';
 
-/** Экран занятия из плана; skip=practice — практику пропускаем по диагностике. */
+/** Экран занятия из плана; skip=practice — практику пропускаем по диагностике, retry=1 — пересдача. */
 export function lessonPath(next: NonNullable<Plan['next']>): string {
     const path = `/subject/${next.subject_id}/skill/${next.skill_id}/${next.kind}`;
+    if (next.retry) return `${path}?retry=1`;
     return next.skip_practice ? `${path}?skip=practice` : path;
 }
 

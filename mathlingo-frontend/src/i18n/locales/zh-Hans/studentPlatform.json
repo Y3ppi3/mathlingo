@@ -216,7 +216,11 @@
     "cardStart": "制定计划",
     "cardOpen": "查看计划",
     "conflictExam": "要在考试日（{{deadline}}）之前完成，每天需 {{n}} 分钟。按每天 {{daily}} 分钟，完成日期为 {{finish}}。",
-    "deadlinePassed": "该日期已过。请修改目标并设置新日期。"
+    "deadlinePassed": "该日期已过。请修改目标并设置新日期。",
+    "again": "重做",
+    "todayDone": "今日目标已完成。按计划下一次学习在 {{date}}，也可以现在继续。",
+    "todayDoneShort": "今日目标已完成。",
+    "failedCheck": "测验未通过：{{correct}}/{{total}}。练习和测验已重新加入计划。"
   },
   "roster": {
     "title": "小组名单",

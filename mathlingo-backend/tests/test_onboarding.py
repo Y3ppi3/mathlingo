@@ -118,11 +118,14 @@ def test_exam_plan_is_spread_up_to_the_date():
 
 
 def test_done_work_leaves_the_plan_and_failed_check_is_shown():
-    skills = [skill(1, practice_done=True, recheck_done=True, passed=False),
-              skill(2, practice_done=True, recheck_done=True, passed=True)]
+    failed = {**skill(1, practice_done=True, recheck_done=True, passed=False), "retry": {
+        "failed": {"correct": 1, "total": 3}, "practice": {"done": False, "seconds": [120]},
+        "recheck": {"done": False, "passed": None, "seconds": [120]}}}
+    skills = [failed, skill(2, practice_done=True, recheck_done=True, passed=True)]
     plan = onboarding.build_plan(profile(), skills, TODAY)
-    assert plan["next"] is None and plan["week"] == [] and plan["finish_date"] is None
+    assert (plan["next"]["skill_id"], plan["next"]["kind"], plan["next"]["retry"]) == (1, "practice", True)
     assert [s["status"] for s in plan["skills"]] == ["not_passed", "passed"]
+    assert plan["skills"][0]["check"] == {"correct": 1, "total": 3} and plan["skills"][1]["check"] is None
 
 
 # ---------------------------------------------------------------------------- API

@@ -139,6 +139,11 @@
     "game": "Spiel zum Thema",
     "criterionCount": "mindestens {{n}} von {{total}} Aufgaben der Wiederholungsprüfung beim ersten Versuch richtig sind",
     "showAll": "Alle Themen anzeigen ({{n}})",
-    "showLess": "Weniger anzeigen"
+    "showLess": "Weniger anzeigen",
+    "again": "erneut",
+    "retryPractice": "Übung wiederholen",
+    "retryCheck": "Prüfung wiederholen",
+    "retryHint": "Damit das Thema zählt, wiederhole die Übung und die Prüfung. Die Aufgaben sind dieselben.",
+    "passedRetry": "✓ Prüfung im Wiederholungsversuch bestanden"
   }
 }

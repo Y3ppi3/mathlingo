@@ -116,6 +116,80 @@ async function answerRight(page, title) {
     return (await page.$$('main .space-y-3 > div'))[Number(answer)].click();
 }
 
+/** Неверный ответ: другой вариант или заведомо неподходящий текст. */
+async function answerWrong(page, title) {
+    if (await page.$('main input[type="text"]')) return page.type('main input[type="text"]', '-1000');
+    const radios = await page.$$('main input[type="radio"]');
+    return radios[(Number(KEY.get(title)) + 1) % radios.length].click();
+}
+
+/** Проходит набор до итогового экрана. */
+async function solveSet(page, mode, answer) {
+    const set = `[data-testid="pilot-${mode}"]`;
+    await page.waitForSelector(set);
+    for (let i = 0; i < 8 && await page.$(set); i += 1) {
+        // Перед первым заданием практики открыто исследование.
+        if (await page.$('[data-testid="pilot-explorer"]:not([hidden])')) await clickText(page, 'Пропустить исследование');
+        const id = await page.$eval(set, (el) => el.dataset.taskId);
+        await answer(page, await page.$eval(`${set} form h1`, (el) => el.textContent.trim()));
+        await clickText(page, 'Ответить');
+        if (mode === 'practice') {
+            await page.waitForSelector('[data-testid="pilot-verdict"]');
+            await page.evaluate((set) => [...document.querySelectorAll(`${set} form button`)].pop().click(), set);
+        }
+        await page.waitForFunction((set, id) => document.querySelector(set)?.dataset.taskId !== id, { timeout: 10000 }, set, id);
+    }
+    await page.waitForSelector('[data-testid="pilot-summary"]');
+}
+
+/** Несданная проверка возвращает практику и проверку; норма дня не заполняется заново. */
+async function retryPath(browser, view, at, n) {
+    const page = await newPage(browser, view);
+    await register(page, `again_${n}`);
+    const limits = (await apiFetch(page, 'PUT', '/api/onboarding', { motive: 'gaps', level: 'beginner', daily_minutes: 5 }))
+        .data.catalog.find((s) => s.name === 'Пределы');
+    const skillId = limits.skills[0].skill_id;
+    await apiFetch(page, 'PUT', '/api/onboarding', {
+        motive: 'topic', result: 'check', level: 'intermediate', daily_minutes: 5, skill_ids: [skillId],
+    });
+    const diagnostic = (await apiFetch(page, 'GET', `/gamification/skills/${skillId}/diagnostic`)).data;
+    await apiFetch(page, 'POST', `/gamification/diagnostics/${diagnostic.id}/submit`, {
+        answers: diagnostic.tasks.map((t) => ({ task_id: t.id, answer: KEY.get(t.title), time_spent_ms: 1000 })),
+    });
+
+    await go(page, '/onboarding');
+    await page.click('[data-testid="start-lesson"]');
+    await solveSet(page, 'recheck', answerWrong);
+    r.ok(`${at}: несданная проверка объяснена и предложен повтор`,
+        Boolean(await page.$('[data-testid="pilot-retry-hint"]')) && Boolean(await page.$('[data-testid="pilot-retry"]')));
+    await layout(page, `${at}-failed-check`);
+
+    await go(page, '/onboarding');
+    await page.waitForSelector('[data-testid="failed-check"]');
+    const planned = (await apiFetch(page, 'GET', '/api/onboarding')).data.plan;
+    r.ok(`${at}: план не завершён — снова практика`, !(await page.$('[data-testid="plan-done"]'))
+        && planned.next.kind === 'practice' && planned.next.retry, JSON.stringify(planned.next));
+    r.ok(`${at}: выбранная норма дня не заполняется заново`, Boolean(await page.$('[data-testid="today-done"]')),
+        JSON.stringify([planned.today_minutes, planned.next_date]));
+    await layout(page, `${at}-retry-plan`);
+
+    await page.click('[data-testid="start-lesson"]');
+    await page.waitForSelector('[data-testid="pilot-practice"]');
+    r.ok(`${at}: повторная практика открывается из плана`, await page.evaluate(() => location.search === '?retry=1'));
+    await solveSet(page, 'practice', answerRight);
+    await clickText(page, 'К повторной проверке');
+    await solveSet(page, 'recheck', answerRight);
+    const outcome = await page.$eval('[data-testid="pilot-transfer"]', (el) => [el.dataset.passed, el.textContent]);
+    r.ok(`${at}: пересдача засчитана и не названа решением нового примера`,
+        outcome[0] === 'true' && outcome[1].includes('при повторной попытке') && !(await page.$('[data-testid="pilot-retry"]')), outcome.join(' '));
+    await go(page, '/onboarding');
+    await page.waitForSelector('[data-testid="plan-done"]');
+    r.ok(`${at}: после пересдачи план завершён`,
+        await page.$eval('[data-testid="plan-skill"]', (el) => el.dataset.status === 'passed'));
+    clean(at, 'пересдача', page);
+    await page.browserContext().close();
+}
+
 /** «Средний» уровень и безошибочная диагностика: практика не нужна, сразу проверка. */
 async function skipPracticePath(browser, view, at, n) {
     const page = await newPage(browser, view);
@@ -220,6 +294,7 @@ async function run(browser, admin, view) {
     await layout(student, `${at}-dashboard`).catch((e) => r.ok(`${at}: дашборд`, false, String(e)));
 
     await skipPracticePath(browser, view, at, n);
+    await retryPath(browser, view, at, n);
 
     // ---- преподаватель: письмо-приглашение
     const teacher = await newPage(browser, view);
