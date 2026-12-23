@@ -61,19 +61,23 @@
       "leaderboard": "Leaderboard",
       "registration": "New student sign-up",
       "experimental_sections": "Experimental sections",
-      "maintenance_mode": "Maintenance mode"
+      "maintenance_mode": "Maintenance mode",
+      "teacher_accounts": "Teacher and university accounts",
+      "onboarding": "Onboarding and study plan"
     },
     "desc": {
       "ai_assistant": "AI hints in practice. AI is unavailable in exams and diagnostics regardless of the flag.",
       "ai_content": "Task generation orders through the AI gateway.",
       "ai_playground": "Model comparison in the AI section.",
       "experimental_games": "Games that have not been reviewed yet.",
-      "adaptive_learning": "Explainable next-step recommendations.",
+      "adaptive_learning": "Learning pilot on the dashboard (limits, derivatives, series) with a fixed step order. No personalised recommendations yet.",
       "tutors": "Tutors section.",
       "leaderboard": "Student leaderboard in games.",
       "registration": "Creating new student accounts.",
       "experimental_sections": "Sections under development.",
-      "maintenance_mode": "A maintenance message instead of learning sections."
+      "maintenance_mode": "A maintenance message instead of learning sections.",
+      "teacher_accounts": "Teacher and university roles, groups and invitations.",
+      "onboarding": "Goal questions, a diagnostic and a first-week plan for students."
     },
     "notWired": "not wired up yet"
   },

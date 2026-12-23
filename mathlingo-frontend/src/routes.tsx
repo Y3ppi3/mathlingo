@@ -25,6 +25,7 @@ const AccountDeactivatedPage = lazy(() => import("./pages/AccountDeactivatedPage
 // не нужны студенту/гостю. React.lazy выносит их в отдельные чанки,
 // подгружаемые только при заходе на конкретный маршрут.
 const DiagnosticSolver = lazy(() => import("./components/adventure/DiagnosticSolver"));
+const PilotSet = lazy(() => import("./components/learning/PilotSet"));
 const GamificationPanel = lazy(() => import("./components/admin/GamificationPanel"));
 const GameLauncherPage = lazy(() => import("./pages/GameLauncherPage"));
 import AssignmentNotice from './components/learning/AssignmentNotice';
@@ -73,6 +74,16 @@ const TutorsMarketplacePage = lazy(() => import("./pages/TutorsMarketplacePage")
 const TutorDashboardPage = lazy(() => import("./pages/TutorDashboardPage"));
 // Фаза 2: прогресс ученика глазами репетитора.
 const TutorStudentProgressPage = lazy(() => import("./pages/TutorStudentProgressPage"));
+// Кабинеты преподавателя и вуза, приглашение в группу (docs/ROLES.md).
+const TeacherGroupsPage = lazy(() => import("./pages/teacher/TeacherGroupsPage"));
+const TeacherGroupPage = lazy(() => import("./pages/teacher/TeacherGroupPage"));
+const UniversityPage = lazy(() => import("./pages/teacher/UniversityPage"));
+const JoinPage = lazy(() => import("./pages/teacher/JoinPage"));
+const OrganizationInvitePage = lazy(() => import("./pages/teacher/OrganizationInvitePage"));
+const UniversityGroupPage = lazy(() => import("./pages/teacher/UniversityGroupPage"));
+const OnboardingPage = lazy(() => import("./pages/onboarding/OnboardingPage"));
+const RolesPanel = lazy(() => import("./components/admin/RolesPanel"));
+const TopicsPanel = lazy(() => import("./components/admin/TopicsPanel"));
 // Фаза 4: просмотр собственного материала/задачи репетитора.
 const TutorMaterialPage = lazy(() => import("./pages/TutorMaterialPage"));
 
@@ -190,6 +201,15 @@ function AppRoutes() {
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/join" element={<JoinPage />} />
+            <Route path="/organization-invite" element={<OrganizationInvitePage />} />
+            {/* Сюда ведут уведомления о назначениях; сами назначения — на странице игр. */}
+            <Route path="/learning" element={<Navigate to="/games" replace />} />
+            <Route path="/teacher" element={<ProtectedRoute><TeacherGroupsPage /></ProtectedRoute>} />
+            <Route path="/teacher/groups/:groupId" element={<ProtectedRoute><TeacherGroupPage /></ProtectedRoute>} />
+            <Route path="/university" element={<ProtectedRoute><UniversityPage /></ProtectedRoute>} />
+            <Route path="/university/groups/:groupId" element={<ProtectedRoute><UniversityGroupPage /></ProtectedRoute>} />
+            <Route path="/onboarding" element={<ProtectedRoute><OnboardingPage /></ProtectedRoute>} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/account-deactivated" element={<AccountDeactivatedPage />} />
@@ -245,6 +265,24 @@ function AppRoutes() {
                 element={
                     <ProtectedRoute>
                         <DiagnosticSolver />
+                    </ProtectedRoute>
+                }
+            />
+
+            {/* Пилот по производным: доступ проверяет сервер (флаг adaptive_learning) */}
+            <Route
+                path="/subject/:subjectId/skill/:skillId/practice"
+                element={
+                    <ProtectedRoute>
+                        <PilotSet key="practice" mode="practice" />
+                    </ProtectedRoute>
+                }
+            />
+            <Route
+                path="/subject/:subjectId/skill/:skillId/recheck"
+                element={
+                    <ProtectedRoute>
+                        <PilotSet key="recheck" mode="recheck" />
                     </ProtectedRoute>
                 }
             />
@@ -410,6 +448,8 @@ function AppRoutes() {
                 <Route path="accounts" element={<UsersPanel />} />
                 <Route path="quality" element={<QualityPanel />} />
                 <Route path="games-analytics" element={<GamesAnalyticsPanel />} />
+                <Route path="roles" element={<RolesPanel />} />
+                <Route path="topics" element={<TopicsPanel />} />
                 <Route path="tutors" element={<TutorsPanel />} />
                 <Route path="staff" element={<StaffPanel />} />
                 <Route path="audit" element={<AuditLogPanel />} />

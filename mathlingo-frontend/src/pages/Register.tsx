@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { needsOnboarding } from "../features/onboarding/needsOnboarding";
+import { Link, useNavigate } from "react-router-dom";
 import { GraduationCap, BookOpen, ArrowRight, ArrowLeft } from "lucide-react";
 import { api, registerUser } from "../api/studentApi";
 import Chubzik from "../components/mascot/Chubzik";
 import { MascotAnchor } from "../features/mascot/journey/MascotJourney";
 import { useTranslation } from "react-i18next";
 import LanguageSelect from "../components/i18n/LanguageSelect";
+import { useAuth } from "../context/AuthContext";
+import { inviteReturn, pendingTeacherInvite } from "../features/roles/pendingInvite";
 
 type Role = "student" | "teacher";
 
@@ -25,10 +28,18 @@ function Register() {
     // Флаг registration (docs/FEATURE_FLAGS.md): публичный статус без деталей
     // системы. Не ответил — форму не прячем: сервер всё равно проверит сам.
     const [closed, setClosed] = useState(false);
+    // Преподавателя можно выбрать, только когда сервер это разрешает.
+    const [teacherOpen, setTeacherOpen] = useState(false);
+    const { login } = useAuth();
+    const navigate = useNavigate();
     useEffect(() => {
         let alive = true;
         api.get('/api/public/status')
-            .then((r) => { if (alive && r.data?.registration === false) setClosed(true); })
+            .then((r) => {
+                if (!alive) return;
+                if (r.data?.registration === false) setClosed(true);
+                setTeacherOpen(r.data?.teacher_registration === true);
+            })
             .catch(() => {});
         return () => { alive = false; };
     }, []);
@@ -43,10 +54,13 @@ function Register() {
         setIsError(false);
 
         try {
-            // TODO: передать role в registerUser после добавления эндпоинта на бэкенде
-            const data = await registerUser(form.username, form.email, form.password);
-            console.log("Ответ от API:", data);
+            const chosen = role ?? "student";
+            await registerUser(form.username, form.email, form.password, chosen);
             setMessage(t("register.success"));
+            // Преподавателя и приглашённого ученика ведём дальше сразу.
+            const next = chosen === "teacher" && !pendingTeacherInvite() ? "/teacher"
+                : inviteReturn() ?? (await needsOnboarding() ? "/onboarding" : null);
+            if (next && (await login())) navigate(next);
         } catch (error: unknown) {
             const detail = (error as { response?: { data?: { detail?: { code?: string } } } })?.response?.data?.detail;
             if (detail && typeof detail === 'object' && detail.code === 'registration_closed') {
@@ -144,7 +158,8 @@ function Register() {
                                     <button
                                         key={r.id}
                                         onClick={() => setRole(r.id)}
-                                        className={`flex flex-col items-center gap-3 p-6 rounded-2xl border-2 transition-all hover:-translate-y-0.5 ${
+                                        disabled={r.id === "teacher" && !teacherOpen}
+                                        className={`flex flex-col items-center gap-3 p-6 rounded-2xl border-2 transition-all hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0 ${
                                             role === r.id
                                                 ? "border-brand bg-brand/10 text-gray-900 dark:text-white shadow-card-hover"
                                                 : "border-gray-200 dark:border-slate-700 hover:border-brand/40 dark:hover:border-brand/40 text-gray-500 dark:text-slate-300 hover:text-gray-900 dark:hover:text-white"
@@ -160,7 +175,7 @@ function Register() {
                                         <span className="font-extrabold">{r.label}</span>
                                         <span
                                             className="text-xs text-gray-400 dark:text-slate-400 text-center leading-relaxed">
-                                            {r.desc}
+                                            {r.id === "teacher" && !teacherOpen ? t("register.teacherClosed") : r.desc}
                                         </span>
                                     </button>
                                 ))}

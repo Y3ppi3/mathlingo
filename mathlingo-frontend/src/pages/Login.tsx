@@ -7,6 +7,7 @@ import Chubzik from "../components/mascot/Chubzik";
 import { MascotAnchor } from "../features/mascot/journey/MascotJourney";
 import { useTranslation } from "react-i18next";
 import LanguageSelect from "../components/i18n/LanguageSelect";
+import { inviteReturn } from "../features/roles/pendingInvite";
 
 const API_URL = API_BASE;
 
@@ -45,7 +46,7 @@ const Login = () => {
             if (!(await login())) {
                 throw new Error(t("login.profileFailed"));
             }
-            navigate("/dashboard");
+            navigate(inviteReturn() ?? "/dashboard");
         } catch (err: unknown) {
             setError(err instanceof Error ? err.message : t("unknown", { ns: "errors" }));
         } finally {

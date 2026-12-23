@@ -10,7 +10,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
     BarChart3, BookOpen, ClipboardList, Compass, Gamepad2, GraduationCap, LayoutDashboard, LogOut, Map as MapIcon,
-    Activity, KeyRound, Menu, MessageSquareWarning, ScrollText, ShieldCheck, Sparkles, ToggleRight, TrendingUp, UserCog, Users,
+    Activity, KeyRound, Landmark, ListChecks, Menu, MessageSquareWarning, ScrollText, ShieldCheck, Sparkles, ToggleRight, TrendingUp, UserCog, Users,
     Palette, UsersRound, Workflow, X,
 } from 'lucide-react';
 import { adminLogout, getAdminRole, AdminRole } from '../utils/auth';
@@ -25,7 +25,7 @@ const AppearanceSettings = lazy(() => import('../appearance/AppearanceSettings')
 type NavKey =
     | 'overview' | 'students' | 'groups' | 'assignments' | 'catalog' | 'maps' | 'scenarios' | 'content'
     | 'adventure' | 'ai' | 'quality' | 'engagement' | 'accounts' | 'tutors' | 'staff' | 'audit'
-    | 'feedback' | 'flags' | 'system' | 'security';
+    | 'feedback' | 'flags' | 'system' | 'security' | 'roles' | 'topics';
 
 interface Zone {
     path: string;
@@ -52,6 +52,7 @@ const NAV: ZoneGroup[] = [
             // teacher: может отмечать чек-лист/предпросматривать, но не публиковать — гейтится внутри панели.
             { path: 'game-scenarios', key: 'scenarios', icon: Workflow, roles: null },
             { path: 'content', key: 'content', icon: BookOpen, roles: null },
+            { path: 'topics', key: 'topics', icon: ListChecks, roles: ['superadmin', 'content_manager'] },
             { path: 'games', key: 'adventure', icon: Compass, roles: ['superadmin', 'content_manager'] },
             { path: 'ai', key: 'ai', icon: Sparkles, roles: ['superadmin', 'content_manager'] },
         ],
@@ -65,6 +66,7 @@ const NAV: ZoneGroup[] = [
     {
         key: 'admin', zones: [
             { path: 'accounts', key: 'accounts', icon: UserCog, roles: null },
+            { path: 'roles', key: 'roles', icon: Landmark, roles: ['superadmin'] },
             { path: 'tutors', key: 'tutors', icon: GraduationCap, roles: ['superadmin'] },
             { path: 'staff', key: 'staff', icon: ShieldCheck, roles: ['superadmin'] },
             { path: 'audit', key: 'audit', icon: ScrollText, roles: ['superadmin', 'content_manager'] },

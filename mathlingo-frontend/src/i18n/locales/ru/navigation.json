@@ -17,6 +17,8 @@
     "games": "Игры",
     "settings": "Настройки",
     "logout": "Выйти",
-    "chooseLanguage": "Выбор языка интерфейса"
+    "chooseLanguage": "Выбор языка интерфейса",
+    "teacherGroups": "Мои группы",
+    "university": "Кабинет вуза"
   }
 }

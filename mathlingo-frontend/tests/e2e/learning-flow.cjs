@@ -91,7 +91,7 @@ const KIND = {
 
 async function clickOption(page, label) {
     const ok = await page.evaluate((label) => {
-        const b = [...document.querySelectorAll('button')].filter((x) => !x.closest('nav')).find((x) => x.innerText.replace(/\s+/g, ' ').trim().replace(/^[A-DА-Г] ?(?=y = )/, '') === label);
+        const b = [...document.querySelectorAll('button')].filter((x) => !x.closest('nav')).find((x) => (x.querySelector('[data-option]') ? `y = ${x.querySelector('[data-option]').dataset.option}` : x.innerText.replace(/\s+/g, ' ').trim()) === label);
         if (!b || b.disabled) return false;
         b.click();
         return true;
@@ -104,13 +104,22 @@ async function playChoice(page, tasks, kind = 'limits', { firstWrong = false } =
     const k = KIND[kind];
     const log = { hintShownWithoutAnswer: null, afterHintFeedback: null, rounds: 0 };
     await clickText(page, 'Начать', { exact: true, timeout: 15000 });
+    // «Приближение» и «Наполнение»: перед раундами — исследование, его пропускаем.
+    await sleep(400);
+    const explorer = await page.$('[data-testid="explorer-done"]');
+    if (explorer) await explorer.click();
     for (let round = 0; round < 8; round++) {
         await page.waitForFunction(() => document.querySelectorAll('button').length > 3, { timeout: 10000 });
         await sleep(300);
+        // «Наклон»: перед выбором кривой — два шага по полю; неверный вариант гаснет.
+        for (let i = 0; i < 8 && await page.$('[data-testid="slope-step"]'); i += 1) {
+            await page.click('[data-testid="slope-step"] button:not([disabled])');
+            await sleep(200);
+        }
         const view = await page.evaluate(() => ({
             body: document.body.innerText,
             fx: [...document.querySelectorAll('p')].map((p) => p.innerText).find((t) => t.startsWith('f(x) =')),
-            buttons: [...document.querySelectorAll('button')].filter((x) => !x.closest('nav')).map((b) => b.innerText.replace(/\s+/g, ' ').trim().replace(/^[A-DА-Г] ?(?=y = )/, '')),
+            buttons: [...document.querySelectorAll('button')].filter((x) => !x.closest('nav')).map((b) => (b.querySelector('[data-option]') ? `y = ${b.querySelector('[data-option]').dataset.option}` : b.innerText.replace(/\s+/g, ' ').trim())),
         }));
         const found = tasks.filter((t) => k.find(t, view));
         if (found.length !== 1) throw new Error(`${kind}: найдено задач ${found.length} для раунда ${round + 1}`);
@@ -121,7 +130,7 @@ async function playChoice(page, tasks, kind = 'limits', { firstWrong = false } =
             await page.waitForSelector('[data-practice-feedback="hint"]');
             log.hintShownWithoutAnswer = await page.evaluate((correct) => {
                 const fb = document.querySelector('[data-practice-feedback]').innerText;
-                const btn = [...document.querySelectorAll('button')].filter((x) => !x.closest('nav')).find((b) => b.innerText.replace(/\s+/g, ' ').trim().replace(/^[A-DА-Г] ?(?=y = )/, '') === correct);
+                const btn = [...document.querySelectorAll('button')].filter((x) => !x.closest('nav')).find((b) => (b.querySelector('[data-option]') ? `y = ${b.querySelector('[data-option]').dataset.option}` : b.innerText.replace(/\s+/g, ' ').trim()) === correct);
                 return !fb.includes('Правильный ответ') && !!btn && !btn.disabled && !btn.className.includes('feather');
             }, k.label(task.correct_answer));
         }

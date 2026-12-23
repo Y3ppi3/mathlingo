@@ -61,19 +61,23 @@
       "leaderboard": "排行榜",
       "registration": "新学生注册",
       "experimental_sections": "实验性板块",
-      "maintenance_mode": "维护模式"
+      "maintenance_mode": "维护模式",
+      "teacher_accounts": "教师与院校账户",
+      "onboarding": "新手引导与学习计划"
     },
     "desc": {
       "ai_assistant": "练习中的 AI 提示。无论开关如何，考试和诊断中都不提供 AI。",
       "ai_content": "通过 AI 网关提交题目生成订单。",
       "ai_playground": "在 AI 板块中比较模型。",
       "experimental_games": "尚未审核的游戏。",
-      "adaptive_learning": "可解释的下一步推荐。",
+      "adaptive_learning": "主页上的学习试点（极限、导数、级数），步骤顺序固定。暂无个性化推荐。",
       "tutors": "辅导老师板块。",
       "leaderboard": "游戏中的学生排行榜。",
       "registration": "创建新的学生账户。",
       "experimental_sections": "开发中的板块。",
-      "maintenance_mode": "以维护提示代替学习板块。"
+      "maintenance_mode": "以维护提示代替学习板块。",
+      "teacher_accounts": "教师与院校角色、班组和邀请。",
+      "onboarding": "目标提问、诊断与第一周学习计划。"
     },
     "notWired": "尚未生效"
   },

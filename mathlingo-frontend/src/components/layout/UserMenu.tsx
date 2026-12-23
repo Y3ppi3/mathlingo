@@ -1,7 +1,8 @@
 // src/components/layout/UserMenu.tsx
 import { useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { User, Home, Gamepad2, Settings, LogOut } from 'lucide-react';
+import { User, Home, Gamepad2, Settings, LogOut, Users } from 'lucide-react';
+import { useRole } from '../../features/roles/useRole';
 import UserAvatar from '../ui/UserAvatar';
 import ThemeToggle from '../ui/ThemeToggle';
 import LanguageMenu from '../i18n/LanguageMenu';
@@ -26,6 +27,12 @@ const ITEMS = [
 const UserMenu = ({ username, email, avatarId, onLogout, onClose, isOpen }: UserMenuProps) => {
     const { t } = useTranslation('navigation');
     const menuRef = useRef<HTMLDivElement>(null);
+    const role = useRole();
+    const items = [
+        ...ITEMS,
+        ...(role === 'teacher' ? [{ to: '/teacher', labelKey: 'teacherGroups', icon: Users } as const] : []),
+        ...(role === 'university' ? [{ to: '/university', labelKey: 'university', icon: Users } as const] : []),
+    ];
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent | TouchEvent) => {
@@ -84,7 +91,7 @@ const UserMenu = ({ username, email, avatarId, onLogout, onClose, isOpen }: User
 
             {/* Основные пункты меню */}
             <div className="py-1.5">
-                {ITEMS.map(({ to, labelKey, icon: Icon }) => (
+                {items.map(({ to, labelKey, icon: Icon }) => (
                     <Link
                         key={to}
                         to={to}

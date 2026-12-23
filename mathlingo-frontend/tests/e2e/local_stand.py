@@ -10,7 +10,7 @@ content_packs/sample.ndjson. Ничего не пишет в рабочие ба
     cd ../mathlingo-backend && python ../mathlingo-frontend/tests/e2e/local_stand.py
 
 Переменные: E2E_PORT (по умолчанию 8765), E2E_DATABASE_URL (PostgreSQL вместо
-SQLite), E2E_DB_DIR (каталог для базы;
+SQLite), E2E_PILOT=1 (учебный набор пилота), E2E_DB_DIR (каталог для базы;
 по умолчанию новый временный каталог), E2E_DIST (другая сборка фронтенда).
 """
 import os
@@ -82,6 +82,17 @@ if not db.query(Admin).first():
         db.add(User(username=u["username"], email=u["email"], hashed_password=hash_password(u["password"]),
                     level=u["level"], avatar_id=u["avatar_id"]))
     db.add(Subject(name="Производные", code="derivatives", order=10, is_active=True))
+    db.commit()
+# Учебный пилот по производным (pilot-flow.cjs); флаг остаётся выключенным.
+if os.environ.get("E2E_PILOT"):
+    sys.path.insert(0, str(BACKEND / "scripts"))
+    import json
+    import load_pilot_content as pilot_pack
+
+    from app.services.pilot import pack_paths
+
+    for path in pack_paths():
+        pilot_pack.load(db, json.loads(path.read_text(encoding="utf-8")))
     db.commit()
 if not db.query(ExamTask).first():
     print("Пакет заданий:", import_pack(db, (BACKEND / "content_packs" / "sample.ndjson").read_text(encoding="utf-8")))

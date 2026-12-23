@@ -86,9 +86,11 @@ export const refreshCsrfToken = async () => (await fetchCsrfToken('user')) !== n
 
 // --- Функции для обычных пользователей ---
 
-export const registerUser = async (username: string, email: string, password: string) => {
+export const registerUser = async (username: string, email: string, password: string, role: "student" | "teacher" = "student") => {
     try {
-        const response = await api.post("/api/register/", { username, email, password });
+        // Роль ученика — по умолчанию на сервере; поле шлём только для преподавателя,
+        // чтобы обычная регистрация работала и со старым backend.
+        const response = await api.post("/api/register/", { username, email, password, ...(role === "teacher" ? { role } : {}) });
         return response.data;
     } catch (error) {
         console.error("Ошибка регистрации:", error);
@@ -1023,3 +1025,51 @@ export interface MyAssignment {
 
 export const getLearningRoute = async (): Promise<LearningRoute> => (await api.get('/api/learning/route')).data;
 export const getMyAssignments = async (): Promise<MyAssignment[]> => (await api.get('/api/learning/assignments')).data;
+
+
+// --- Пилот по производным (docs/ADAPTIVE_LEARNING.md), флаг adaptive_learning ---
+
+export type PilotStep = 'diagnostic' | 'practice' | 'recheck';
+
+export interface PilotSetState {
+    group_id: number;
+    total: number;
+    done: boolean;
+    answered_task_ids: number[];
+    /** Верные первые ответы; только после всего набора. */
+    correct: number | null;
+    /** Только у повторной проверки: выполнен ли критерий навыка; null — набор не пройден или критерия нет. */
+    passed?: boolean | null;
+}
+
+/** Описание навыка из учебного набора. */
+export interface PilotSkillMeta {
+    prerequisites: string[];
+    course: { title: string; section: string; url: string } | null;
+    /** Своя формулировка критерия; без неё текст строится из min_correct. */
+    criterion: string | null;
+    min_correct: number;
+    minutes: number;
+    /** Исследование перед практикой. */
+    explorer: 'limits' | 'series' | null;
+}
+
+export interface PilotSkill {
+    skill_id: number;
+    subject_id: number;
+    subject_name: string;
+    code: string;
+    name: string;
+    meta: PilotSkillMeta | null;
+    diagnostic: { diagnostic_id: number; total: number; done: boolean };
+    practice: PilotSetState;
+    recheck: PilotSetState;
+    next: PilotStep | null;
+}
+
+export interface PilotOverview {
+    assignment: { id: number; title: string; due_at: string | null } | null;
+    skills: PilotSkill[];
+}
+
+export const getPilot = async (): Promise<PilotOverview> => (await api.get('/api/learning/pilot')).data;

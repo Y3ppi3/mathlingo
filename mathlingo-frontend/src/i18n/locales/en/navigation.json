@@ -17,6 +17,8 @@
     "games": "Games",
     "settings": "Settings",
     "logout": "Log out",
-    "chooseLanguage": "Choose interface language"
+    "chooseLanguage": "Choose interface language",
+    "teacherGroups": "My groups",
+    "university": "University"
   }
 }

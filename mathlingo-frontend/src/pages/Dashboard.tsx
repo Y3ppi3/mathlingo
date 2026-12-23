@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import PlanCard from "../components/learning/PlanCard";
+import InvitationsCard from "../components/roles/InvitationsCard";
 import { Link } from "react-router-dom";
 import {
     BookOpen, Map, Sparkles, CheckCircle, Percent,
@@ -10,6 +12,7 @@ import { API_BASE } from "../config/apiBase";
 import ProgressBar from "../components/ui/ProgressBar";
 import MyAssignments from "../components/tutor/MyAssignments";
 import MySessions from "../components/tutor/MySessions";
+import PilotCard from "../components/learning/PilotCard";
 import Chubzik from "../components/mascot/Chubzik";
 import { MascotAnchor } from "../features/mascot/journey/MascotJourney";
 import { useTranslation } from "react-i18next";
@@ -156,11 +159,11 @@ const Dashboard = () => {
                         arrive={{ emotion: "happy", motion: "wave" }}
                         fallback={<Chubzik emotion="happy" size={96} decorative className="w-full h-full" />}
                     />
-                    <div>
+                    <div className="min-w-0">
                         <p className="text-gray-400 dark:text-slate-400 text-sm mb-0.5">
                             {t("welcome")} 👋
                         </p>
-                        <h1 className="text-3xl font-extrabold text-gray-900 dark:text-white">
+                        <h1 className="text-3xl font-extrabold break-words text-gray-900 dark:text-white">
                             {userData?.username}
                         </h1>
                     </div>
@@ -171,6 +174,11 @@ const Dashboard = () => {
                     никакого давления на тех, кто занимается сам. */}
                 <MySessions />
                 <MyAssignments />
+
+                {/* План и пилот — ниже назначений преподавателя; без флагов пусто. */}
+                <InvitationsCard />
+                <PlanCard />
+                <PilotCard />
 
                 {/* Статистика */}
                 {/* Шесть карточек: сетка кратна шести (2/3/6), иначе последняя
@@ -195,7 +203,7 @@ const Dashboard = () => {
                 <div className="grid lg:grid-cols-3 gap-6 mb-6">
 
                     {/* Последняя активность */}
-                    <div className="lg:col-span-2 card-soft p-6">
+                    <div className="min-w-0 lg:col-span-2 card-soft p-6">
                         <h2 className="text-lg font-extrabold text-gray-900 dark:text-white mb-5 flex items-center gap-2">
                             <TrendingUp className="w-5 h-5 text-indigo-500 dark:text-indigo-400" />
                             {t("recent.title")}
@@ -266,7 +274,7 @@ const Dashboard = () => {
                     </div>
 
                     {/* Прогресс: сначала игры (основной способ заниматься), потом темы */}
-                    <div className="card-soft p-6 space-y-6">
+                    <div className="min-w-0 card-soft p-6 space-y-6">
                         <div>
                             <h2 className="text-lg font-extrabold text-gray-900 dark:text-white mb-5 flex items-center gap-2">
                                 <Gamepad2 className="w-5 h-5 text-emerald-500 dark:text-emerald-400" />

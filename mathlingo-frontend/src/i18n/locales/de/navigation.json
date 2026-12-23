@@ -17,6 +17,8 @@
     "games": "Spiele",
     "settings": "Einstellungen",
     "logout": "Abmelden",
-    "chooseLanguage": "Sprache der Oberfläche wählen"
+    "chooseLanguage": "Sprache der Oberfläche wählen",
+    "teacherGroups": "Meine Gruppen",
+    "university": "Hochschule"
   }
 }

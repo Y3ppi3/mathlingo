@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
+import MyGroupSection from '../components/roles/MyGroupSection';
 import { useNavigate, Link } from 'react-router-dom';
 import { useUser } from '../hooks/useUser';
 import AvatarSelector from '../components/ui/AvatarSelector';
@@ -369,6 +370,8 @@ const ProfileSettingsPage = () => {
 
                 {/* — Мой Чубзик — */}
                 <MascotSettings />
+
+                <MyGroupSection />
 
                 {/* — Danger zone — */}
                 <div className="mt-6 bg-cardinal/5 border-2 border-cardinal/20 rounded-3xl p-6 transition-colors">

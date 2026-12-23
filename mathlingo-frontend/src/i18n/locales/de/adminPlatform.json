@@ -61,19 +61,23 @@
       "leaderboard": "Rangliste",
       "registration": "Registrierung neuer Lernender",
       "experimental_sections": "Experimentelle Bereiche",
-      "maintenance_mode": "Wartungsmodus"
+      "maintenance_mode": "Wartungsmodus",
+      "teacher_accounts": "Konten für Lehrkräfte und Hochschulen",
+      "onboarding": "Onboarding und Lernplan"
     },
     "desc": {
       "ai_assistant": "KI-Hinweise im Training. In Prüfungen und Diagnosen ist KI unabhängig vom Flag nicht verfügbar.",
       "ai_content": "Aufträge zur Aufgabengenerierung über das KI-Gateway.",
       "ai_playground": "Modellvergleich im KI-Bereich.",
       "experimental_games": "Spiele, die noch nicht geprüft wurden.",
-      "adaptive_learning": "Nachvollziehbare Empfehlungen für den nächsten Schritt.",
+      "adaptive_learning": "Lern-Pilot auf dem Dashboard (Grenzwerte, Ableitungen, Reihen) mit fester Schrittfolge. Noch keine persönlichen Empfehlungen.",
       "tutors": "Bereich für Nachhilfelehrkräfte.",
       "leaderboard": "Rangliste der Lernenden in Spielen.",
       "registration": "Anlegen neuer Konten für Lernende.",
       "experimental_sections": "Bereiche in Entwicklung.",
-      "maintenance_mode": "Wartungshinweis statt Lernbereichen."
+      "maintenance_mode": "Wartungshinweis statt Lernbereichen.",
+      "teacher_accounts": "Rollen für Lehrkräfte und Hochschulen, Gruppen und Einladungen.",
+      "onboarding": "Fragen zum Ziel, Diagnose und Plan für die erste Woche."
     },
     "notWired": "noch ohne Wirkung"
   },
