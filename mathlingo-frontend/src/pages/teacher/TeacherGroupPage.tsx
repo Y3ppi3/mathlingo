@@ -116,7 +116,8 @@ export default function TeacherGroupPage() {
                     </section>
 
                     <AssignmentsSection assignments={group.assignments} canAssign={!group.archived} busy={busy} loadCatalog={fetchCatalog}
-                        onAssign={(item, dueAt) => run(() => assign(id, item, dueAt))}
+                        members={group.members}
+                        onAssign={(item, dueAt, studentIds) => run(() => assign(id, item, dueAt, studentIds))}
                         onWithdraw={(assignmentId) => void run(() => withdraw(id, assignmentId))} />
 
                     <button type="button" className={QUIET} disabled={busy} onClick={() => { setLink(''); void run(() => setArchived(id, !group.archived)); }}>

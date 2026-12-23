@@ -100,15 +100,26 @@ def _retry(practice: tuple, check: tuple, failed: dict, failed_at: int, min_corr
         failed, failed_at, attempt = again, again_at, attempt + 1
 
 
+def steps_of(practice: tuple, check: tuple, min_correct: int,
+             counted: Optional[set[int]] = None) -> tuple[dict, dict, Optional[dict], Optional[int]]:
+    """
+    Практика, первая проверка, круг пересдачи и попытка, которой проверка сдана.
+    practice и check — (group_id, task_ids, rows).
+    """
+    first, finished_at = _pass_through(*check, counted=counted)
+    result = _with_result(first, min_correct)
+    practised = _pass_through(*practice, counted=counted)[0]
+    if result["passed"] is not False:
+        return practised, result, None, finished_at if result["passed"] else None
+    retry, passed_at = _retry(practice, check, result, finished_at, min_correct, counted)
+    return practised, result, retry, passed_at
+
+
 def passing_attempt(db: Session, user_id: int, entry: CatalogSkill) -> Optional[int]:
     """Попытка, которой ученик впервые сдал проверку темы, с первого раза или при пересдаче."""
-    check = (entry.recheck_group_id, *_set_answers(db, user_id, entry.recheck_group_id))
-    first, finished_at = _pass_through(*check)
-    result = _with_result(first, entry.min_correct)
-    if result["passed"] is not False:
-        return finished_at if result["passed"] else None
     practice = (entry.practice_group_id, *_set_answers(db, user_id, entry.practice_group_id))
-    return _retry(practice, check, result, finished_at, entry.min_correct, None)[1]
+    check = (entry.recheck_group_id, *_set_answers(db, user_id, entry.recheck_group_id))
+    return steps_of(practice, check, entry.min_correct)[3]
 
 
 def _meta(db: Session, skill: Skill, entry: CatalogSkill, requires: list[int]) -> dict:
@@ -143,15 +154,8 @@ def overview(db: Session, user: User, counted: Optional[set[int]] = None) -> dic
         diagnostic = _diagnostic_step(db, user.id, skill.id)
         practice = (entry.practice_group_id, *_set_answers(db, user.id, entry.practice_group_id))
         check = (entry.recheck_group_id, *_set_answers(db, user.id, entry.recheck_group_id))
-        recheck, finished_at = _pass_through(*check, counted=counted)
-        steps = {
-            "diagnostic": diagnostic,
-            "practice": _pass_through(*practice, counted=counted)[0],
-            "recheck": _with_result(recheck, entry.min_correct),
-        }
-        retry = None
-        if steps["recheck"]["passed"] is False:
-            retry, _ = _retry(practice, check, steps["recheck"], finished_at, entry.min_correct, counted)
+        practised, recheck, retry, _ = steps_of(practice, check, entry.min_correct, counted)
+        steps = {"diagnostic": diagnostic, "practice": practised, "recheck": recheck}
         skills.append({
             "skill_id": skill.id, "subject_id": subject.id, "subject_name": subject.name,
             "code": skill.code, "name": skill.name, "requires": requires,

@@ -315,7 +315,8 @@
     },
     "content": {
       "game": "Spiel",
-      "map": "Lernkarte"
+      "map": "Lernkarte",
+      "topic": "Thema"
     },
     "noGroups": "Noch keine Gruppen – lege eine an oder weise einer Person zu.",
     "noPublishedMaps": "Keine veröffentlichten Karten – nur veröffentlichte können zugewiesen werden.",

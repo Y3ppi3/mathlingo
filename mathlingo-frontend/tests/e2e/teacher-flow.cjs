@@ -1,13 +1,20 @@
 // Кабинет преподавателя (ВКР-02, docs/ROLES.md) через настоящий интерфейс:
 // регистрация преподавателя → группа → ссылка → ученик вступает → назначение;
 // чужой преподаватель, ученик и представитель вуза; выключенный флаг.
-// 375×740 и 1280×900 в обеих темах. Стенду нужен RL_REGISTER_PER_IP=200.
-//   RL_REGISTER_PER_IP=200 python local_stand.py  →  node teacher-flow.cjs
+// Тема по выбору (ВКР-14): назначение одному ученику со сроком → диагностика,
+// практика и несданная проверка → пересдача → статус у преподавателя.
+// 375×740 и 1280×900 в обеих темах. Стенду нужны учебный набор и лимит.
+//   E2E_PILOT=1 RL_REGISTER_PER_IP=200 python local_stand.py  →  node teacher-flow.cjs
+const fs = require('fs');
 const path = require('path');
 const { BASE, OUT, sleep, launch, watch, presetStorage, apiFetch, reporter } = require('./lib.cjs');
 
 const ADMIN = { email: 'root@example.com', password: 'Root-pass-12345' };
 const PASSWORD = 'Learner-pass-123';
+const PACK = JSON.parse(fs.readFileSync(
+    path.resolve(__dirname, '../../../mathlingo-backend/content_packs/pilot_derivatives.json'), 'utf8'));
+const ITEMS = new Map(PACK.skills.flatMap((s) => s.tasks).map((t) => [t.title, t]));
+const TOPIC = PACK.skills.find((s) => s.code === 'power_rule').name;
 const tag = Date.now().toString(36);
 const r = reporter('teacher-flow');
 
@@ -66,7 +73,8 @@ async function layout(page, id) {
     const found = await page.evaluate(() => {
         const nav = document.querySelector('nav');
         const title = document.querySelector('main h1');
-        const controls = [...document.querySelectorAll('main button, main select, main input:not([type="checkbox"])')]
+        // У флажков и переключателей область нажатия — вся подпись.
+        const controls = [...document.querySelectorAll('main button, main select, main input:not([type="checkbox"]):not([type="radio"]), main label:has(> input[type="radio"])')]
             .filter((el) => el.getBoundingClientRect().width > 0);
         const small = controls.filter((el) => el.getBoundingClientRect().height < 43.5)
             .map((el) => `${el.tagName}:${el.textContent.trim().slice(0, 30)}`);
@@ -78,6 +86,135 @@ async function layout(page, id) {
     });
     r.ok(`${id}: вёрстка`, found.overflow <= 0 && found.covered <= 0 && found.small.length === 0, JSON.stringify(found));
     await page.screenshot({ path: path.join(OUT, `teacher-${id.replace(/[^a-z0-9]+/gi, '-')}.png`), fullPage: true });
+}
+
+const CARD = '[data-testid="topic-assignment"]';
+const wrongOption = (item, wrong) => (Number(item.correct_answer) + (wrong ? 1 : 0)) % item.options.length;
+
+async function diagnostic(page) {
+    const loaded = page.waitForResponse((res) => res.url().endsWith('/diagnostic') && res.request().method() === 'GET');
+    await page.click('[data-testid="topic-next"]');
+    const { tasks } = await (await loaded).json();
+    for (const [index, task] of tasks.entries()) {
+        await page.waitForFunction((title) => document.querySelector('h3')?.textContent === title, {}, task.title);
+        const item = ITEMS.get(task.title);
+        if (item.options) await (await page.$$('.space-y-3 > div'))[wrongOption(item, false)].click();
+        else await page.type('input[type="text"]', item.correct_answer);
+        await clickText(page, index === tasks.length - 1 ? 'Завершить' : 'Далее');
+    }
+    await has(page, 'Диагностика завершена');
+    await clickText(page, 'Продолжить');
+    await page.waitForSelector(CARD);
+}
+
+/** Набор практики или проверки до итога; wrong — все ответы неверные. */
+async function solveSet(page, mode, wrong) {
+    await page.waitForSelector(`[data-testid="pilot-${mode}"]`);
+    let previous = '';
+    for (;;) {
+        const handle = await page.waitForFunction((mode, prev) => {
+            if (document.querySelector('[data-testid="pilot-summary"]')) return 'done';
+            const main = document.querySelector(`[data-testid="pilot-${mode}"]`);
+            const id = main?.getAttribute('data-task-id');
+            return id && id !== prev ? { id, title: main.querySelector('h1').textContent } : null;
+        }, { timeout: 10000 }, mode, previous);
+        const task = await handle.jsonValue();
+        if (task === 'done') return;
+        previous = task.id;
+        const item = ITEMS.get(task.title);
+        if (item.options) await page.click(`input[name="answer"][value="${wrongOption(item, wrong)}"]`);
+        else await page.type('input[aria-label="Ваш ответ"]', wrong ? `${item.correct_answer}0` : item.correct_answer);
+        await clickText(page, 'Ответить');
+        if (mode === 'practice') {
+            await page.waitForSelector('[data-testid="pilot-verdict"]');
+            const next = await page.waitForFunction(() => [...document.querySelectorAll('button')]
+                .find((b) => ['Дальше', 'Завершить'].includes(b.textContent.trim()) && !b.disabled));
+            await next.asElement().click();
+        }
+    }
+}
+
+/** Статусы учеников по теме так, как их видит преподаватель. */
+async function statuses(teacher, groupPath) {
+    await teacher.goto(BASE + groupPath, { waitUntil: 'networkidle0' });
+    await teacher.waitForSelector('[data-testid="assignment-students"] summary');
+    return teacher.$$eval('[data-testid="assignment"]', (cards, title) => {
+        const list = cards.find((card) => card.textContent.includes(title)).querySelector('details');
+        list.open = true;
+        return [...list.querySelectorAll('li')].map((li) => ({ state: li.dataset.state, text: li.textContent }));
+    }, TOPIC);
+}
+
+async function topic(teacher, student, groupPath, n, at) {
+    await teacher.goto(BASE + groupPath, { waitUntil: 'networkidle0' });
+    await teacher.waitForFunction(() => document.querySelectorAll('main select optgroup').length > 1);
+    const value = await teacher.$$eval('main select option', (options, title) => options
+        .find((o) => o.value.startsWith('topic:') && o.textContent === title)?.value, TOPIC);
+    await teacher.select('main select', value);
+    await teacher.waitForSelector('input[name="recipients"]');
+    await (await teacher.$$('input[name="recipients"]'))[1].click();
+    const empty = await teacher.$eval('main form button[type="submit"]', (el) => el.disabled);
+    await teacher.evaluate((name) => [...document.querySelectorAll('[data-testid="recipients"] label')]
+        .find((label) => label.textContent.trim() === name).querySelector('input').click(), `stud_${n}`);
+    const due = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+    await teacher.$eval('main input[type="date"]', (el, value) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, value);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, due);
+    await layout(teacher, `${at}-topic-form`);
+    await clickText(teacher, 'Назначить');
+    await teacher.waitForFunction(() => document.querySelectorAll('[data-testid="assignment"]').length === 2);
+    await has(teacher, 'выполнено 0 из 1');
+    r.ok(`${at}: тема назначается выбранному ученику, без выбора кнопка неактивна`, empty);
+    let seen = await statuses(teacher, groupPath);
+    r.ok(`${at}: преподаватель видит «не начато»`, seen.length === 1 && seen[0].state === 'not_started', JSON.stringify(seen));
+
+    await student.goto(BASE + '/dashboard', { waitUntil: 'networkidle0' });
+    await student.waitForSelector(CARD);
+    const card = await student.$eval(CARD, (el) => el.textContent);
+    r.ok(`${at}: на дашборде тема, преподаватель, срок и следующий шаг`,
+        card.includes(TOPIC) && card.includes(`Задаёт prof_${n}`) && card.includes('срок') && card.includes('Диагностика'), card);
+    const box = await student.$eval('[data-testid="topic-next"]', (el) => ({
+        height: el.getBoundingClientRect().height, overflow: document.documentElement.scrollWidth - window.innerWidth,
+    }));
+    r.ok(`${at}: карточка темы — вёрстка`, box.height >= 43.5 && box.overflow <= 0, JSON.stringify(box));
+    await (await student.$('[data-testid="topic-assignments"]'))
+        .screenshot({ path: path.join(OUT, `teacher-${at}-student-card.png`) });
+
+    await student.goto(BASE + '/games', { waitUntil: 'networkidle0' });
+    await has(student, `Задаёт prof_${n}`);
+    const listed = await student.$$eval('[data-assignment-status="active"]', (cards, title) => cards
+        .find((el) => el.textContent.includes(title))?.textContent, TOPIC);
+    r.ok(`${at}: на «Играх» карточка темы с этапами`, Boolean(listed?.includes('Диагностика') && listed.includes('Практика')), listed);
+
+    await student.goto(BASE + '/dashboard', { waitUntil: 'networkidle0' });
+    await student.waitForSelector(CARD);
+    await diagnostic(student);
+    await clickText(student, 'Практика');
+    await solveSet(student, 'practice', false);
+    await clickText(student, 'К повторной проверке');
+    await solveSet(student, 'recheck', true);
+    seen = await statuses(teacher, groupPath);
+    r.ok(`${at}: преподаватель видит несданную проверку`, seen[0].state === 'failed', JSON.stringify(seen));
+
+    await student.goto(BASE + '/dashboard', { waitUntil: 'networkidle0' });
+    await student.waitForSelector(CARD);
+    const retry = await student.$eval('[data-testid="topic-next"]', (el) => el.getAttribute('href'));
+    r.ok(`${at}: после несданной проверки предлагается практика заново`, /practice\?retry=1$/.test(retry), retry);
+    await student.click('[data-testid="topic-next"]');
+    await solveSet(student, 'practice', false);
+    await clickText(student, 'К повторной проверке');
+    await solveSet(student, 'recheck', false);
+
+    await student.goto(BASE + '/dashboard', { waitUntil: 'networkidle0' });
+    r.ok(`${at}: выполненная тема уходит с дашборда`, !(await student.$(CARD)));
+    const mine = (await apiFetch(student, 'GET', '/api/learning/assignments')).data.find((a) => a.content_type === 'topic');
+    r.ok(`${at}: у ученика тема выполнена, 3 этапа из 3`,
+        mine?.status === 'completed' && mine.done_count === 3 && Boolean(mine.completed_at), JSON.stringify(mine).slice(0, 200));
+    seen = await statuses(teacher, groupPath);
+    await has(teacher, 'выполнено 1 из 1');
+    r.ok(`${at}: преподаватель видит «выполнено»`, seen[0].state === 'completed' && seen[0].text.includes(`stud_${n}`), JSON.stringify(seen));
+    await layout(teacher, `${at}-topic-done`);
 }
 
 async function run(browser, admin, view) {
@@ -187,6 +324,8 @@ async function run(browser, admin, view) {
     await teacher.click('[data-testid="profile-menu-button"]');
     await has(teacher, 'Мои группы');
     r.ok(`${at}: «Мои группы» есть в меню профиля`, true);
+
+    await topic(teacher, student, groupPath, n, at);
 
     // Посторонние.
     const other = await newPage(browser, view);

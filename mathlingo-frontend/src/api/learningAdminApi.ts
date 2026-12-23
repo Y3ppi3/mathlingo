@@ -91,7 +91,7 @@ export interface AssignmentSummary {
     target_type: 'user' | 'group';
     target_id: number;
     target_label: string;
-    content_type: 'game' | 'map';
+    content_type: 'game' | 'map' | 'topic';
     content_id: string;
     map_version: number | null;
     created_at: string;

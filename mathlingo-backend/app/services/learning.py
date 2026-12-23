@@ -24,10 +24,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import (
-    Assignment, AssignmentProgress, Attempt, GameScenario, LearningMap, LearningMapVersion,
-    StudentGroup, StudentGroupMember, User, UserGameProgress,
+    Assignment, AssignmentAuthor, AssignmentProgress, Attempt, GameScenario, GroupOwner, LearningMap,
+    LearningMapVersion, StudentGroup, StudentGroupMember, User, UserGameProgress,
 )
-from app.services import game_catalog, game_registry
+from app.services import feature_flags, game_catalog, game_registry
 
 # Ключ этапа уходит в адрес игры (?stage=…) — только латиница, цифры, _ и -.
 STAGE_KEY_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -211,6 +211,29 @@ def group_of(db: Session, user_id: int) -> Optional[StudentGroup]:
 # Назначения
 # --------------------------------------------------------------------------
 
+def _visible(db: Session, user: User, rows: list[Assignment], group: Optional[StudentGroup]) -> list[Assignment]:
+    """
+    Темы — часть кабинетов преподавателей: без флага их нет. Личное назначение
+    преподавателя действует, пока ученик в его неархивной группе: выход,
+    исключение, перевод и архив его скрывают.
+    """
+    personal = [a.id for a in rows if a.target_type == "user"]
+    if not personal and not any(a.content_type == "topic" for a in rows):
+        return rows
+    # Таблицы ролей читаются только при включённых кабинетах преподавателей.
+    if not feature_flags.is_enabled(db, "teacher_accounts", user=user):
+        return [a for a in rows if a.content_type != "topic"]
+    if not personal:
+        return rows
+    authors = dict(db.query(AssignmentAuthor.assignment_id, AssignmentAuthor.user_id)
+                   .filter(AssignmentAuthor.assignment_id.in_(personal)))
+    if not authors:
+        return rows
+    owner = db.get(GroupOwner, group.id) if group else None
+    teacher = owner.teacher_user_id if owner else None
+    return [a for a in rows if a.id not in authors or authors[a.id] == teacher]
+
+
 def assignments_for(db: Session, user: User, include_withdrawn: bool = False) -> list[Assignment]:
     group = group_of(db, user.id)
     q = db.query(Assignment).filter(
@@ -219,11 +242,19 @@ def assignments_for(db: Session, user: User, include_withdrawn: bool = False) ->
     )
     if not include_withdrawn:
         q = q.filter(Assignment.status == "active")
-    return q.order_by(Assignment.created_at.desc()).all()
+    return _visible(db, user, q.order_by(Assignment.created_at.desc()).all(), group)
 
 
-def required_stages(db: Session, a: Assignment) -> tuple[list[dict], Optional[dict]]:
+def _topics(db: Session, a: Assignment, user_ids: list[int]):
+    from app.services import topic_assignments  # pilot уже импортирует этот модуль
+
+    return topic_assignments.Topics(db, [a], user_ids)
+
+
+def required_stages(db: Session, a: Assignment, topics=None) -> tuple[list[dict], Optional[dict]]:
     """Этапы, которые требует назначение, и причина недоступности (или None)."""
+    if a.content_type == "topic":
+        return (topics or _topics(db, a, [])).required(a)
     if a.content_type == "game":
         entry = game_catalog.entry_of(a.content_id)
         if entry is None:
@@ -258,7 +289,28 @@ def _int(value) -> int:
         return -1
 
 
-def assignment_view(db: Session, a: Assignment, user_id: int) -> dict:
+def _topic_view(a: Assignment, user_id: int, topics) -> dict:
+    progress = topics.progress(a, user_id)
+    stages = topics.stages(a, progress)
+    problem = topics.required(a)[1]
+    completed = progress["state"] == "completed"
+    status_ = ("completed" if completed else "withdrawn" if a.status == "withdrawn"
+               else "unavailable" if problem else "active")
+    return {
+        "id": a.id, "title": a.title, "note": a.note, "due_at": a.due_at,
+        "content_type": a.content_type, "content_id": a.content_id, "map_version": None,
+        "target_type": a.target_type, "target_id": a.target_id, "created_at": a.created_at,
+        "status": status_, "state": progress["state"], "problem": None if completed else problem, "stages": stages,
+        # Сдавшему проверку практика по диагностике могла и не понадобиться.
+        "done_count": len(stages) if completed else len(progress["done"]), "total_count": len(stages),
+        "completed_at": progress["completed_at"],
+    }
+
+
+def assignment_view(db: Session, a: Assignment, user_id: int, topics=None) -> dict:
+    """topics — заранее загруженные темы (topic_assignments.Topics), если учеников много."""
+    if a.content_type == "topic":
+        return _topic_view(a, user_id, topics or _topics(db, a, [user_id]))
     stages, problem = required_stages(db, a)
     progress = db.query(AssignmentProgress).filter(
         AssignmentProgress.assignment_id == a.id, AssignmentProgress.user_id == user_id).first()

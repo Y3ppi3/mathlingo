@@ -82,7 +82,7 @@
     "removeConfirm": "确定移除？",
     "assignments": "任务",
     "what": "布置内容",
-    "choose": "选择学习地图或游戏",
+    "choose": "选择主题、学习地图或游戏",
     "due": "截止日期（可选）",
     "dueDate": "截止 {{date}}",
     "assign": "布置",
@@ -98,7 +98,21 @@
     "emailFailed": "未发送：{{list}}。",
     "emailMany": "每次最多 20 个地址。",
     "emailInvalid": "请检查地址：其中一个无效。",
-    "emailLimit": "今日邮件额度已用完。"
+    "emailLimit": "今日邮件额度已用完。",
+    "mapsAndGames": "学习地图与游戏",
+    "toWhom": "布置给",
+    "wholeGroup": "全组",
+    "chosenStudents": "指定学生",
+    "personal": "个别布置",
+    "statuses": "每位学生的进度",
+    "overdue": "已逾期",
+    "state": {
+      "not_started": "未开始",
+      "in_progress": "进行中",
+      "failed": "检测未通过",
+      "completed": "已完成",
+      "unavailable": "主题暂不可用"
+    }
   },
   "join": {
     "title": "小组邀请",

@@ -22,7 +22,7 @@ const newVisitId = () =>
 
 export function useLessonTime(skillId: number | undefined, step: LessonStep, running: boolean) {
     const { isOn } = useFeatures();
-    const enabled = isOn('onboarding') || isOn('adaptive_learning');
+    const enabled = isOn('onboarding') || isOn('adaptive_learning') || isOn('teacher_accounts');
 
     useEffect(() => {
         if (!enabled || !running || !skillId) return;

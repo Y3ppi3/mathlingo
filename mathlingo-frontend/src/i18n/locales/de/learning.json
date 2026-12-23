@@ -53,8 +53,14 @@
       "content_archived": "Ein Teil der Aufgabe ist vorübergehend nicht verfügbar. Den Rest kannst du erledigen – er zählt.",
       "version_missing": "Die Kartenversion dieser Aufgabe ist nicht verfügbar. Deine Lehrkraft sieht das.",
       "map_archived": "Die Karte dieser Aufgabe wurde archiviert. Deine Lehrkraft sieht das.",
-      "unsupported_content": "Diese Aufgabe enthält etwas, das die App noch nicht anzeigen kann."
-    }
+      "unsupported_content": "Diese Aufgabe enthält etwas, das die App noch nicht anzeigen kann.",
+      "topic_unavailable": "Das Thema ist vorübergehend nicht verfügbar. Die Lehrkraft sieht das."
+    },
+    "topicsTitle": "Zugewiesene Themen",
+    "teacher": "Zugewiesen von {{name}}",
+    "byStaff": "Von MathLingo zugewiesen",
+    "overdue": "überfällig",
+    "failed": "Prüfung nicht bestanden – wiederhole die Übungen."
   },
   "game": {
     "unavailable": {

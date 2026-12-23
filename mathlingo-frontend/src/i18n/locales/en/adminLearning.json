@@ -315,7 +315,8 @@
     },
     "content": {
       "game": "Game",
-      "map": "Learning map"
+      "map": "Learning map",
+      "topic": "Topic"
     },
     "noGroups": "There are no groups yet. Create one or assign to a student.",
     "noPublishedMaps": "There are no published maps; only a published map can be assigned.",

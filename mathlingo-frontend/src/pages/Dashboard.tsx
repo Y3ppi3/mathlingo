@@ -11,6 +11,7 @@ import { useUser } from "../hooks/useUser";
 import { API_BASE } from "../config/apiBase";
 import ProgressBar from "../components/ui/ProgressBar";
 import MyAssignments from "../components/tutor/MyAssignments";
+import TopicAssignmentsCard from "../components/learning/TopicAssignmentsCard";
 import MySessions from "../components/tutor/MySessions";
 import PilotCard from "../components/learning/PilotCard";
 import Chubzik from "../components/mascot/Chubzik";
@@ -174,6 +175,7 @@ const Dashboard = () => {
                     никакого давления на тех, кто занимается сам. */}
                 <MySessions />
                 <MyAssignments />
+                <TopicAssignmentsCard />
 
                 {/* План и пилот — ниже назначений преподавателя; без флагов пусто. */}
                 <InvitationsCard />

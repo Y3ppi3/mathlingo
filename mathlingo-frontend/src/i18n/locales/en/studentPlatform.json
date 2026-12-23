@@ -82,7 +82,7 @@
     "removeConfirm": "Really remove?",
     "assignments": "Assignments",
     "what": "What to assign",
-    "choose": "Choose a map or a game",
+    "choose": "Choose a topic, map or game",
     "due": "Due date (optional)",
     "dueDate": "due {{date}}",
     "assign": "Assign",
@@ -98,7 +98,21 @@
     "emailFailed": "Not sent: {{list}}.",
     "emailMany": "No more than 20 addresses at a time.",
     "emailInvalid": "Check the addresses: one of them is invalid.",
-    "emailLimit": "The daily email limit is used up."
+    "emailLimit": "The daily email limit is used up.",
+    "mapsAndGames": "Maps and games",
+    "toWhom": "Assign to",
+    "wholeGroup": "The whole group",
+    "chosenStudents": "Selected students",
+    "personal": "individual",
+    "statuses": "Progress by student",
+    "overdue": "overdue",
+    "state": {
+      "not_started": "not started",
+      "in_progress": "in progress",
+      "failed": "check not passed",
+      "completed": "completed",
+      "unavailable": "topic unavailable"
+    }
   },
   "join": {
     "title": "Group invitation",

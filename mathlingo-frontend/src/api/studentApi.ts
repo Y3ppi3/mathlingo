@@ -985,7 +985,7 @@ export interface LearningGameBrief {
 export interface LearningStage {
     key: string;
     title: string;
-    content: { type: 'game'; id: GameId };
+    content: { type: 'game'; id: GameId } | { type: 'topic'; id: number; subject_id: number; retry: boolean };
     requires: string[];
     status: StageStatus;
     game: LearningGameBrief | null;
@@ -1011,7 +1011,11 @@ export interface MyAssignment {
     title: string;
     note: string | null;
     due_at: string | null;
-    content_type: 'game' | 'map';
+    content_type: 'game' | 'map' | 'topic';
+    /** Кто назначил; null — сотрудник MathLingo. */
+    teacher?: string | null;
+    /** Только у тем: not_started | in_progress | failed | completed. */
+    state?: string;
     content_id: string;
     status: 'active' | 'completed' | 'unavailable' | 'withdrawn';
     problem: LearningIssue | null;

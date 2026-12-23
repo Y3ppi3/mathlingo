@@ -26,11 +26,14 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user, require_role
 from app.database import get_db
 from app.models import (
-    Admin, Assignment, AssignmentProgress, Attempt, CatalogSkill, GameScenario, GameSetting, LearningMap,
+    Admin, Assignment, AssignmentAuthor, AssignmentProgress, Attempt, CatalogSkill, GameScenario, GameSetting, LearningMap,
     LearningMapVersion, MasteryState, Skill, StudentGroup, StudentGroupMember, User, UserGameProgress,
 )
 from app.routes.game_scenarios import _invalidate_active_scenario_cache
-from app.services import builtin_scenarios, game_catalog, game_registry, learning, lesson_time, pilot, rate_limit, study_metrics
+from app.services import (
+    builtin_scenarios, catalog, feature_flags, game_catalog, game_registry, learning, lesson_time, pilot, rate_limit,
+    study_metrics, topic_assignments,
+)
 from app.services.feature_flags import require_any_feature
 
 student_router = APIRouter(prefix="/api/learning", tags=["learning"])
@@ -52,11 +55,23 @@ def my_route(db: Session = Depends(get_db), user: User = Depends(get_current_use
 
 @student_router.get("/assignments")
 def my_assignments(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    return [learning.assignment_view(db, a, user.id) for a in learning.assignments_for(db, user)]
+    assignments = learning.assignments_for(db, user)
+    topics = topic_assignments.Topics(db, assignments, [user.id])
+    views = [learning.assignment_view(db, a, user.id, topics) for a in assignments]
+    if views and feature_flags.is_enabled(db, "teacher_accounts", user=user):
+        names = dict(db.query(AssignmentAuthor.assignment_id, User.username)
+                     .join(User, User.id == AssignmentAuthor.user_id)
+                     .filter(AssignmentAuthor.assignment_id.in_([v["id"] for v in views])))
+        for view in views:
+            view["teacher"] = names.get(view["id"])  # None — назначил сотрудник
+    return views
 
 
-# Этими же данными пользуются занятия из плана онбординга.
-@student_router.get("/pilot", dependencies=[Depends(require_any_feature("adaptive_learning", "onboarding"))])
+# Занятия темы открыты пилоту, плану онбординга и заданиям преподавателя.
+LESSONS = [Depends(require_any_feature("adaptive_learning", "onboarding", "teacher_accounts"))]
+
+
+@student_router.get("/pilot", dependencies=LESSONS)
 def my_pilot(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return pilot.overview(db, user)
 
@@ -69,7 +84,7 @@ class LessonTimeBody(BaseModel):
     active_ms: int = Field(ge=0, le=86_400_000)
 
 
-@student_router.post("/lesson-time", dependencies=[Depends(require_any_feature("adaptive_learning", "onboarding"))])
+@student_router.post("/lesson-time", dependencies=LESSONS)
 def lesson_time_report(body: LessonTimeBody, request: Request, db: Session = Depends(get_db),
                        user: User = Depends(get_current_user)):
     rate_limit.check(request, [(rate_limit.LESSON_TIME_PER_ACCOUNT, str(user.id))])
@@ -521,7 +536,7 @@ class AssignmentCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     target_type: Literal["user", "group"]
     target_id: int
-    content_type: Literal["game", "map"]
+    content_type: Literal["game", "map", "topic"]
     content_id: str = Field(min_length=1, max_length=64)
     title: Optional[str] = Field(default=None, max_length=200)
     note: Optional[str] = Field(default=None, max_length=1000)
@@ -549,12 +564,16 @@ def _recipients(db: Session, a: Assignment) -> list[int]:
     return [m.user_id for m in db.query(StudentGroupMember).filter(StudentGroupMember.group_id == a.target_id).all()]
 
 
-def _assignment_summary(db: Session, a: Assignment) -> dict:
-    _, problem = learning.required_stages(db, a)
+def _assignment_summary(db: Session, a: Assignment, topics=None) -> dict:
     recipients = _recipients(db, a)
-    completed = db.query(func.count(AssignmentProgress.id)).filter(
-        AssignmentProgress.assignment_id == a.id, AssignmentProgress.completed_at.isnot(None),
-        AssignmentProgress.user_id.in_(recipients)).scalar() if recipients else 0
+    if a.content_type == "topic":
+        topics = topics or topic_assignments.Topics(db, [a], recipients)
+        completed = sum(topics.progress(a, user_id)["state"] == "completed" for user_id in recipients)
+    else:
+        completed = db.query(func.count(AssignmentProgress.id)).filter(
+            AssignmentProgress.assignment_id == a.id, AssignmentProgress.completed_at.isnot(None),
+            AssignmentProgress.user_id.in_(recipients)).scalar() if recipients else 0
+    _, problem = learning.required_stages(db, a, topics)
     return {
         "id": a.id, "title": a.title, "note": a.note, "due_at": a.due_at, "status": a.status,
         "target_type": a.target_type, "target_id": a.target_id, "target_label": _target_label(db, a),
@@ -577,7 +596,9 @@ def list_assignments(
         q = q.filter(Assignment.target_type == target_type)
     if target_id is not None:
         q = q.filter(Assignment.target_id == target_id)
-    return [_assignment_summary(db, a) for a in q.order_by(Assignment.created_at.desc()).limit(500).all()]
+    rows = q.order_by(Assignment.created_at.desc()).limit(500).all()
+    topics = topic_assignments.Topics(db, rows, [u for a in rows if a.content_type == "topic" for u in _recipients(db, a)])
+    return [_assignment_summary(db, a, topics) for a in rows]
 
 
 @router.post("/assignments", status_code=201)
@@ -587,6 +608,14 @@ def create_assignment(body: AssignmentCreate, db: Session = Depends(get_db), adm
     db.refresh(a)
     _notify_assignment(db, a)
     return _assignment_summary(db, a)
+
+
+def topic_title(db: Session, content_id: str) -> str:
+    """Название темы, которую сейчас можно назначить."""
+    offered = {str(skill.id): skill.name for skill, _, _, _ in catalog.available(db)}
+    if content_id not in offered:
+        raise HTTPException(status_code=404, detail="Темы нет в каталоге")
+    return offered[content_id]
 
 
 def new_assignment(db: Session, body: AssignmentCreate, admin_id: Optional[int]) -> Assignment:
@@ -605,7 +634,9 @@ def new_assignment(db: Session, body: AssignmentCreate, admin_id: Optional[int])
             raise HTTPException(status_code=409, detail="Группа в архиве")
 
     map_version = None
-    if body.content_type == "game":
+    if body.content_type == "topic":
+        title = body.title or topic_title(db, body.content_id)
+    elif body.content_type == "game":
         entry = game_catalog.entry_of(body.content_id)
         if entry is None:
             raise HTTPException(status_code=404, detail="Игры нет в каталоге")
@@ -657,9 +688,10 @@ def get_assignment(assignment_id: int, db: Session = Depends(get_db), _: Admin =
     if a is None:
         raise HTTPException(status_code=404, detail="Назначение не найдено")
     students = db.query(User).filter(User.id.in_(_recipients(db, a))).order_by(User.username).all()
+    topics = topic_assignments.Topics(db, [a], _recipients(db, a))
     return {
-        **_assignment_summary(db, a),
-        "students": [{**_student_brief(u), "progress": learning.assignment_view(db, a, u.id)} for u in students],
+        **_assignment_summary(db, a, topics),
+        "students": [{**_student_brief(u), "progress": learning.assignment_view(db, a, u.id, topics)} for u in students],
     }
 
 

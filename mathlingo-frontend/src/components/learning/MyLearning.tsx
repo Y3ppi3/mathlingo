@@ -12,6 +12,7 @@ import {
 } from '../../api/studentApi';
 import { buildGameLink } from '../../utils/gameLink';
 import { withAssignment } from '../../games/learningContext';
+import { topicPath } from '../../features/assignments/topicPath';
 
 const STATUS_CLS: Record<LearningStage['status'], string> = {
     done: 'border-feather/40 bg-feather/10 text-feather-shade dark:text-feather',
@@ -21,6 +22,7 @@ const STATUS_CLS: Record<LearningStage['status'], string> = {
 };
 
 const stageHref = (stage: LearningStage, assignmentId?: number | null) => {
+    if (stage.content.type === 'topic') return topicPath(stage);
     if (!stage.game) return null;
     const path = buildGameLink(stage.game);
     return assignmentId ? withAssignment(path, assignmentId, stage.key) : path;
@@ -29,14 +31,19 @@ const stageHref = (stage: LearningStage, assignmentId?: number | null) => {
 function StageChip({ stage, assignmentId, titles }: { stage: LearningStage; assignmentId?: number | null; titles: Record<string, string> }) {
     const { t } = useTranslation('learning');
     const href = stage.status === 'available' || stage.status === 'done' ? stageHref(stage, assignmentId) : null;
-    const reason = stage.status === 'locked'
+    const status = stage.status === 'locked'
         ? t('route.requires', { stages: stage.requires.map((k) => titles[k] ?? k).join(', ') })
         : t(`route.status.${stage.status}`);
+    // Названия этапов темы — из интерфейса, а не из ответа сервера.
+    const topic = stage.content.type === 'topic';
+    const title = topic ? t(`pilot.step.${stage.key as 'practice'}`) : stage.title;
+    const reason = stage.content.type === 'topic' && stage.content.retry && stage.status !== 'done'
+        ? `${status} · ${t('pilot.again')}` : status;
     const body = (
         <>
             <span aria-hidden="true" className="text-xl">{stage.game?.icon ?? '•'}</span>
             <span className="min-w-0">
-                <span className="block truncate text-sm font-bold">{stage.title}</span>
+                <span className="block truncate text-sm font-bold">{title}</span>
                 <span className="block truncate text-xs opacity-80">{reason}</span>
             </span>
             {stage.status === 'done' && <span aria-hidden="true" className="ml-auto">✓</span>}
@@ -50,7 +57,8 @@ function StageChip({ stage, assignmentId, titles }: { stage: LearningStage; assi
 
 const AssignmentCard = ({ a }: { a: MyAssignment }) => {
     const { t, i18n } = useTranslation('learning');
-    const titles = Object.fromEntries(a.stages.map((s) => [s.key, s.title]));
+    const titles = Object.fromEntries(a.stages.map((s) => [
+        s.key, s.content.type === 'topic' ? t(`pilot.step.${s.key as 'practice'}`) : s.title]));
     const due = a.due_at ? new Date(`${a.due_at}${a.due_at.endsWith('Z') ? '' : 'Z'}`).toLocaleDateString(i18n.language) : null;
     return (
         <article className="rounded-3xl border-2 border-gray-100 dark:border-gray-700 p-4 space-y-3" data-assignment-status={a.status}>
@@ -61,7 +69,9 @@ const AssignmentCard = ({ a }: { a: MyAssignment }) => {
                     {due && <> · {t('assignments.due', { date: due })}</>}
                 </span>
             </header>
+            {a.teacher && <p className="text-sm text-gray-500 dark:text-gray-400">{t('assignments.teacher', { name: a.teacher })}</p>}
             {a.note && <p className="text-sm text-gray-600 dark:text-gray-300">{a.note}</p>}
+            {a.state === 'failed' && a.status === 'active' && <p className="text-sm text-amber-700 dark:text-amber-300">{t('assignments.failed')}</p>}
             {a.problem && (
                 <p className="rounded-xl bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
                     {t(`assignments.problem.${a.problem.code}` as 'assignments.problem.content_missing', { defaultValue: a.problem.message })}

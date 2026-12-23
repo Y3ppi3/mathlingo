@@ -3,6 +3,9 @@ import { api } from './studentApi';
 
 export type AccountRole = 'student' | 'teacher' | 'university';
 
+export type ContentType = 'game' | 'map' | 'topic';
+export type StudentState = 'not_started' | 'in_progress' | 'failed' | 'completed' | 'unavailable';
+
 export interface GroupBrief {
     id: number; name: string; description: string | null; archived: boolean;
     member_count: number; active_assignments: number;
@@ -10,8 +13,12 @@ export interface GroupBrief {
 export interface GroupDetail extends Omit<GroupBrief, 'active_assignments'> {
     members: { id: number; username: string; assignments_done: number; assignments_total: number }[];
     assignments: {
-        id: number; title: string; content_type: 'game' | 'map'; due_at: string | null;
+        id: number; title: string; content_type: ContentType; due_at: string | null;
         recipients: number; completed: number; problem: { code: string; message: string } | null; own: boolean;
+        /** Выдано отдельным ученикам, а не всей группе. */
+        personal?: boolean;
+        /** Только в кабинете преподавателя: вуз учеников не видит. */
+        students?: { id: number; username: string; state: StudentState; completed_at: string | null }[];
     }[];
     invites: { id: number; created_at: string; expires_at: string }[];
     roster: RosterRow[];
@@ -31,7 +38,7 @@ export type GroupAssignment = GroupDetail['assignments'][number];
 /** Группа глазами вуза: без списка учеников. */
 export interface OrganizationGroup extends GroupBrief { teacher: string; assignments: GroupAssignment[] }
 export interface MyGroup { name: string; teacher: string | null; can_leave: boolean }
-export interface CatalogItem { content_type: 'game' | 'map'; content_id: string; title: string }
+export interface CatalogItem { content_type: ContentType; content_id: string; title: string; section?: string }
 export interface InvitePreview {
     group: string; teacher: string; state: 'can_join' | 'already_member' | 'in_other_group' | 'not_student';
 }
@@ -53,9 +60,11 @@ export const removeMember = (id: number, userId: number) => data<GroupDetail>(ap
 export const createInvite = (id: number) => data<{ id: number; code: string; expires_at: string }>(api.post(`${group(id)}/invites`));
 export const revokeInvite = (id: number, inviteId: number) => data<GroupDetail>(api.delete(`${group(id)}/invites/${inviteId}`));
 export const fetchCatalog = () => data<CatalogItem[]>(api.get('/api/teacher/catalog'));
-export const assign = (id: number, item: CatalogItem, dueAt: string | null) =>
+/** studentIds — тема отдельным ученикам; null — всей группе. */
+export const assign = (id: number, item: CatalogItem, dueAt: string | null, studentIds: number[] | null = null) =>
     data<GroupDetail>(api.post(`${group(id)}/assignments`, {
         content_type: item.content_type, content_id: item.content_id, due_at: dueAt,
+        ...(studentIds && { student_ids: studentIds }),
     }));
 export const withdraw = (id: number, assignmentId: number) =>
     data<GroupDetail>(api.post(`${group(id)}/assignments/${assignmentId}/withdraw`));

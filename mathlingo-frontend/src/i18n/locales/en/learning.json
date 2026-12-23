@@ -53,8 +53,14 @@
       "content_archived": "Part of this assignment is temporarily unavailable. You can still do the rest, and it will count.",
       "version_missing": "The map version for this assignment is unavailable. Your teacher can see this.",
       "map_archived": "The map for this assignment was archived. Your teacher can see this.",
-      "unsupported_content": "This assignment contains something the app cannot show yet."
-    }
+      "unsupported_content": "This assignment contains something the app cannot show yet.",
+      "topic_unavailable": "This topic is temporarily unavailable. Your teacher can see that."
+    },
+    "topicsTitle": "Assigned topics",
+    "teacher": "Assigned by {{name}}",
+    "byStaff": "Assigned by MathLingo",
+    "overdue": "overdue",
+    "failed": "Check not passed — do the practice again."
   },
   "game": {
     "unavailable": {

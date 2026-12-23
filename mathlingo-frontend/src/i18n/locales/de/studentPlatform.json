@@ -82,7 +82,7 @@
     "removeConfirm": "Wirklich entfernen?",
     "assignments": "Zugewiesene Aufgaben",
     "what": "Was zuweisen",
-    "choose": "Karte oder Spiel wählen",
+    "choose": "Thema, Karte oder Spiel wählen",
     "due": "Frist (optional)",
     "dueDate": "Frist {{date}}",
     "assign": "Zuweisen",
@@ -98,7 +98,21 @@
     "emailFailed": "Nicht gesendet: {{list}}.",
     "emailMany": "Höchstens 20 Adressen auf einmal.",
     "emailInvalid": "Bitte Adressen prüfen: eine ist ungültig.",
-    "emailLimit": "Das Tageslimit für E-Mails ist erreicht."
+    "emailLimit": "Das Tageslimit für E-Mails ist erreicht.",
+    "mapsAndGames": "Karten und Spiele",
+    "toWhom": "An wen",
+    "wholeGroup": "Die ganze Gruppe",
+    "chosenStudents": "Ausgewählte Lernende",
+    "personal": "einzeln",
+    "statuses": "Stand je Person",
+    "overdue": "überfällig",
+    "state": {
+      "not_started": "nicht begonnen",
+      "in_progress": "in Arbeit",
+      "failed": "Prüfung nicht bestanden",
+      "completed": "erledigt",
+      "unavailable": "Thema nicht verfügbar"
+    }
   },
   "join": {
     "title": "Gruppeneinladung",

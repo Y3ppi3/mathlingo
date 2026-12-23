@@ -53,8 +53,14 @@
       "content_archived": "作业的一部分暂时不可用。其余部分仍可完成并计入。",
       "version_missing": "作业对应的地图版本不可用。老师可以看到这一情况。",
       "map_archived": "作业对应的地图已归档。老师可以看到这一情况。",
-      "unsupported_content": "作业中包含应用暂时无法显示的内容。"
-    }
+      "unsupported_content": "作业中包含应用暂时无法显示的内容。",
+      "topic_unavailable": "该主题暂时不可用，老师可以看到这一情况。"
+    },
+    "topicsTitle": "指定主题",
+    "teacher": "布置人：{{name}}",
+    "byStaff": "由 MathLingo 布置",
+    "overdue": "已逾期",
+    "failed": "检测未通过，请重新练习。"
   },
   "game": {
     "unavailable": {

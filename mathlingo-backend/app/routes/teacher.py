@@ -35,7 +35,10 @@ from app.models import (
     OrganizationTeacher, StudentGroup, StudentGroupMember, User, UserRole,
 )
 from app.routes import learning as staff_learning
-from app.services import email, game_catalog, game_registry, learning, rate_limit, roster, subscription
+from app.services import (
+    catalog, email, game_catalog, game_registry, learning, notifications, rate_limit, roster, subscription,
+    topic_assignments,
+)
 from app.services.feature_flags import require_feature
 
 FEATURE = [Depends(require_feature("teacher_accounts"))]
@@ -123,12 +126,35 @@ def _group_assignments(db: Session, group_id: int) -> list[Assignment]:
             .order_by(Assignment.created_at.desc(), Assignment.id.desc()).all())
 
 
-def _group_brief(db: Session, group: StudentGroup) -> dict:
+def _member_ids(db: Session, group_id: int) -> list[int]:
+    return [i for (i,) in db.query(StudentGroupMember.user_id).filter(StudentGroupMember.group_id == group_id)]
+
+
+def _personal_assignments(db: Session, group_id: int, teacher_id: int) -> list[list[Assignment]]:
+    """
+    Личные назначения преподавателя нынешним ученикам группы. Выданные одним
+    действием — одна пачка: у них общее время создания.
+    """
+    rows = (db.query(Assignment)
+            .join(AssignmentAuthor, AssignmentAuthor.assignment_id == Assignment.id)
+            .join(StudentGroupMember, StudentGroupMember.user_id == Assignment.target_id)
+            .filter(AssignmentAuthor.user_id == teacher_id, StudentGroupMember.group_id == group_id,
+                    Assignment.target_type == "user", Assignment.status == "active")
+            .order_by(Assignment.created_at.desc(), Assignment.id).all())
+    batches: dict[tuple, list[Assignment]] = {}
+    for a in rows:
+        batches.setdefault((a.content_type, a.content_id, a.created_at), []).append(a)
+    return list(batches.values())
+
+
+def _group_brief(db: Session, group: StudentGroup, teacher_id: Optional[int] = None) -> dict:
+    """teacher_id — считать и личные назначения; вузу учеников не показываем."""
+    personal = _personal_assignments(db, group.id, teacher_id) if teacher_id else []
     return {
         "id": group.id, "name": group.name, "description": group.description,
         "archived": group.archived_at is not None,
         "member_count": db.query(StudentGroupMember).filter(StudentGroupMember.group_id == group.id).count(),
-        "active_assignments": len(_group_assignments(db, group.id)),
+        "active_assignments": len(_group_assignments(db, group.id)) + len(personal),
     }
 
 
@@ -136,35 +162,64 @@ def _invite_view(invite: GroupInvite) -> dict:
     return {"id": invite.id, "created_at": invite.created_at, "expires_at": invite.expires_at}
 
 
-def _assignment_views(db: Session, assignments: list[Assignment], own: set[int]) -> list[dict]:
-    """own — назначения, которые смотрящий может отозвать."""
+def _entry(a: Assignment, problem, recipients: int, completed: int, own: bool, **extra) -> dict:
+    return {"id": a.id, "title": a.title, "content_type": a.content_type, "due_at": a.due_at,
+            "recipients": recipients, "completed": completed, "problem": problem, "own": own, **extra}
+
+
+def _assignment_views(db: Session, assignments: list[Assignment], own: set[int], members: list[int]) -> list[dict]:
+    """Сводка без имён; own — назначения, которые смотрящий может отозвать."""
+    topics = topic_assignments.Topics(db, assignments, members)
     out = []
     for a in assignments:
-        s = staff_learning._assignment_summary(db, a)
-        out.append({"id": a.id, "title": a.title, "content_type": a.content_type, "due_at": a.due_at,
-                    "recipients": s["recipients"], "completed": s["completed"], "problem": s["problem"],
-                    "own": a.id in own})
+        s = staff_learning._assignment_summary(db, a, topics)
+        out.append(_entry(a, s["problem"], s["recipients"], s["completed"], a.id in own))
     return out
+
+
+def _state(view: dict) -> str:
+    """Что видит преподаватель по одному ученику."""
+    if view["status"] in ("completed", "unavailable"):
+        return view["status"]
+    return view.get("state") or ("in_progress" if view["done_count"] else "not_started")
 
 
 def _group_detail(db: Session, teacher: User, group: StudentGroup) -> dict:
     users = (db.query(User).join(StudentGroupMember, StudentGroupMember.user_id == User.id)
              .filter(StudentGroupMember.group_id == group.id).order_by(User.username).all())
-    assignments = _group_assignments(db, group.id)
+    ids = [u.id for u in users]
+    by_id = {u.id: u for u in users}
+    batches = [[a] for a in _group_assignments(db, group.id)] + _personal_assignments(db, group.id, teacher.id)
+    batches.sort(key=lambda rows: (rows[0].created_at, rows[0].id), reverse=True)
     own = {row.assignment_id for row in db.query(AssignmentAuthor).filter(AssignmentAuthor.user_id == teacher.id)}
-    members = []
-    for u in users:
-        views = [learning.assignment_view(db, a, u.id) for a in assignments]
-        # Почту преподавателю не отдаём: ученик соглашался показать имя и выполнение.
-        members.append({"id": u.id, "username": u.username,
-                        "assignments_done": sum(v["status"] == "completed" for v in views),
-                        "assignments_total": len(views)})
+    topics = topic_assignments.Topics(db, [rows[0] for rows in batches], ids)
+    totals = {i: [0, 0] for i in ids}  # выполнено, всего
+    summaries = []
+    for rows in batches:
+        first = rows[0]
+        personal = first.target_type == "user"
+        targets = {a.target_id: a for a in rows} if personal else dict.fromkeys(ids, first)
+        students = []
+        for user_id in ids:
+            if user_id not in targets:
+                continue
+            view = learning.assignment_view(db, targets[user_id], user_id, topics)
+            totals[user_id][0] += view["status"] == "completed"
+            totals[user_id][1] += 1
+            students.append({"id": user_id, "username": by_id[user_id].username, "state": _state(view),
+                             "completed_at": view["completed_at"]})
+        summaries.append(_entry(
+            first, learning.required_stages(db, first, topics)[1], len(students),
+            sum(s["state"] == "completed" for s in students), first.id in own,
+            personal=personal, students=students))
+    # Почту преподавателю не отдаём: ученик соглашался показать имя и выполнение.
+    members = [{"id": u.id, "username": u.username,
+                "assignments_done": totals[u.id][0], "assignments_total": totals[u.id][1]} for u in users]
     invites = (db.query(GroupInvite)
                .filter(GroupInvite.group_id == group.id, GroupInvite.revoked_at.is_(None),
                        GroupInvite.expires_at > datetime.utcnow())
                .order_by(GroupInvite.id.desc()).all())
-    summaries = _assignment_views(db, assignments, own)
-    return {**_group_brief(db, group), "members": members, "assignments": summaries,
+    return {**_group_brief(db, group, teacher.id), "members": members, "assignments": summaries,
             # Персональные приглашения из списка видны в самом списке.
             "invites": [_invite_view(i) for i in invites if i.id not in roster.personal_invite_ids(db, group.id)],
             "roster": roster.view(db, group), "email_available": email.email_configured()}
@@ -188,7 +243,7 @@ def my_groups(teacher: User = Depends(current_teacher), db: Session = Depends(ge
     groups = (db.query(StudentGroup).join(GroupOwner, GroupOwner.group_id == StudentGroup.id)
               .filter(GroupOwner.teacher_user_id == teacher.id)
               .order_by(StudentGroup.archived_at.isnot(None), StudentGroup.name).all())
-    return [_group_brief(db, g) for g in groups]
+    return [_group_brief(db, g, teacher.id) for g in groups]
 
 
 @teacher_router.post("/groups", status_code=201)
@@ -347,10 +402,12 @@ def revoke_invite(group_id: int, invite_id: int, teacher: User = Depends(current
 
 class TeacherAssignment(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    content_type: Literal["game", "map"]
+    content_type: Literal["game", "map", "topic"]
     content_id: str = Field(min_length=1, max_length=64)
     note: Optional[str] = Field(default=None, max_length=1000)
     due_at: Optional[datetime] = None
+    # Только темы и только преподаватель: отдельным ученикам группы вместо всей.
+    student_ids: Optional[List[int]] = Field(default=None, min_length=1, max_length=500)
 
 
 def _catalog(db: Session) -> list[dict]:
@@ -358,11 +415,49 @@ def _catalog(db: Session) -> list[dict]:
              for g in game_catalog.get_catalog() if game_registry.is_available(db, g["id"])]
     maps = [{"content_type": "map", "content_id": str(m.id), "title": m.title}
             for m in db.query(LearningMap).filter(LearningMap.status == "published").order_by(LearningMap.title)]
-    return maps + games
+    topics = [{"content_type": "topic", "content_id": str(skill.id), "title": skill.name, "section": subject.name}
+              for skill, subject, _, _ in catalog.available(db)]
+    return topics + maps + games
+
+
+def _assign_students(db: Session, group: StudentGroup, body: TeacherAssignment, author: User) -> None:
+    """Тема отдельным ученикам: по назначению на каждого, одной пачкой."""
+    if body.content_type != "topic":
+        raise HTTPException(status_code=422, detail="Отдельным ученикам назначаются только темы")
+    if group.archived_at is not None:
+        raise HTTPException(status_code=409, detail="Группа в архиве")
+    wanted = list(dict.fromkeys(body.student_ids))
+    if set(wanted) - set(_member_ids(db, group.id)):
+        raise HTTPException(status_code=404, detail="Ученик не найден в группе")
+    title = staff_learning.topic_title(db, body.content_id)
+    same = [Assignment.status == "active", Assignment.content_type == body.content_type,
+            Assignment.content_id == body.content_id]
+    whole = db.query(Assignment.id).filter(
+        *same, Assignment.target_type == "group", Assignment.target_id == group.id).first()
+    # Назначения прежнего преподавателя скрыты от ученика и новому не мешают.
+    have = {i for (i,) in db.query(Assignment.target_id)
+            .join(AssignmentAuthor, AssignmentAuthor.assignment_id == Assignment.id)
+            .filter(*same, Assignment.target_type == "user", Assignment.target_id.in_(wanted),
+                    AssignmentAuthor.user_id == author.id)}
+    fresh = [i for i in wanted if i not in have]
+    if whole or not fresh:
+        raise HTTPException(status_code=409, detail={"code": "duplicate", "message": "Такое назначение уже действует"})
+    now = datetime.utcnow()
+    due = staff_learning._naive_utc(body.due_at)
+    rows = [Assignment(target_type="user", target_id=i, content_type="topic", content_id=body.content_id,
+                       title=title, note=body.note, due_at=due, status="active", created_at=now) for i in fresh]
+    db.add_all(rows)
+    db.flush()
+    db.add_all([AssignmentAuthor(assignment_id=a.id, user_id=author.id) for a in rows])
+    db.commit()
+    notifications.notify_many(db, fresh, "assignment_new",
+                              {"title": title, "due_at": due.isoformat() if due else None},
+                              link="/learning", dedupe_prefix=f"assignment:{rows[0].id}")
 
 
 def _assign(db: Session, group: StudentGroup, body: TeacherAssignment, author: User) -> None:
-    request = staff_learning.AssignmentCreate(target_type="group", target_id=group.id, **body.model_dump())
+    request = staff_learning.AssignmentCreate(
+        target_type="group", target_id=group.id, **body.model_dump(exclude={"student_ids"}))
     a = staff_learning.new_assignment(db, request, None)
     db.flush()
     db.add(AssignmentAuthor(assignment_id=a.id, user_id=author.id))
@@ -371,21 +466,40 @@ def _assign(db: Session, group: StudentGroup, body: TeacherAssignment, author: U
     staff_learning._notify_assignment(db, a)
 
 
-def _withdraw(db: Session, group: StudentGroup, assignment_id: int, authors: set[int]) -> None:
+def _withdraw(db: Session, group: StudentGroup, assignment_id: int, authors: set[int],
+              personal_of: Optional[int] = None) -> None:
     a = db.get(Assignment, assignment_id)
     author = db.get(AssignmentAuthor, assignment_id)
     # Назначения сотрудников видны, но не отзываются: у них нет автора.
-    if (a is None or a.target_type != "group" or a.target_id != group.id
-            or author is None or author.user_id not in authors):
+    if a is None or author is None:
         raise HTTPException(status_code=404, detail="Назначение не найдено")
-    if a.status == "active":
-        a.status = "withdrawn"
-        a.withdrawn_at = datetime.utcnow()
-        db.commit()
+    if a.target_type == "group" and a.target_id == group.id and author.user_id in authors:
+        rows = [a]
+    elif a.target_type == "user" and author.user_id == personal_of and a.target_id in _member_ids(db, group.id):
+        # Пачка отзывается целиком, включая вышедших из группы: иначе после
+        # возвращения задание ожило бы. Перешедших в другую группу этого же
+        # преподавателя не трогаем — там задание остаётся.
+        elsewhere = (db.query(StudentGroupMember.user_id)
+                     .join(GroupOwner, GroupOwner.group_id == StudentGroupMember.group_id)
+                     .filter(GroupOwner.teacher_user_id == personal_of, StudentGroupMember.group_id != group.id))
+        rows = (db.query(Assignment)
+                .join(AssignmentAuthor, AssignmentAuthor.assignment_id == Assignment.id)
+                .filter(AssignmentAuthor.user_id == personal_of, Assignment.target_type == "user",
+                        Assignment.target_id.not_in(elsewhere),
+                        Assignment.content_type == a.content_type, Assignment.content_id == a.content_id,
+                        Assignment.created_at == a.created_at).all())
+    else:
+        raise HTTPException(status_code=404, detail="Назначение не найдено")
+    now = datetime.utcnow()
+    for row in rows:
+        if row.status == "active":
+            row.status = "withdrawn"
+            row.withdrawn_at = now
+    db.commit()
 
 
 @teacher_router.get("/catalog")
-def catalog(_: User = Depends(current_teacher), db: Session = Depends(get_db)):
+def teacher_catalog(_: User = Depends(current_teacher), db: Session = Depends(get_db)):
     return _catalog(db)
 
 
@@ -393,7 +507,10 @@ def catalog(_: User = Depends(current_teacher), db: Session = Depends(get_db)):
 def create_assignment(group_id: int, body: TeacherAssignment, teacher: User = Depends(current_teacher),
                       db: Session = Depends(get_db)):
     group = _own_group(db, teacher, group_id)
-    _assign(db, group, body, teacher)
+    if body.student_ids is None:
+        _assign(db, group, body, teacher)
+    else:
+        _assign_students(db, group, body, teacher)
     return _group_detail(db, teacher, group)
 
 
@@ -401,7 +518,7 @@ def create_assignment(group_id: int, body: TeacherAssignment, teacher: User = De
 def withdraw_assignment(group_id: int, assignment_id: int, teacher: User = Depends(current_teacher),
                         db: Session = Depends(get_db)):
     group = _own_group(db, teacher, group_id)
-    _withdraw(db, group, assignment_id, {teacher.id})
+    _withdraw(db, group, assignment_id, {teacher.id}, personal_of=teacher.id)
     return _group_detail(db, teacher, group)
 
 
@@ -450,7 +567,7 @@ def _organization_group_detail(db: Session, representative: User, group: Student
     own = {row.assignment_id for row in db.query(AssignmentAuthor)
            .filter(AssignmentAuthor.user_id.in_([representative.id, teacher.id]))}
     return {**_group_brief(db, group), "teacher": teacher.username,
-            "assignments": _assignment_views(db, assignments, own)}
+            "assignments": _assignment_views(db, assignments, own, _member_ids(db, group.id))}
 
 
 @university_router.get("/catalog")
@@ -495,6 +612,8 @@ def restore_organization_group(group_id: int, user: User = Depends(current_repre
 def assign_in_organization(group_id: int, body: TeacherAssignment, user: User = Depends(current_representative),
                            db: Session = Depends(get_db)):
     group, teacher = _organization_group(db, user, group_id)
+    if body.student_ids is not None:
+        raise HTTPException(status_code=422, detail="Вуз назначает только всей группе")
     _assign(db, group, body, user)
     return _organization_group_detail(db, user, group, teacher)
 
