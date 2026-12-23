@@ -55,6 +55,8 @@ config.json
 # Дамп и отладочный лог бэкенда: локальные артефакты, в репозитории им не место.
 mathlingo-backend/debug.log
 mathlingo-backend/backup.sql
+# Дампы базы, снятые вручную: внутри данные учеников.
+*.dump
 # Резервные копии scripts/backup.py (docs/BACKUP_RESTORE.md): содержат данные учеников.
 backups/
 mathlingo_*.dump
