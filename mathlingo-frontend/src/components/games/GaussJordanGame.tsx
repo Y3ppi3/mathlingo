@@ -333,7 +333,7 @@ const GaussJordanGame = ({
                         type="button"
                         onClick={() => setShowIntro(true)}
                         aria-label="Как играть"
-                        className="w-6 h-6 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
+                        className="h-11 w-11 -my-2.5 sm:my-0 sm:h-6 sm:w-6 shrink-0 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
                     >
                         ?
                     </button>
@@ -376,7 +376,7 @@ const GaussJordanGame = ({
                                 data-coach={coach === 'row' && i === 0 ? 'true' : undefined}
                                 disabled={!rowSelectable}
                                 onClick={() => handleRowTap(i)}
-                                className={`w-10 h-11 shrink-0 rounded-lg text-sm font-semibold transition-colors ${
+                                className={`w-11 h-11 shrink-0 rounded-lg text-sm font-semibold transition-colors ${
                                     rowSelectable
                                         ? 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600 cursor-pointer'
                                         : 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-600'
@@ -416,7 +416,7 @@ const GaussJordanGame = ({
                             type="button"
                             data-testid="gj-coach-hide"
                             onClick={() => setCoachHidden(true)}
-                            className="shrink-0 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+                            className="-my-3 -mr-2 inline-flex min-h-11 shrink-0 items-center px-2 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
                         >
                             скрыть ✕
                         </button>

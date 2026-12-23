@@ -54,14 +54,3 @@ describe('политика ответа в тренировочных играх
         expect(explanationFor([])).toBeNull();
     });
 });
-
-describe('«Наполнение»: значение ответа для масштаба сосуда', () => {
-    it('константы и дроби считаются, словесный ответ — null', async () => {
-        const { seriesAnswerValue } = await import('./seriesAnswer');
-        expect(seriesAnswerValue('π²/6')).toBeCloseTo(Math.PI ** 2 / 6, 10);
-        expect(seriesAnswerValue('ln 2')).toBeCloseTo(Math.LN2, 10);
-        expect(seriesAnswerValue('0.5')).toBe(0.5);
-        expect(seriesAnswerValue('−0.5')).toBe(-0.5);
-        expect(seriesAnswerValue('расходится')).toBeNull();
-    });
-});

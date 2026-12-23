@@ -183,7 +183,7 @@ const BrakeLineGame = ({
                         type="button"
                         onClick={() => setShowIntro(true)}
                         aria-label="Как играть"
-                        className="w-6 h-6 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
+                        className="h-11 w-11 -my-2.5 sm:my-0 sm:h-6 sm:w-6 shrink-0 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
                     >
                         ?
                     </button>
@@ -249,7 +249,7 @@ const BrakeLineGame = ({
                                     aria-label={`Участок ${i + 1}: быстрее`}
                                     disabled={run.status !== 'planning'}
                                     onClick={() => change(i, 1)}
-                                    className="w-full h-6 rounded text-brand dark:text-brand-light hover:bg-brand/10 disabled:opacity-30"
+                                    className="w-full h-11 rounded text-brand dark:text-brand-light hover:bg-brand/10 disabled:opacity-30"
                                 >
                                     ▲
                                 </button>
@@ -261,7 +261,7 @@ const BrakeLineGame = ({
                                     aria-label={`Участок ${i + 1}: медленнее`}
                                     disabled={run.status !== 'planning'}
                                     onClick={() => change(i, -1)}
-                                    className="w-full h-6 rounded text-brand dark:text-brand-light hover:bg-brand/10 disabled:opacity-30"
+                                    className="w-full h-11 rounded text-brand dark:text-brand-light hover:bg-brand/10 disabled:opacity-30"
                                 >
                                     ▼
                                 </button>

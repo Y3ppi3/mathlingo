@@ -20,7 +20,7 @@ import {
     addIngredient, createCauldron, isUsed, removeLast, starsForBrew,
     type CauldronState,
 } from '../../games/rankRecipe/engine';
-import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote, IntroActions } from './GameGuideParts';
 import { FlavorProfile as FlavorBars, RankMeter } from './rankRecipeParts';
 import RankRecipeTrial from './RankRecipeTrial';
 import { rankRecipeSession } from '../../games/rankRecipe/session';
@@ -180,13 +180,15 @@ const RankRecipeGame = ({
 
                 <TeachesNote gameId="rank_recipe" />
 
-                <button
-                    type="button"
-                    onClick={dismissIntro}
-                    className="btn-3d mt-6 w-full bg-feather hover:brightness-105 border-feather-shade text-white focus-visible:ring-feather-light"
-                >
-                    {showTrial ? 'Понятно, к примеру' : 'Понятно, к котлу'}
-                </button>
+                <IntroActions>
+                    <button
+                        type="button"
+                        onClick={dismissIntro}
+                        className="btn-3d w-full bg-feather hover:brightness-105 border-feather-shade text-white focus-visible:ring-feather-light"
+                    >
+                        {showTrial ? 'Понятно, к примеру' : 'Понятно, к котлу'}
+                    </button>
+                </IntroActions>
                 {!showTrial && (
                     <button
                         type="button"
@@ -217,7 +219,7 @@ const RankRecipeGame = ({
                     onClick={() => setShowIntro(true)}
                     aria-label="Как играть"
                     title="Как играть"
-                    className="w-8 h-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
+                    className="h-11 w-11 sm:h-8 sm:w-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
                 >
                     ?
                 </button>

@@ -161,9 +161,6 @@ const EigenArrowGame = ({
     return (
         <div className="max-w-xl mx-auto">
             {/* Вводный экран «как играть» */}
-            {/* Проводка появляется только после интро: пока правила на экране,
-                вести за руку не по чему. */}
-            {!showIntro && <FirstMoveHint gameId="eigen_arrow" />}
             {showIntro && (
                 // Правила: текст прокручивается в окне, «Понятно» закреплена внизу;
                 // шапка и поле под окном недоступны (inert) — см. RulesModal.
@@ -217,11 +214,11 @@ const EigenArrowGame = ({
                 <button
                     type="button"
                     onClick={() => onExit?.(!!result)}
-                    className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
+                    className="shrink-0 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
                 >
                     ← К уровням
                 </button>
-                <div className="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-2">
+                <div className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 flex items-center justify-end gap-1.5 sm:gap-2">
                     <span>Шагов выполнено: <span className="font-semibold text-gray-900 dark:text-white" data-testid="eigen-ticks">{tickIndex}</span></span>
                     <span>·</span>
                     <span>пар {level.par}</span>
@@ -232,7 +229,7 @@ const EigenArrowGame = ({
                         type="button"
                         onClick={() => setShowIntro(true)}
                         aria-label="Как играть"
-                        className="w-6 h-6 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
+                        className="h-11 w-11 -my-2.5 sm:my-0 sm:h-6 sm:w-6 shrink-0 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
                     >
                         ?
                     </button>
@@ -256,7 +253,7 @@ const EigenArrowGame = ({
             <div className="p-4 rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 flex justify-center">
                 <svg
                     viewBox="0 0 300 300"
-                    className={`w-full max-w-[320px] ${phase === 'aim' ? 'cursor-crosshair' : ''}`}
+                    className={`w-full max-w-[230px] sm:max-w-[320px] ${phase === 'aim' ? 'cursor-crosshair' : ''}`}
                     onClick={aimByClick}
                 >
                     {/* Обод и оси */}
@@ -310,7 +307,7 @@ const EigenArrowGame = ({
             {/* Фаза прицела: слайдер */}
             {phase === 'aim' && (
                 <div className="mt-3 p-3 rounded-2xl border-2 border-brand/30 bg-brand/5">
-                    <div className="flex items-center justify-between text-sm text-gray-600 dark:text-gray-300 mb-1">
+                    <div className="flex items-center justify-between text-sm text-gray-600 dark:text-gray-300 sm:mb-1">
                         <span>Прицел</span>
                         <span className="font-mono text-gray-900 dark:text-white">{guessDeg}°</span>
                     </div>
@@ -318,12 +315,12 @@ const EigenArrowGame = ({
                         type="range" min={0} max={179} value={guessDeg}
                         onChange={(e) => setGuessDeg(Number(e.target.value))}
                         aria-label="Угол прицела"
-                        className="w-full accent-brand"
+                        className="w-full h-11 sm:h-auto accent-brand"
                     />
                     <button
                         type="button"
                         onClick={launch}
-                        className="btn-3d mt-3 w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm py-2.5 focus-visible:ring-brand-light"
+                        className="btn-3d mt-1 sm:mt-3 w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm py-2.5 focus-visible:ring-brand-light"
                     >
                         Запустить судьбу →
                     </button>
@@ -352,6 +349,10 @@ const EigenArrowGame = ({
                     </button>
                 </div>
             )}
+
+            {/* Проводка появляется только после интро: пока правила на экране,
+                вести за руку не по чему. Стоит под действиями, чтобы не уводить их с экрана. */}
+            {!showIntro && <div className="mt-3"><FirstMoveHint gameId="eigen_arrow" /></div>}
 
             {/* Экран результата */}
             {result && (

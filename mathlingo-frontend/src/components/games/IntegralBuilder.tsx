@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { RulesFooter, RulesHelpButton, RulesModal, RulesResumeButton } from './RulesModal';
 import { motion } from 'framer-motion';
-import { FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { FirstMoveSteps, TeachesNote, IntroActions } from './GameGuideParts';
 import { integralHint } from '../../games/integralBuilder/hint';
 
 // Интерфейс для задания на интеграл
@@ -342,12 +342,14 @@ const IntegralBuilder: React.FC<IntegralBuilderProps> = ({
                       Итоговый счёт: <span className="font-extrabold text-brand">{score}</span>
                     </p>
                 ) : rulesText}
-                <button
-                    className="btn-3d bg-feather hover:brightness-105 border-feather-shade text-white px-6 py-3 focus-visible:ring-feather-light"
-                    onClick={startGame}
-                >
-                  {gameOver ? 'Играть снова' : 'Начать игру'}
-                </button>
+                <IntroActions className="-bottom-4 -mx-6 -mb-6 px-6 bg-white dark:bg-gray-800">
+                    <button
+                        className="btn-3d bg-feather hover:brightness-105 border-feather-shade text-white px-6 py-3 focus-visible:ring-feather-light"
+                        onClick={startGame}
+                    >
+                      {gameOver ? 'Играть снова' : 'Начать игру'}
+                    </button>
+                </IntroActions>
               </div>
             </div>
         ) : (

@@ -6,7 +6,7 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import Button from '../ui/Button';
 import { sanitizeHtml } from '../../utils/sanitizeHtml';
-import { FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { FirstMoveSteps, TeachesNote, IntroActions } from './GameGuideParts';
 
 // ─── KaTeX рендерер ───────────────────────────────────────────────────────────
 const M = ({ tex }: { tex: string }) => (
@@ -588,7 +588,9 @@ const DerivFall = ({
                     Сложность: <strong className="text-gray-900 dark:text-white">{diffText()} ({difficulty}/5)</strong>
                   </p>
                   {rulesText}
-                  <Button onClick={startGameWithCountdown}>Начать игру</Button>
+                  <IntroActions className="-bottom-4 -mx-6 -mb-6 px-6 bg-white dark:bg-gray-800">
+                      <Button onClick={startGameWithCountdown}>Начать игру</Button>
+                  </IntroActions>
                 </div>
               </div>
           )}

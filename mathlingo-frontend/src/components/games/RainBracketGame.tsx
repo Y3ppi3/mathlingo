@@ -16,7 +16,7 @@ import {
     bracket, createRun, piecesOf, reveal, starsForRun, stepBound, toggleSplit,
     usedExtras, violations, type BracketRun,
 } from '../../games/rainBracket/engine';
-import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote, IntroActions } from './GameGuideParts';
 import { rainBracketSession } from '../../games/rainBracket/session';
 
 /** Подсказка на месте — только на первом сезоне и только на первом участке. */
@@ -271,24 +271,26 @@ const RainBracketGame = ({
 
                 <TeachesNote gameId="rain_bracket" />
 
-                <button
-                    type="button"
-                    onClick={dismissIntro}
-                    className="btn-3d mt-6 w-full bg-macaw hover:brightness-105 border-macaw-shade text-white focus-visible:ring-macaw-light"
-                >
-                    Понятно, к прогнозу
-                </button>
-                {/* Подсказка идёт на живом поле, поэтому после итога её не предлагаем. */}
-                {coachLevel && !coachOn && !revealed && (
+                <IntroActions>
                     <button
                         type="button"
-                        data-testid="rain-coach-replay"
-                        onClick={() => { setCoachOn(true); dismissIntro(); }}
-                        className="mt-2 w-full h-11 rounded-2xl text-sm font-bold text-macaw-shade dark:text-macaw hover:bg-macaw/10 transition-colors"
+                        onClick={dismissIntro}
+                        className="btn-3d h-11 w-full bg-macaw hover:brightness-105 border-macaw-shade text-white focus-visible:ring-macaw-light"
                     >
-                        Показать подсказку к первому участку ещё раз
+                        Понятно, к прогнозу
                     </button>
-                )}
+                    {/* Подсказка идёт на живом поле, поэтому после итога её не предлагаем. */}
+                    {coachLevel && !coachOn && !revealed && (
+                        <button
+                            type="button"
+                            data-testid="rain-coach-replay"
+                            onClick={() => { setCoachOn(true); dismissIntro(); }}
+                            className="mt-2 w-full h-11 rounded-2xl text-sm font-bold text-macaw-shade dark:text-macaw hover:bg-macaw/10 transition-colors"
+                        >
+                            Показать подсказку к первому участку ещё раз
+                        </button>
+                    )}
+                </IntroActions>
                 {coachLevel && revealed && (
                     <p data-testid="rain-coach-after" className="mt-3 text-center text-xs text-gray-500 dark:text-gray-400">
                         Подсказка к первому участку работает только на поле, до «Пустить дождь». Чтобы пройти её снова, начните новый раунд («Ещё раз») и откройте «?» — результат этого раунда уже сохранён.
@@ -301,25 +303,10 @@ const RainBracketGame = ({
     const brokenPieces = new Set(problems.map((p) => `${p.from}-${p.to}`));
 
     return (
-        <div className="space-y-5">
-            {/* «?» возвращает правила. Интро у этой игры — отдельный экран, а не
-                модалка поверх поля, поэтому без кнопки прочитать его второй раз
-                было негде: закрыл — и всё. */}
-            <div className="flex justify-end -mb-2">
-                <button
-                    type="button"
-                    onClick={() => setShowIntro(true)}
-                    aria-label="Как играть"
-                    title="Как играть"
-                    className="w-8 h-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
-                >
-                    ?
-                </button>
-            </div>
-            <FirstMoveHint gameId="rain_bracket" />
+        <div className="space-y-3 sm:space-y-5">
             {/* — Шапка — */}
-            <div className="card-soft p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="card-soft p-4 sm:p-5">
+                <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                         <div className="text-xs font-bold uppercase tracking-wider text-brand">
                             Тир {level.tier} · {level.hours} ч · участков {level.segments.length}
@@ -327,16 +314,28 @@ const RainBracketGame = ({
                         <h2 className="text-xl font-extrabold text-gray-900 dark:text-white">{level.title}</h2>
                         <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{level.story}</p>
                     </div>
-                    {bestAtStart.current > 0 && (
-                        <span className="text-sm font-bold text-bee shrink-0" title="Ваш лучший результат">
-                            рекорд {starRow(bestAtStart.current)}
-                        </span>
-                    )}
+                    {/* «?» возвращает правила: интро здесь — отдельный экран, без кнопки его не перечитать. */}
+                    <div className="ml-auto flex shrink-0 items-center gap-2">
+                        {bestAtStart.current > 0 && (
+                            <span className="text-sm font-bold text-bee" title="Ваш лучший результат">
+                                рекорд {starRow(bestAtStart.current)}
+                            </span>
+                        )}
+                        <button
+                            type="button"
+                            onClick={() => setShowIntro(true)}
+                            aria-label="Как играть"
+                            title="Как играть"
+                            className="h-11 w-11 sm:h-8 sm:w-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
+                        >
+                            ?
+                        </button>
+                    </div>
                 </div>
             </div>
 
             {/* — График — */}
-            <div className="card-soft p-4 sm:p-5">
+            <div className="card-soft p-3 sm:p-5">
                 <svg
                     ref={svgRef}
                     data-testid="rain-chart"
@@ -497,55 +496,6 @@ const RainBracketGame = ({
                 return (
                     <div key={segment.index} ref={index === 0 ? coachCardRef : undefined}
                         className={`card-soft p-4 sm:p-5 scroll-mt-20 ${coachHere ? 'ring-2 ring-bee' : ''}`}>
-                        {coachHere && coachStep !== 'below' && (
-                            <div data-testid="rain-coach" data-step={coachStep} role="status"
-                                className="mb-3 rounded-2xl border-2 border-bee bg-bee/10 p-3 text-sm text-gray-800 dark:text-gray-100">
-                                {coachStep === 'narrow' ? (
-                                    <>
-                                        <p>
-                                            <b>Первый участок {coachSeg.from}–{coachSeg.to} ч.</b> Замеры: {lo0} мм/ч в начале и {hi0} мм/ч
-                                            в конце (обведены на графике). Дождь только усиливается — значит, всё время между {lo0} и {hi0} мм/ч.
-                                        </p>
-                                        <p className="mt-1">
-                                            Вклад участка = интенсивность × {span0} ч: от {lo0} × {span0} = {mm(lo0 * span0)} до
-                                            {' '}{hi0} × {span0} = {mm(hi0 * span0)} мм. Сейчас сверху {coachPick.high[0]} — вклад до
-                                            {' '}{mm(coachPick.high[0] * span0)} мм.
-                                        </p>
-                                        <p className="mt-1 font-bold">Нажмите ‹ у «сверху» — граница станет {tight0}.</p>
-                                        <button type="button" onClick={closeCoach} data-testid="rain-coach-skip"
-                                            className="mt-2 text-xs font-bold text-gray-500 dark:text-gray-400 hover:text-macaw">
-                                            Пропустить подсказку
-                                        </button>
-                                    </>
-                                ) : coachStep === 'above' ? (
-                                    <>
-                                        <p>
-                                            <b>Снизу {coachPick.low[0]} — выше замера.</b> В начале участка дождь {lo0} мм/ч, значит
-                                            вклад может быть всего {lo0} × {span0} = {mm(lo0 * span0)} мм. Нижняя граница не может
-                                            быть больше самого слабого дождя.
-                                        </p>
-                                        <p className="mt-1 font-bold">Нажмите ‹ у «снизу» и опустите границу до {tightestLow(coachSeg.whole)}.</p>
-                                        <button type="button" onClick={closeCoach} data-testid="rain-coach-skip"
-                                            className="mt-2 text-xs font-bold text-gray-500 dark:text-gray-400 hover:text-macaw">
-                                            Пропустить подсказку
-                                        </button>
-                                    </>
-                                ) : (
-                                    <>
-                                        <p>
-                                            <b>Пересчитано:</b> сверху {coachPick.high[0]}, вклад участка — {mm(coachPick.low[0] * span0)}…
-                                            {mm(coachPick.high[0] * span0)} мм, и прямоугольник на графике опустился до {coachPick.high[0]}.
-                                            Вилка всего сезона сузилась на {mm((level.ceiling - coachPick.high[0]) * span0)} мм.
-                                        </p>
-                                        <p className="mt-1">Остальные участки — ваши: на каждом та же логика.</p>
-                                        <button type="button" onClick={closeCoach} data-testid="rain-coach-done"
-                                            className="mt-2 h-11 px-4 rounded-xl text-sm font-bold bg-macaw text-white hover:brightness-105">
-                                            Понятно, дальше сам
-                                        </button>
-                                    </>
-                                )}
-                            </div>
-                        )}
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                                 <span className="font-extrabold text-gray-900 dark:text-white tabular-nums">
@@ -634,6 +584,51 @@ const RainBracketGame = ({
                                         <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2">
                                             <Stepper bound="low" />
                                             <Stepper bound="high" />
+                                            {coachHere && coachStep !== 'below' && half === 0 && (
+                                                <div data-testid="rain-coach" data-step={coachStep} role="status"
+                                                    className="basis-full rounded-2xl border-2 border-bee bg-bee/10 p-3 text-sm text-gray-800 dark:text-gray-100">
+                                                    {coachStep === 'narrow' ? (
+                                                        <>
+                                                            <p>
+                                                                <b>Участок {coachSeg.from}–{coachSeg.to} ч:</b> {lo0} мм/ч в начале и {hi0} мм/ч в конце, дождь только
+                                                                усиливается. Вклад — от {lo0} × {span0} = {mm(lo0 * span0)} до {hi0} × {span0} = {mm(hi0 * span0)} мм.
+                                                                Сейчас сверху {coachPick.high[0]} — вклад до {mm(coachPick.high[0] * span0)} мм.
+                                                            </p>
+                                                            <p className="mt-1 font-bold">Нажмите ‹ у «сверху» — граница станет {tight0}.</p>
+                                                            <button type="button" onClick={closeCoach} data-testid="rain-coach-skip"
+                                                                className="mt-1 inline-flex min-h-11 items-center text-xs font-bold text-gray-500 dark:text-gray-400 hover:text-macaw">
+                                                                Пропустить подсказку
+                                                            </button>
+                                                        </>
+                                                    ) : coachStep === 'above' ? (
+                                                        <>
+                                                            <p>
+                                                                <b>Снизу {coachPick.low[0]} — выше замера.</b> В начале участка дождь {lo0} мм/ч, значит
+                                                                вклад может быть всего {lo0} × {span0} = {mm(lo0 * span0)} мм. Нижняя граница не может
+                                                                быть больше самого слабого дождя.
+                                                            </p>
+                                                            <p className="mt-1 font-bold">Нажмите ‹ у «снизу» и опустите границу до {tightestLow(coachSeg.whole)}.</p>
+                                                            <button type="button" onClick={closeCoach} data-testid="rain-coach-skip"
+                                                                className="mt-1 inline-flex min-h-11 items-center text-xs font-bold text-gray-500 dark:text-gray-400 hover:text-macaw">
+                                                                Пропустить подсказку
+                                                            </button>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <p>
+                                                                <b>Пересчитано:</b> сверху {coachPick.high[0]}, вклад участка — {mm(coachPick.low[0] * span0)}…
+                                                                {mm(coachPick.high[0] * span0)} мм, и прямоугольник на графике опустился до {coachPick.high[0]}.
+                                                                Вилка всего сезона сузилась на {mm((level.ceiling - coachPick.high[0]) * span0)} мм.
+                                                            </p>
+                                                            <p className="mt-1">Остальные участки — ваши: на каждом та же логика.</p>
+                                                            <button type="button" onClick={closeCoach} data-testid="rain-coach-done"
+                                                                className="mt-2 h-11 px-4 rounded-xl text-sm font-bold bg-macaw text-white hover:brightness-105">
+                                                                Понятно, дальше сам
+                                                            </button>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            )}
                                             {/* Верх ниже замера: причина — сразу под «сверху» и мигающей ›,
                                                 а не в начале карточки: на телефоне то уходило под шапку. */}
                                             {coachStep === 'below' && index === 0 && half === 0 && (
@@ -646,7 +641,7 @@ const RainBracketGame = ({
                                                     </p>
                                                     <p className="mt-1 font-bold">Нажмите › у «сверху» и поднимите границу до {tight0}.</p>
                                                     <button type="button" onClick={closeCoach} data-testid="rain-coach-skip"
-                                                        className="mt-2 text-xs font-bold text-gray-500 dark:text-gray-400 hover:text-macaw">
+                                                        className="mt-1 inline-flex min-h-11 items-center text-xs font-bold text-gray-500 dark:text-gray-400 hover:text-macaw">
                                                         Пропустить подсказку
                                                     </button>
                                                 </div>
@@ -663,11 +658,14 @@ const RainBracketGame = ({
                 );
             })}
 
+            {/* Проводка — под участками: на живом поле первый шаг подсказывает первый участок. */}
+            {!coachOn && <FirstMoveHint gameId="rain_bracket" />}
+
             {!revealed && (
                 <button
                     type="button"
                     onClick={handleReveal}
-                    className="btn-3d w-full bg-macaw hover:brightness-105 border-macaw-shade text-white focus-visible:ring-macaw-light"
+                    className="btn-3d h-11 w-full bg-macaw hover:brightness-105 border-macaw-shade text-white focus-visible:ring-macaw-light"
                 >
                     Пустить дождь ▶
                 </button>

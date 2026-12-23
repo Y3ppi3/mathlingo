@@ -6,9 +6,11 @@ interface RewardPopupProps {
     maxScore: number;
     rewardPoints: number;
     onClose: () => void;
+    /** Есть самостоятельная задача на новом примере — предлагается первой. */
+    onTransfer?: () => void;
 }
 
-const RewardPopup = ({ score, maxScore, rewardPoints, onClose }: RewardPopupProps) => {
+const RewardPopup = ({ score, maxScore, rewardPoints, onClose, onTransfer }: RewardPopupProps) => {
     const [animateStars, setAnimateStars] = useState(false);
 
     // FIX: гарантируем корректные значения — score не может быть > maxScore для отображения
@@ -81,6 +83,11 @@ const RewardPopup = ({ score, maxScore, rewardPoints, onClose }: RewardPopupProp
                     </div>
                 </div>
 
+                {onTransfer && (
+                    <Button onClick={onTransfer} className="w-full mb-2">
+                        Решить новый пример
+                    </Button>
+                )}
                 <Button onClick={onClose} className="w-full">
                     Вернуться к карте
                 </Button>

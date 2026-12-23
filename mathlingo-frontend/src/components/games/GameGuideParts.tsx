@@ -7,7 +7,7 @@
 // описывали все, а математику за метафорой называли единицы. Эти два блока
 // вставляются в интро любой игры одной строкой.
 import { isPreviewMode } from '../../games/learningContext';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameId } from '../../api/studentApi';
 import { guideOf } from '../../games/guide';
 
@@ -126,7 +126,7 @@ export const FirstMoveHint = ({ gameId }: { gameId: GameId }) => {
                 <button
                     type="button"
                     onClick={dismiss}
-                    className="shrink-0 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
+                    className="-my-3 -mr-2 inline-flex min-h-11 shrink-0 items-center px-2 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
                 >
                     дальше сам ✕
                 </button>
@@ -135,3 +135,17 @@ export const FirstMoveHint = ({ gameId }: { gameId: GameId }) => {
         </div>
     );
 };
+
+/**
+ * Кнопка продолжения вводного экрана. Прилипает к низу видимой области, пока
+ * правила прокручиваются над ней: кнопка доступна с первого экрана и на телефоне.
+ * `className` — поля и фон под конкретный контейнер (по умолчанию — карточка p-6 / sm:p-8).
+ */
+export const IntroActions = ({
+    children,
+    className = 'bottom-0 -mx-6 -mb-6 px-6 sm:-mx-8 sm:-mb-8 sm:px-8 bg-white dark:bg-gray-800',
+}: { children: ReactNode; className?: string }) => (
+    <div data-intro-actions className={`sticky z-10 mt-4 rounded-b-[inherit] border-t border-gray-200 dark:border-gray-700 py-3 [&_button]:min-h-11 ${className}`}>
+        {children}
+    </div>
+);

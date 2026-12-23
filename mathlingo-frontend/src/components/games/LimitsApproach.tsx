@@ -12,8 +12,10 @@ import { RulesFooter, RulesHelpButton, RulesModal, RulesResumeButton } from './R
 import { math } from '../../utils/mathEngine';
 import { CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, XAxis, YAxis } from 'recharts';
 import Button from '../ui/Button';
-import { FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { FirstMoveSteps, TeachesNote, IntroActions } from './GameGuideParts';
 import PracticeFeedback from './PracticeFeedback';
+import LimitExplorer from '../learning/LimitExplorer';
+import { formatTick, spanOf, ticksAround } from '../../games/axisTicks';
 import { answer, initialAttempt, OPTION_LOOK_CLASS, optionLook, type AttemptState } from '../../games/practiceAttempt';
 
 export interface LimitTask {
@@ -88,6 +90,8 @@ const DIFFICULTY_LABEL: Record<number, string> = {
 
 const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsApproachProps) => {
     const [started, setStarted] = useState(false);
+    // Перед раундами — свободное исследование: не оценивается, пропускается одной кнопкой.
+    const [exploring, setExploring] = useState(false);
     const [roundIndex, setRoundIndex] = useState(0);
     const [currentTier, setCurrentTier] = useState(difficulty);
     const [streak, setStreak] = useState(0);
@@ -203,6 +207,14 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
         </>
     );
 
+    if (!started && exploring) {
+        return (
+            <div className="h-full overflow-y-auto overscroll-contain bg-white dark:bg-gray-900 transition-colors p-4">
+                <LimitExplorer onDone={handleStart} doneLabel="К раундам →" skipLabel="Пропустить и перейти к раундам" />
+            </div>
+        );
+    }
+
     if (!started) {
         // Стартовый экран с правилами: на невысоком экране он длиннее поля игры
         // (контейнер GamePage без прокрутки) — прокручивается сам.
@@ -214,7 +226,9 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
                     </div>
                     <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 transition-colors">Приближение</h2>
                     {rulesText}
-                    <Button onClick={handleStart} fullWidth>Начать</Button>
+                    <IntroActions className="-bottom-4 bg-white dark:bg-gray-900">
+                        <Button onClick={() => setExploring(true)} fullWidth>Начать</Button>
+                    </IntroActions>
                 </div>
             </div>
         );
@@ -274,10 +288,13 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
             {/* Граф приближения */}
             <div className="flex-1 min-h-0 px-2">
                 <ResponsiveContainer width="100%" height="100%">
-                    <ScatterChart margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
+                    <ScatterChart margin={{ top: 18, right: 20, bottom: 10, left: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
-                        <XAxis dataKey="x" type="number" domain={['dataMin', 'dataMax']} tick={{ fontSize: 11 }} />
-                        <YAxis dataKey="y" type="number" tick={{ fontSize: 11 }} />
+                        <XAxis dataKey="x" type="number" domain={['dataMin', 'dataMax']} tick={{ fontSize: 11 }}
+                            ticks={isInfinite ? undefined : ticksAround(points.map((p) => p.x), parseFloat(currentTask.approachX))}
+                            tickFormatter={(v: number) => formatTick(v, spanOf(points.map((p) => p.x)))} />
+                        <YAxis dataKey="y" type="number" tick={{ fontSize: 11 }}
+                            tickFormatter={(v: number) => formatTick(v, spanOf(points.map((p) => p.y)))} />
                         {!isInfinite && (
                             <ReferenceLine
                                 x={parseFloat(currentTask.approachX)}

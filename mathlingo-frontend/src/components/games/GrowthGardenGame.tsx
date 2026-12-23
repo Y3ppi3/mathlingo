@@ -17,7 +17,7 @@ import {
     allBetsPlaced, createRun, deviationFor, placeBet, reveal, starsForRun, totalDeviation,
     type GardenRun,
 } from '../../games/growthGarden/engine';
-import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote, IntroActions } from './GameGuideParts';
 
 export interface GardenRunResult {
     stars: 1 | 2 | 3;
@@ -173,13 +173,15 @@ const GrowthGardenGame = ({
 
                 <TeachesNote gameId="growth_garden" />
 
-                <button
-                    type="button"
-                    onClick={dismissIntro}
-                    className="btn-3d mt-6 w-full bg-feather hover:brightness-105 border-feather-shade text-white focus-visible:ring-feather-light"
-                >
-                    Понятно, к грядке
-                </button>
+                <IntroActions>
+                    <button
+                        type="button"
+                        onClick={dismissIntro}
+                        className="btn-3d w-full bg-feather hover:brightness-105 border-feather-shade text-white focus-visible:ring-feather-light"
+                    >
+                        Понятно, к грядке
+                    </button>
+                </IntroActions>
             </div>
         );
     }
@@ -287,7 +289,7 @@ const GrowthGardenGame = ({
                     onClick={() => setShowIntro(true)}
                     aria-label="Как играть"
                     title="Как играть"
-                    className="w-8 h-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
+                    className="h-11 w-11 sm:h-8 sm:w-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
                 >
                     ?
                 </button>
@@ -386,7 +388,7 @@ const GrowthGardenGame = ({
                                             aria-label={`${plant.name}: удобрить на ${day}-й день`}
                                             disabled={revealed}
                                             onClick={() => handleBet(index, day)}
-                                            className={`h-9 w-9 rounded-xl border-2 text-sm font-extrabold tabular-nums transition-colors ${
+                                            className={`h-11 w-11 rounded-xl border-2 text-sm font-extrabold tabular-nums transition-colors ${
                                                 correct
                                                     ? 'border-feather-shade bg-feather text-white'
                                                     : chosen
@@ -435,7 +437,7 @@ const GrowthGardenGame = ({
                     type="button"
                     disabled={!allBetsPlaced(run)}
                     onClick={handleReveal}
-                    className="btn-3d w-full bg-feather hover:brightness-105 border-feather-shade text-white disabled:opacity-50 focus-visible:ring-feather-light"
+                    className="btn-3d h-11 w-full bg-feather hover:brightness-105 border-feather-shade text-white disabled:opacity-50 focus-visible:ring-feather-light"
                 >
                     {allBetsPlaced(run) ? 'Закопать и ждать ▶' : 'Поставьте удобрение каждому растению'}
                 </button>

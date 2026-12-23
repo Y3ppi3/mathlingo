@@ -1,16 +1,19 @@
 // src/components/games/SlopeField.tsx
 //
 // R4: игра "Наклон" — дифференциальные уравнения первого порядка
-// dy/dx = f(x,y). Ответ — выбор кривой, которая проходит через отмеченную
-// точку старта вдоль поля направлений, а не решение уравнения аналитически —
-// тот же принцип "визуальная интуиция, не ввод формулы", что и в
-// "Приближении"/"Наполнении" (см. LimitsApproach.tsx/SeriesFilling.tsx).
+// dy/dx = f(x,y). Сначала ученик сам прокладывает два шага из точки старта:
+// подставляет точку в уравнение и выбирает наклон отрезка (games/slopeSteps).
+// Потом выбирает кривую, наклон которой всюду совпадает с полем, —
+// аналитически уравнение решать не нужно. Ломаная для выбора не критерий: при
+// крупном шаге она отходит от решения. Очки, как и прежде, только за кривую.
 import { useMemo, useState } from 'react';
 import { RulesFooter, RulesHelpButton, RulesModal, RulesResumeButton } from './RulesModal';
 import { math } from '../../utils/mathEngine';
 import Button from '../ui/Button';
-import { FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { FirstMoveSteps, TeachesNote, IntroActions } from './GameGuideParts';
 import PracticeFeedback from './PracticeFeedback';
+import MathExpr from './MathExpr';
+import { formatSlope, slopeAt, slopeChoices, slopeMismatch, stepFrom, viewBounds, STEP, STEPS, type Point } from '../../games/slopeSteps';
 import { answer, initialAttempt, OPTION_LOOK_CLASS, optionLook, type AttemptState } from '../../games/practiceAttempt';
 
 export interface SlopeFieldTask {
@@ -33,7 +36,6 @@ interface SlopeFieldProps {
 const TOTAL_ROUNDS = 8;
 const POINTS_PER_ROUND = 10;
 const STREAK_TO_LEVEL_UP = 3;
-const HALF_RANGE = 4;
 const GRID_N = 9;
 const VIEW_SIZE = 300;
 const CURVE_SAMPLES = 60;
@@ -121,6 +123,9 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
     const [usedTaskIds, setUsedTaskIds] = useState<Set<string>>(new Set());
     const [currentTask, setCurrentTask] = useState<SlopeFieldTask | null>(null);
     const [attempt, setAttempt] = useState<AttemptState>(initialAttempt);
+    // Шаги по полю: пройденные точки после старта, отвергнутые наклоны текущего шага.
+    const [walked, setWalked] = useState<Point[]>([]);
+    const [wrongSlopes, setWrongSlopes] = useState<number[]>([]);
     const showFeedback = attempt.phase === 'resolved';
 
     const totalRounds = Math.min(TOTAL_ROUNDS, tasksSource.length || TOTAL_ROUNDS);
@@ -137,6 +142,8 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
         const task = pickNextTask(tier, used);
         setCurrentTask(task);
         setAttempt(initialAttempt());
+        setWalked([]);
+        setWrongSlopes([]);
     };
 
     const handleStart = () => {
@@ -151,8 +158,7 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
 
     const bounds: Bounds | null = useMemo(() => {
         if (!currentTask) return null;
-        const [sx, sy] = currentTask.startPoint;
-        return { xMin: sx - HALF_RANGE, xMax: sx + HALF_RANGE, yMin: sy - HALF_RANGE, yMax: sy + HALF_RANGE };
+        return viewBounds(currentTask.startPoint);
     }, [currentTask]);
 
     const ticks = useMemo(() => {
@@ -204,10 +210,11 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
     const rulesText = (
         <>
             <p className="text-sm text-gray-500 dark:text-slate-400 mb-6 transition-colors">
-                Поле направлений показывает, куда «течёт» решение уравнения. Смотрите,
-                куда указывают штрихи из отмеченной точки, и выбирайте кривую, которая
-                действительно идёт вдоль них. {totalRounds} раундов, сложность
-                подстраивается под вас.
+                Поле направлений показывает, куда «течёт» решение уравнения. Сначала
+                сделайте из отмеченной точки {STEPS} шага: подставьте точку в уравнение и
+                выберите наклон отрезка. Потом выберите кривую, наклон которой всюду
+                совпадает с полем: ломаная из шагов — только приближение.
+                {' '}{totalRounds} раундов, сложность подстраивается под вас.
             </p>
             <div className="mb-5 text-left">
                 <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">С чего начать</p>
@@ -228,7 +235,9 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
                     </div>
                     <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 transition-colors">Наклон</h2>
                     {rulesText}
-                    <Button onClick={handleStart} fullWidth>Начать</Button>
+                    <IntroActions className="-bottom-4 bg-white dark:bg-gray-900">
+                        <Button onClick={handleStart} fullWidth>Начать</Button>
+                    </IntroActions>
                 </div>
             </div>
         );
@@ -247,8 +256,37 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
     const showAxisX = bounds.yMin <= 0 && bounds.yMax >= 0;
     const showAxisY = bounds.xMin <= 0 && bounds.xMax >= 0;
 
+    const path: Point[] = [currentTask.startPoint, ...walked];
+    const here = path[path.length - 1];
+    const stepNumber = path.length;
+    // null — шаги пройдены или наклон в точке не определён: пора выбирать кривую.
+    const choices = walked.length < STEPS ? slopeChoices(currentTask.fieldExpression, here) : null;
+    const coords = ([x, y]: Point) => `(${formatSlope(x)}; ${formatSlope(y)})`;
+    const last = walked.length ? { from: path[path.length - 2], to: here } : null;
+    const lastSlope = last ? slopeAt(currentTask.fieldExpression, last.from)! : 0;
+    const wrongSlope = wrongSlopes.at(-1);
+
+    const chooseSlope = (value: number, correct: boolean) => {
+        if (!correct) { setWrongSlopes((w) => [...w, value]); return; }
+        setWalked((w) => [...w, stepFrom(here, slopeAt(currentTask.fieldExpression, here)!)]);
+        setWrongSlopes([]);
+    };
+
+    const stepNote = wrongSlope !== undefined
+        ? `Нет. С наклоном ${formatSlope(wrongSlope)} отрезок ушёл бы в точку ${coords(stepFrom(here, wrongSlope))} — не вдоль штриха. Подставьте x = ${formatSlope(here[0])}, y = ${formatSlope(here[1])} в правую часть ещё раз.`
+        : last
+            ? `Верно: в точке ${coords(last.from)} наклон ${formatSlope(lastSlope)}. За ${formatSlope(STEP)} вправо высота меняется на ${formatSlope(lastSlope * STEP)} — новая точка ${coords(last.to)}.`
+            : '';
+
+    // Неверная кривая: показать точку, где её наклон расходится с уравнением.
+    const wrongCurve = !showFeedback ? attempt.wrong.at(-1) : undefined;
+    const miss = wrongCurve ? slopeMismatch(currentTask.fieldExpression, wrongCurve, currentTask.startPoint) : null;
+    const missNote = miss
+        ? `У этой кривой в точке ${coords([miss.x, miss.y])} наклон ${formatSlope(miss.curveSlope)}, а уравнение требует ${formatSlope(miss.fieldSlope)}.`
+        : '';
+
     return (
-        <div className="h-full flex flex-col bg-white dark:bg-gray-900 transition-colors">
+        <div className="h-full flex flex-col overflow-y-auto overscroll-contain bg-white dark:bg-gray-900 transition-colors">
             {/* Прогресс раунда */}
             <div className="flex-shrink-0 flex items-center justify-between px-4 py-2 text-xs text-gray-400 dark:text-slate-500 transition-colors">
                 <span>Раунд {roundIndex + 1} из {totalRounds}</span>
@@ -277,15 +315,18 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
             {/* Вопрос */}
             <div className="flex-shrink-0 px-4 pt-3 text-center">
                 <p className="text-sm text-gray-500 dark:text-slate-400 mb-1 transition-colors">
-                    y' = {currentTask.fieldExpression}, &nbsp; старт: ({currentTask.startPoint[0]}, {currentTask.startPoint[1]})
+                    <MathExpr expr={currentTask.fieldExpression} lhs="y'" />, &nbsp; старт: {coords(currentTask.startPoint)}
                 </p>
                 <h3 className="text-base font-semibold text-gray-900 dark:text-white transition-colors">
-                    {currentTask.question}
+                    {choices
+                        ? <>Шаг {stepNumber} из {STEPS}: какой наклон в точке <span className="whitespace-nowrap">{coords(here)}</span>?</>
+                        : currentTask.question}
                 </h3>
             </div>
 
             {/* Поле направлений + кандидатные кривые */}
-            <div className="flex-1 min-h-0 flex items-center justify-center px-2 py-1">
+            {/* После ответа график уступает место разбору, чтобы «Дальше» оставалась на экране. */}
+            <div className={`flex-1 ${showFeedback ? 'min-h-[7rem]' : 'min-h-[11rem]'} flex items-center justify-center px-2 py-1`}>
                 <svg
                     viewBox={`0 0 ${VIEW_SIZE} ${VIEW_SIZE}`}
                     className="w-full h-full max-w-[340px] max-h-[340px]"
@@ -300,12 +341,16 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
                     {ticks.map((t, i) => (
                         <line key={i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke="currentColor" className="text-gray-300 dark:text-slate-600" strokeWidth={1.5} strokeLinecap="round" />
                     ))}
-                    {currentTask.options.map((opt, i) => {
-                        // Отвергнутая кривая гаснет сразу; после ответа остаётся только верная.
-                        const dimmed = attempt.wrong.includes(opt) || (showFeedback && opt !== currentTask.correctAnswer);
+                    {/* Кривые-кандидаты — только после шагов: иначе наклон читают по ним. */}
+                    {!choices && currentTask.options.map((opt, i) => {
+                        // Последняя отвергнутая остаётся яркой, пока на ней показано расхождение;
+                        // прежние гаснут, а после ответа остаётся только верная.
+                        const dimmed = (attempt.wrong.includes(opt) && !(miss && opt === wrongCurve))
+                            || (showFeedback && opt !== currentTask.correctAnswer);
                         return (
                             <path
                                 key={opt}
+                                data-testid="slope-curve"
                                 d={curvePaths[i]}
                                 fill="none"
                                 stroke={OPTION_COLORS[i % OPTION_COLORS.length]}
@@ -314,14 +359,90 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
                             />
                         );
                     })}
+                    {walked.length > 0 && (
+                        <polyline
+                            data-testid="slope-path"
+                            points={path.map(([x, y]) => `${toPx(x, bounds).toFixed(1)},${toPy(y, bounds).toFixed(1)}`).join(' ')}
+                            fill="none" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"
+                            className="stroke-gray-800 dark:stroke-white"
+                            // На этапе выбора бледный: это приближение, а не ориентир.
+                            opacity={choices ? 1 : 0.35}
+                        />
+                    )}
+                    {walked.map(([x, y], i) => <circle key={i} cx={toPx(x, bounds)} cy={toPy(y, bounds)} r={4} opacity={choices ? 1 : 0.35} className="fill-gray-800 dark:fill-white" />)}
+                    {miss && (() => {
+                        // Короткий отрезок требуемого наклона поверх отвергнутой кривой.
+                        const half = 0.3 / Math.sqrt(1 + miss.fieldSlope ** 2);
+                        return (
+                            <g data-testid="slope-miss">
+                                <line
+                                    x1={toPx(miss.x - half, bounds)} y1={toPy(miss.y - half * miss.fieldSlope, bounds)}
+                                    x2={toPx(miss.x + half, bounds)} y2={toPy(miss.y + half * miss.fieldSlope, bounds)}
+                                    stroke="#F59E0B" strokeWidth={4} strokeLinecap="round"
+                                />
+                                <circle cx={toPx(miss.x, bounds)} cy={toPy(miss.y, bounds)} r={5} fill="#F59E0B" />
+                            </g>
+                        );
+                    })()}
+                    {choices && wrongSlope !== undefined && (
+                        <line
+                            data-testid="slope-ghost"
+                            x1={toPx(here[0], bounds)} y1={toPy(here[1], bounds)}
+                            x2={toPx(here[0] + STEP, bounds)} y2={toPy(here[1] + wrongSlope * STEP, bounds)}
+                            stroke="#F59E0B" strokeWidth={3} strokeDasharray="6 4"
+                        />
+                    )}
+                    {choices && (
+                        <circle cx={toPx(here[0], bounds)} cy={toPy(here[1], bounds)} r={11} fill="none" strokeWidth={2} className="stroke-brand animate-pulse motion-reduce:animate-none" />
+                    )}
                     <circle cx={startPx} cy={startPy} r={5} fill="#1F2937" className="dark:fill-white" />
                     <circle cx={startPx} cy={startPy} r={8} fill="none" stroke="#1F2937" className="dark:stroke-white" strokeWidth={1.5} opacity={0.4} />
                 </svg>
             </div>
 
+            {/* Что получилось после хода — сразу под графиком. */}
+            <p
+                role="status"
+                data-testid="slope-feedback"
+                className={`flex-shrink-0 px-4 text-center text-sm ${wrongSlope !== undefined || missNote
+                    ? 'text-amber-700 dark:text-amber-300' : 'text-gray-600 dark:text-gray-300'}`}
+            >
+                {!showFeedback && (missNote || stepNote)}
+            </p>
+
+            {choices ? (
+                <div className="flex-shrink-0 px-4 pt-2 pb-4" data-testid="slope-step">
+                    <p className="mb-2 text-center text-xs text-gray-500 dark:text-slate-400">
+                        Подставьте x = {formatSlope(here[0])}, y = {formatSlope(here[1])} в правую часть и выберите наклон отрезка.
+                    </p>
+                    <div className="grid grid-cols-3 gap-2">
+                        {choices.map(({ value, correct }) => (
+                            <button
+                                key={`${stepNumber}:${value}`}
+                                type="button"
+                                data-slope={value}
+                                aria-label={`Наклон ${formatSlope(value)}`}
+                                disabled={wrongSlopes.includes(value)}
+                                onClick={() => chooseSlope(value, correct)}
+                                className="min-h-11 rounded-2xl border-2 border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-base font-bold text-gray-900 dark:text-white [@media(hover:hover)]:hover:border-brand disabled:opacity-40"
+                            >
+                                {formatSlope(value)}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            ) : (
+                <>
+                    {!showFeedback && walked.length > 0 && !missNote && (
+                        <p className="flex-shrink-0 px-4 pt-1 text-center text-xs text-gray-500 dark:text-slate-400">
+                            Путь — только приближение. У какой кривой наклон всюду совпадает с полем?
+                        </p>
+                    )}
             {/* Варианты ответа */}
-            <div className="flex-shrink-0 p-4 grid grid-cols-1 gap-2">
+            <div className="flex-shrink-0 px-4 pt-1 pb-4 grid grid-cols-2 gap-2">
                 {currentTask.options.map((option, i) => {
+                    // После ответа остаётся только верный вариант — место достаётся графику.
+                    if (showFeedback && option !== currentTask.correctAnswer) return null;
                     const look = optionLook(attempt, option, currentTask.correctAnswer);
                     return (
                         <button
@@ -330,8 +451,8 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
                             disabled={look !== 'idle'}
                             aria-pressed={attempt.selected === option}
                             onClick={() => handleAnswer(option)}
-                            style={{ padding: '0.6rem 0.75rem' }}
-                            className={`flex items-center gap-2.5 border-2 rounded-2xl text-sm font-bold transition-colors ${OPTION_LOOK_CLASS[look]}`}
+                            style={{ padding: '0.5rem' }}
+                            className={`flex min-h-11 items-center gap-2.5 border-2 rounded-2xl text-sm font-bold transition-colors ${showFeedback ? 'col-span-2 justify-center' : ''} ${OPTION_LOOK_CLASS[look].replace('hover:border-brand', '[@media(hover:hover)]:hover:border-brand')}`}
                         >
                             <span
                                 className="w-5 h-5 flex-shrink-0 rounded-full flex items-center justify-center text-[11px] font-bold text-white"
@@ -339,11 +460,20 @@ const SlopeField = ({ difficulty = 3, tasksSource, onComplete }: SlopeFieldProps
                             >
                                 {OPTION_LETTERS[i % OPTION_LETTERS.length]}
                             </span>
-                            <span className="truncate">y = {option}</span>
+                            {/* data-option — исходная строка ответа: показ и сравнение разделены. */}
+                            <span className="min-w-0 overflow-x-auto" data-option={option}><MathExpr expr={option} lhs="y" /></span>
                         </button>
                     );
                 })}
             </div>
+
+                </>
+            )}
+            {showFeedback && walked.length > 0 && (
+                <p className="flex-shrink-0 px-4 pb-1 text-center text-xs text-gray-500 dark:text-slate-400" data-testid="slope-exact">
+                    Точное решение проверяют подстановкой в уравнение. Ломаная из {STEPS} шагов — только приближение.
+                </p>
+            )}
 
             <PracticeFeedback attempt={attempt} hints={currentTask.hints} kind="slope" correctAnswer={currentTask.correctAnswer} />
 

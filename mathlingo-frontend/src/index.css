@@ -173,3 +173,10 @@ html[data-style="minimal"] .card-interactive:hover { transform: none; box-shadow
 html[data-style="minimal"] :is(.brand-gradient, .brand-icon-badge) { background-image: none; background-color: rgb(var(--ml-brand, 93 95 239)); }
 html[data-style="minimal"] .btn-3d { border-bottom-width: 0; }
 html[data-style="minimal"] .btn-3d:active { transform: none; }
+
+/* Прилипающая панель с кнопкой (вводные игр, исследования) не должна закрывать то,
+   к чему прокрутили клавиатурой или scrollIntoView: соседний текст получает отступ
+   прокрутки на высоту панели. */
+:has(> [data-intro-actions]) :not([data-intro-actions], [data-intro-actions] *) {
+  scroll-margin-bottom: 5rem;
+}

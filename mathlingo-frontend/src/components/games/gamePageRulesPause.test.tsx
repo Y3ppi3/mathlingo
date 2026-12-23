@@ -75,6 +75,8 @@ describe('«Приближение»: правила посреди раунда
     it('пока правила открыты, график не «приближается»; после закрытия — доходит', () => {
         act(() => root.render(<LimitsApproach tasksSource={[TASK]} difficulty={3} onComplete={() => {}} />));
         act(() => button('Начать')!.click());
+        // Перед раундами — исследование; пропускаем, как сделал бы ученик.
+        act(() => button('Пропустить и перейти к раундам')!.click());
         advance(300);
         expect(text()).toContain('Приближаемся…');
         openRules();
@@ -93,6 +95,8 @@ describe('«Наполнение»: правила посреди раунда',
     it('пока правила открыты, новые члены ряда не раскрываются; после закрытия — с того же места', () => {
         act(() => root.render(<SeriesFilling tasksSource={[TASK]} difficulty={3} onComplete={() => {}} />));
         act(() => button('Начать')!.click());
+        // Перед раундами — исследование; пропускаем, как сделал бы ученик.
+        act(() => button('Пропустить и перейти к раундам')!.click());
         advance(450 * 2);
         expect(shown()).toBe(2);
         openRules();

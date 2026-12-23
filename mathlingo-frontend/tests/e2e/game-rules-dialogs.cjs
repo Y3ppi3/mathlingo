@@ -198,7 +198,7 @@ async function run(width, height, theme) {
                 const gone = !(await page.$('[data-rules-continue]'));
                 r.ok(`${t} R3 закрываются с клавиатуры (Enter)`, gone);
                 // После правил у части игр — пробный пример: пропускаем, дальше смотрим поле.
-                const trialSkip = await page.$('[data-testid$="-trial-skip"]');
+                const trialSkip = await page.$('[data-testid$="-trial-skip"], [data-testid="explorer-done"]');
                 if (trialSkip) { await trialSkip.click(); await sleep(400); }
                 if (name === 'gauss_jordan' && width < 500 && height >= 740) {   // требование — 375×740
                     const g = await page.evaluate(() => {

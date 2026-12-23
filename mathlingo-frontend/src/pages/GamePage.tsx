@@ -7,6 +7,8 @@ import { assignmentContext } from '../games/learningContext';
 import { LogOut, AlertTriangle } from 'lucide-react';
 import Button from '../components/ui/Button';
 import RewardPopup from '../components/adventure/RewardPopup';
+import TransferCheck from '../components/learning/TransferCheck';
+import { TRANSFER_TASKS } from '../games/transferTasks';
 import { mockGameData } from '../utils/gameMockData';
 import {
     fetchActiveGameScenario,
@@ -57,6 +59,8 @@ const GamePage = () => {
     const [loading, setLoading]             = useState(true);
     const [error, setError]                 = useState<string | null>(null);
     const [gameCompleted, setGameCompleted] = useState(false);
+    // Самостоятельная задача после раундов («Приближение», «Наполнение»).
+    const [showTransfer, setShowTransfer] = useState(false);
     const [score, setScore]                 = useState(0);
     const [maxScore, setMaxScore]           = useState(0);
     const [gameInfo, setGameInfo]           = useState<{
@@ -169,6 +173,8 @@ const GamePage = () => {
     const handleReturnToMap = () => (subjectId ? navigate(`/subject/${subjectId}/map`) : goToCatalog(navigate));
     const handleExitClick   = () => setShowExitConfirm(true);
     const handleCancelExit  = () => setShowExitConfirm(false);
+
+    const transferTask = gameId === 'limits-approach' || gameId === 'series-filling' ? TRANSFER_TASKS[gameId] : null;
 
     const renderGame = () => {
         const game = renderGameComponent();
@@ -290,7 +296,7 @@ const GamePage = () => {
                             <button
                                 style={{ padding: '0.375rem' }}
                                 onClick={handleExitClick}
-                                className="flex items-center justify-center w-8 h-8 rounded-xl text-gray-400 dark:text-gray-500 hover:text-cardinal dark:hover:text-cardinal hover:bg-cardinal/10 border-2 border-transparent hover:border-cardinal/30 transition-all"
+                                className="flex items-center justify-center w-11 h-11 -my-1.5 sm:my-0 sm:w-8 sm:h-8 rounded-xl text-gray-400 dark:text-gray-500 hover:text-cardinal dark:hover:text-cardinal hover:bg-cardinal/10 border-2 border-transparent hover:border-cardinal/30 transition-all"
                                 aria-label="Выйти из игры"
                                 title="Выйти из игры"
                             >
@@ -313,12 +319,19 @@ const GamePage = () => {
                                     : t(`game.assignment.reason.${assignmentResult.reason ?? 'other'}` as 'game.assignment.reason.other', { defaultValue: t('game.assignment.reason.other') })}
                             </p>
                         )}
+                        {transferTask && showTransfer ? (
+                            <div className="flex-1 min-h-0 w-full flex overflow-y-auto overscroll-contain">
+                                <TransferCheck task={transferTask} onClose={handleReturnToMap} />
+                            </div>
+                        ) : (
                         <RewardPopup
                             score={score}
                             maxScore={maxScore || 10}
                             rewardPoints={gameInfo?.rewardPoints || 0}
                             onClose={handleReturnToMap}
+                            onTransfer={transferTask ? () => setShowTransfer(true) : undefined}
                         />
+                        )}
                     </div>
                 )}
             </div>

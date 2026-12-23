@@ -182,7 +182,7 @@ const ExposureFrameGame = ({
                         type="button"
                         onClick={() => setShowIntro(true)}
                         aria-label="Как играть"
-                        className="w-6 h-6 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
+                        className="h-11 w-11 -my-2.5 sm:my-0 sm:h-6 sm:w-6 shrink-0 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
                     >
                         ?
                     </button>
@@ -291,17 +291,17 @@ const ExposureFrameGame = ({
 
             {/* Края затвора */}
             {!result && (
-                <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3">
                     {(['open', 'close'] as const).map((edge) => {
                         const minute = edge === 'open' ? run.open : run.close;
                         const label = edge === 'open' ? 'Открыть' : 'Закрыть';
                         return (
-                            <div key={edge} className="p-3 rounded-2xl border-2 border-brand/30 bg-brand/5 flex items-center justify-between">
+                            <div key={edge} className="p-1.5 sm:p-3 rounded-2xl border-2 border-brand/30 bg-brand/5 flex items-center justify-between">
                                 <button
                                     type="button"
                                     aria-label={`${label} затвор раньше`}
                                     onClick={() => nudge(edge, -1)}
-                                    className="btn-3d w-10 h-10 bg-white dark:bg-gray-800 border-brand/40 text-brand dark:text-brand-light text-lg focus-visible:ring-brand-light"
+                                    className="btn-3d w-11 h-11 shrink-0 bg-white dark:bg-gray-800 border-brand/40 text-brand dark:text-brand-light text-lg focus-visible:ring-brand-light"
                                 >
                                     ◀
                                 </button>
@@ -313,7 +313,7 @@ const ExposureFrameGame = ({
                                     type="button"
                                     aria-label={`${label} затвор позже`}
                                     onClick={() => nudge(edge, 1)}
-                                    className="btn-3d w-10 h-10 bg-white dark:bg-gray-800 border-brand/40 text-brand dark:text-brand-light text-lg focus-visible:ring-brand-light"
+                                    className="btn-3d w-11 h-11 shrink-0 bg-white dark:bg-gray-800 border-brand/40 text-brand dark:text-brand-light text-lg focus-visible:ring-brand-light"
                                 >
                                     ▶
                                 </button>

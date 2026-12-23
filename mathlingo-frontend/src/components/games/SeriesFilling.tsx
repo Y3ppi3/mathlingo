@@ -2,18 +2,19 @@
 //
 // R4: игра "Наполнение" (вторая из новых игр — Ряды). Частичные суммы
 // ряда показываются как уровень жидкости в сосуде: растёт с каждым
-// добавленным членом. Если ряд сходится — уровень замедляется и
-// устаканивается ниже края; если расходится — уровень доходит до края
-// и "переливается". Тот же принцип, что в LimitsApproach: визуальное
-// поведение вместо печати формулы, MC-ответ, фиксированные раунды с
-// видимым прогрессом, адаптивная сложность по серии.
+// добавленным членом. Шкала сосуда постоянна и не зависит от ответа: вид
+// сосуда показывает только текущую частичную сумму, а не сходимость. Тот же
+// принцип, что в LimitsApproach: визуальное поведение вместо печати формулы,
+// MC-ответ, фиксированные раунды с видимым прогрессом, адаптивная сложность
+// по серии.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RulesFooter, RulesHelpButton, RulesModal, RulesResumeButton } from './RulesModal';
 import { math } from '../../utils/mathEngine';
 import Button from '../ui/Button';
-import { FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { FirstMoveSteps, TeachesNote, IntroActions } from './GameGuideParts';
 import PracticeFeedback from './PracticeFeedback';
-import { seriesAnswerValue } from '../../games/seriesAnswer';
+import SeriesExplorer from '../learning/SeriesExplorer';
+import { SUM_SCALE } from '../../games/explorers';
 import { answer, initialAttempt, OPTION_LOOK_CLASS, optionLook, type AttemptState } from '../../games/practiceAttempt';
 
 export interface SeriesTask {
@@ -65,6 +66,8 @@ const DIFFICULTY_LABEL: Record<number, string> = {
 
 const SeriesFilling = ({ difficulty = 3, tasksSource, onComplete }: SeriesFillingProps) => {
     const [started, setStarted] = useState(false);
+    // Перед раундами — свободное исследование: не оценивается, пропускается одной кнопкой.
+    const [exploring, setExploring] = useState(false);
     const [roundIndex, setRoundIndex] = useState(0);
     const [currentTier, setCurrentTier] = useState(difficulty);
     const [streak, setStreak] = useState(0);
@@ -126,25 +129,12 @@ const SeriesFilling = ({ difficulty = 3, tasksSource, onComplete }: SeriesFillin
         return buildPartialSums(currentTask.termExpression, TERMS_TO_SHOW);
     }, [currentTask]);
 
-    // Масштаб сосуда: для сходящегося ряда — с запасом над предполагаемым
-    // пределом (видно, что уровень устаканивается НИЖЕ края); для
-    // расходящегося/неопределённого ответа — по факту роста самих сумм
-    // (тогда уровень естественно доходит до края = "переливается").
-    const scale = useMemo(() => {
-        if (!currentTask) return 1;
-        // «π²/6», «ln 2», «0.5»: значение ответа, а не parseFloat — тот видел в
-        // «π²/6» NaN, и сосуд сходящегося ряда рисовался «переливающимся».
-        const parsedAnswer = seriesAnswerValue(currentTask.correctAnswer) ?? NaN;
-        if (!isNaN(parsedAnswer) && isFinite(parsedAnswer) && parsedAnswer !== 0) {
-            return Math.max(Math.abs(parsedAnswer) * 1.6, 0.1);
-        }
-        const maxSum = Math.max(...partialSums.map(s => Math.abs(s)), 0.1);
-        return maxSum;
-    }, [currentTask, partialSums]);
-
+    // Шкала сосуда одна для всех рядов и не зависит от ответа: сходящийся и
+    // расходящийся ряды с одинаковой суммой выглядят одинаково. Сумма за
+    // пределами шкалы остаётся числом, а сосуд помечается «Вне шкалы».
     const currentSum = partialSums[visibleTerms - 1] ?? 0;
-    const fillRatio = Math.min(Math.abs(currentSum) / scale, 1);
-    const isOverflowing = Math.abs(currentSum) >= scale * 0.98;
+    const fillRatio = Math.min(Math.max(currentSum / SUM_SCALE, 0), 1);
+    const outOfScale = currentSum < 0 || currentSum > SUM_SCALE;
 
     const handleAnswer = (option: string) => {
         if (showFeedback || !currentTask) return;
@@ -188,8 +178,9 @@ const SeriesFilling = ({ difficulty = 3, tasksSource, onComplete }: SeriesFillin
     const rulesText = (
         <>
             <p className="text-sm text-gray-500 dark:text-slate-400 mb-6 transition-colors">
-                Смотрите, как растёт сумма ряда — уровень в сосуде. Устаканивается
-                ниже края — ряд сходится; доходит до края — расходится.
+                Уровень в сосуде — текущая частичная сумма: то, что набралось из уже
+                добавленных членов. Где окажется край, зависит от выбранной шкалы.
+                По конечному числу членов нельзя сделать вывод, сходится ли ряд.
                 {' '}{totalRounds} раундов, сложность подстраивается под вас.
             </p>
             <div className="mb-5 text-left">
@@ -199,6 +190,14 @@ const SeriesFilling = ({ difficulty = 3, tasksSource, onComplete }: SeriesFillin
             </div>
         </>
     );
+
+    if (!started && exploring) {
+        return (
+            <div className="h-full overflow-y-auto overscroll-contain bg-white dark:bg-gray-900 transition-colors p-4">
+                <SeriesExplorer onDone={handleStart} doneLabel="К раундам →" skipLabel="Пропустить и перейти к раундам" />
+            </div>
+        );
+    }
 
     if (!started) {
         // Стартовый экран с правилами: на невысоком экране он длиннее поля игры
@@ -211,7 +210,9 @@ const SeriesFilling = ({ difficulty = 3, tasksSource, onComplete }: SeriesFillin
                     </div>
                     <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 transition-colors">Наполнение</h2>
                     {rulesText}
-                    <Button onClick={handleStart} fullWidth>Начать</Button>
+                    <IntroActions className="-bottom-4 bg-white dark:bg-gray-900">
+                        <Button onClick={() => setExploring(true)} fullWidth>Начать</Button>
+                    </IntroActions>
                 </div>
             </div>
         );
@@ -263,36 +264,30 @@ const SeriesFilling = ({ difficulty = 3, tasksSource, onComplete }: SeriesFillin
             </div>
 
             {/* Сосуд */}
-            <div className="flex-1 min-h-0 flex items-center justify-center gap-6 px-4">
-                <div className="relative w-24 h-full max-h-56 border-2 border-gray-300 dark:border-slate-600 rounded-b-2xl rounded-t-md overflow-hidden bg-gray-50 dark:bg-slate-800/50">
+            <div className="flex-1 min-h-0 flex items-center justify-center gap-4 px-4" data-testid="series-vessel">
+                <div className="flex h-full max-h-56 flex-col justify-between text-right text-xs tabular-nums text-gray-500 dark:text-slate-400" aria-hidden="true">
+                    <span>{SUM_SCALE}</span>
+                    <span>0</span>
+                </div>
+                <div
+                    role="img"
+                    aria-label={`Шкала сосуда от 0 до ${SUM_SCALE}`}
+                    className="relative w-24 h-full max-h-56 border-2 border-gray-300 dark:border-slate-600 rounded-b-2xl rounded-t-md overflow-hidden bg-gray-50 dark:bg-slate-800/50"
+                >
                     <div
-                        className={`absolute bottom-0 left-0 right-0 transition-all duration-300 ${
-                            isOverflowing
-                                ? 'bg-gradient-to-t from-cardinal to-fox'
-                                : 'bg-gradient-to-t from-brand to-brand-accent'
-                        }`}
+                        data-testid="series-level"
+                        className="absolute bottom-0 left-0 right-0 transition-all duration-300 bg-gradient-to-t from-brand to-brand-accent"
                         style={{ height: `${fillRatio * 100}%` }}
                     />
-                    {!isOverflowing && (
-                        <div
-                            className="absolute left-0 right-0 border-t-2 border-dashed border-brand/40 dark:border-brand-light/60"
-                            style={{ bottom: `${Math.min(1 / 1.6, 1) * 100}%` }}
-                        />
-                    )}
                 </div>
-                <div className="text-sm text-gray-500 dark:text-slate-400 transition-colors">
+                <div className="w-28 text-sm text-gray-500 dark:text-slate-400 transition-colors">
                     <p className="font-mono text-gray-900 dark:text-white text-base mb-1">
-                        S{visibleTerms || 1} = {currentSum.toFixed(3)}
+                        S{visibleTerms} = {visibleTerms ? currentSum.toFixed(3) : '0'}
                     </p>
-                    {isOverflowing && visibleTerms >= TERMS_TO_SHOW && (
-                        <p className="text-cardinal dark:text-cardinal text-xs font-bold">переливается…</p>
-                    )}
-                    {!isOverflowing && visibleTerms < TERMS_TO_SHOW && (
-                        <p className="text-xs">добавляем члены…</p>
-                    )}
-                    {!isOverflowing && visibleTerms >= TERMS_TO_SHOW && (
-                        <p className="text-xs">к чему стремится сумма?</p>
-                    )}
+                    {outOfScale && <p className="text-xs font-bold text-gray-700 dark:text-slate-200">Вне шкалы</p>}
+                    <p className="text-xs">
+                        {visibleTerms < TERMS_TO_SHOW ? 'добавляем члены…' : `показаны первые ${TERMS_TO_SHOW} членов`}
+                    </p>
                 </div>
             </div>
 

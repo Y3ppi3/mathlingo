@@ -139,7 +139,7 @@ export const RulesHelpButton = ({ onClick, className = '' }: { onClick: () => vo
         onClick={onClick}
         aria-label="Как играть"
         title="Как играть"
-        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-gray-200 dark:border-gray-600 text-xs font-bold text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-light transition-colors ${className}`}
+        className={`inline-flex h-11 w-11 -my-1 sm:my-0 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-full border-2 border-gray-200 dark:border-gray-600 text-xs font-bold text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-light transition-colors ${className}`}
     >
         ?
     </button>

@@ -24,7 +24,7 @@ import {
     movesLeft, scanToken, scansLeft, score, starsForRun,
     type BreachState, type PlayToken,
 } from '../../games/breachEchelon/engine';
-import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote, IntroActions } from './GameGuideParts';
 
 export interface BreachRunResult {
     stars: 0 | 1 | 2 | 3;
@@ -208,36 +208,23 @@ const BreachEchelonGame = ({
 
                 <TeachesNote gameId="breach_echelon" />
 
-                <button
-                    type="button"
-                    onClick={dismissIntro}
-                    className="btn-3d mt-6 w-full bg-feather hover:brightness-105 border-feather-shade text-white focus-visible:ring-feather-light"
-                >
-                    Понятно, начинаем
-                </button>
+                <IntroActions>
+                    <button
+                        type="button"
+                        onClick={dismissIntro}
+                        className="btn-3d w-full bg-feather hover:brightness-105 border-feather-shade text-white focus-visible:ring-feather-light"
+                    >
+                        Понятно, начинаем
+                    </button>
+                </IntroActions>
             </div>
         );
     }
 
     return (
         <div className="space-y-5">
-            {/* «?» возвращает правила. Интро у этой игры — отдельный экран, а не
-                модалка поверх поля, поэтому без кнопки прочитать его второй раз
-                было негде: закрыл — и всё. */}
-            <div className="flex justify-end -mb-2">
-                <button
-                    type="button"
-                    onClick={() => setShowIntro(true)}
-                    aria-label="Как играть"
-                    title="Как играть"
-                    className="w-8 h-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
-                >
-                    ?
-                </button>
-            </div>
-            <FirstMoveHint gameId="breach_echelon" />
             {/* — Шапка: уровень и ресурсы — */}
-            <div className="card-soft p-5">
+            <div className="card-soft p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <div className="text-xs font-bold uppercase tracking-wider text-brand">
@@ -245,14 +232,26 @@ const BreachEchelonGame = ({
                         </div>
                         <h2 className="text-xl font-extrabold text-gray-900 dark:text-white">{level.title}</h2>
                     </div>
-                    {bestAtStart.current > 0 && (
-                        <div className="text-sm font-bold text-bee" title="Ваш лучший результат">
-                            рекорд {starRow(bestAtStart.current)}
-                        </div>
-                    )}
+                    {/* «?» возвращает правила: интро здесь — отдельный экран, без кнопки его не перечитать. */}
+                    <div className="ml-auto flex items-center gap-2">
+                        {bestAtStart.current > 0 && (
+                            <div className="text-sm font-bold text-bee" title="Ваш лучший результат">
+                                рекорд {starRow(bestAtStart.current)}
+                            </div>
+                        )}
+                        <button
+                            type="button"
+                            onClick={() => setShowIntro(true)}
+                            aria-label="Как играть"
+                            title="Как играть"
+                            className="h-11 w-11 sm:h-8 sm:w-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
+                        >
+                            ?
+                        </button>
+                    </div>
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <div className="mt-2 sm:mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
                     <div>
                         <div className="text-xs font-bold text-gray-500 dark:text-gray-400">БУФЕР</div>
                         <div className="mt-1 flex items-center gap-1.5">
@@ -296,9 +295,9 @@ const BreachEchelonGame = ({
                 </div>
             </div>
 
-            <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
+            <div className="grid gap-3 sm:gap-5 lg:grid-cols-[1fr_20rem] lg:items-start">
                 {/* — Живая матрица — */}
-                <div className="card-soft p-5">
+                <div className="card-soft p-4 sm:p-5 lg:col-start-1">
                     <div className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                         Рабочая матрица
                     </div>
@@ -356,8 +355,92 @@ const BreachEchelonGame = ({
                     )}
                 </div>
 
+                {/* — Токены — */}
+                <div className="card-soft p-4 sm:p-5 lg:col-start-1">
+                    <div className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                        Токены операций
+                    </div>
+                    <p data-testid="breach-token-note" className="mt-1 text-xs text-gray-600 dark:text-gray-300">
+                        Нажатие на токен сразу применяет его к матрице и тратит ход из буфера — отмены нет.
+                    </p>
+                    {level.scanLimit > 0 && (
+                        <p data-testid="breach-scan-note" className="mt-1 text-xs text-macaw-shade dark:text-macaw">
+                            ◈ на скрытом токене — скан: вскрывает параметр и не тратит ход. Сканов {level.scanLimit}.
+                        </p>
+                    )}
+                    <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                        {state.tokens.map((token) => {
+                            const usable = canApply(state, token.id);
+                            const scannable = canScan(state, token.id);
+                            const blind = !token.scanned && !token.used;
+                            return (
+                                <div key={token.id} className="relative">
+                                    <button
+                                        type="button"
+                                        disabled={!usable}
+                                        onClick={() => handleApply(token)}
+                                        className={`w-full rounded-2xl border-2 px-3 py-2.5 text-left font-mono text-sm transition-all ${
+                                            token.used
+                                                ? 'border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-600 line-through'
+                                                : blind
+                                                    ? 'border-macaw bg-macaw/10 text-macaw-shade dark:text-macaw hover:bg-macaw/20'
+                                                    : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 hover:border-brand hover:bg-brand/5'
+                                        } ${!usable && !token.used ? 'opacity-50' : ''}`}
+                                    >
+                                        {blind ? (
+                                            <span className="flex items-center gap-2">
+                                                <span className="text-base">{KIND_ICON[token.op.kind]}</span>
+                                                <span className="font-sans font-bold">{KIND_LABEL[token.op.kind]}</span>
+                                                <span className="font-sans text-xs opacity-70">параметр скрыт</span>
+                                            </span>
+                                        ) : (
+                                            formatRowOp(token.op)
+                                        )}
+                                    </button>
+                                    {scannable && (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleScan(token)}
+                                            title="Вскрыть параметр — не тратит ход"
+                                            className="absolute -top-2 -right-2 w-7 h-7 rounded-full border-2 border-macaw-shade bg-macaw text-white text-xs font-bold shadow-sm hover:brightness-105 transition-all"
+                                        >
+                                            ◈
+                                        </button>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    {!finished && (
+                        <div className="mt-5 flex flex-wrap gap-3">
+                            {/* Пока забирать нечего, кнопка нейтрально-серая: жёлтый
+                                фон с полупрозрачностью делал белый текст нечитаемым. */}
+                            <button
+                                type="button"
+                                onClick={handleCashOut}
+                                disabled={done === 0}
+                                className={`btn-3d min-h-11 px-4 text-sm ${
+                                    done === 0
+                                        ? 'bg-gray-100 dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                                        : 'bg-bee hover:brightness-105 border-bee-shade text-white focus-visible:ring-bee'
+                                }`}
+                            >
+                                {done === 0 ? 'Пока нечего забирать' : `Забрать ${score(state)} очков и выйти`}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleRestart}
+                                className="btn-3d min-h-11 px-4 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-sm focus-visible:ring-gray-400"
+                            >
+                                Начать заново
+                            </button>
+                        </div>
+                    )}
+                </div>
+
                 {/* — Цели — */}
-                <div className="card-soft p-5">
+                <div className="card-soft p-4 sm:p-5 lg:col-start-2 lg:row-start-1 lg:row-span-2">
                     <div className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                         Цели · {done} из {level.daemons.length}
                     </div>
@@ -391,89 +474,7 @@ const BreachEchelonGame = ({
                 </div>
             </div>
 
-            {/* — Токены — */}
-            <div className="card-soft p-5">
-                <div className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                    Токены операций
-                </div>
-                <p data-testid="breach-token-note" className="mt-1 text-xs text-gray-600 dark:text-gray-300">
-                    Нажатие на токен сразу применяет его к матрице и тратит ход из буфера — отмены нет.
-                </p>
-                {level.scanLimit > 0 && (
-                    <p data-testid="breach-scan-note" className="mt-1 text-xs text-macaw-shade dark:text-macaw">
-                        ◈ на скрытом токене — скан: вскрывает параметр и не тратит ход. Сканов {level.scanLimit}.
-                    </p>
-                )}
-                <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                    {state.tokens.map((token) => {
-                        const usable = canApply(state, token.id);
-                        const scannable = canScan(state, token.id);
-                        const blind = !token.scanned && !token.used;
-                        return (
-                            <div key={token.id} className="relative">
-                                <button
-                                    type="button"
-                                    disabled={!usable}
-                                    onClick={() => handleApply(token)}
-                                    className={`w-full rounded-2xl border-2 px-3 py-2.5 text-left font-mono text-sm transition-all ${
-                                        token.used
-                                            ? 'border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-600 line-through'
-                                            : blind
-                                                ? 'border-macaw bg-macaw/10 text-macaw-shade dark:text-macaw hover:bg-macaw/20'
-                                                : 'border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 hover:border-brand hover:bg-brand/5'
-                                    } ${!usable && !token.used ? 'opacity-50' : ''}`}
-                                >
-                                    {blind ? (
-                                        <span className="flex items-center gap-2">
-                                            <span className="text-base">{KIND_ICON[token.op.kind]}</span>
-                                            <span className="font-sans font-bold">{KIND_LABEL[token.op.kind]}</span>
-                                            <span className="font-sans text-xs opacity-70">параметр скрыт</span>
-                                        </span>
-                                    ) : (
-                                        formatRowOp(token.op)
-                                    )}
-                                </button>
-                                {scannable && (
-                                    <button
-                                        type="button"
-                                        onClick={() => handleScan(token)}
-                                        title="Вскрыть параметр — не тратит ход"
-                                        className="absolute -top-2 -right-2 w-7 h-7 rounded-full border-2 border-macaw-shade bg-macaw text-white text-xs font-bold shadow-sm hover:brightness-105 transition-all"
-                                    >
-                                        ◈
-                                    </button>
-                                )}
-                            </div>
-                        );
-                    })}
-                </div>
-
-                {!finished && (
-                    <div className="mt-5 flex flex-wrap gap-3">
-                        {/* Пока забирать нечего, кнопка нейтрально-серая: жёлтый
-                            фон с полупрозрачностью делал белый текст нечитаемым. */}
-                        <button
-                            type="button"
-                            onClick={handleCashOut}
-                            disabled={done === 0}
-                            className={`btn-3d text-sm ${
-                                done === 0
-                                    ? 'bg-gray-100 dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-400 dark:text-gray-500 cursor-not-allowed'
-                                    : 'bg-bee hover:brightness-105 border-bee-shade text-white focus-visible:ring-bee'
-                            }`}
-                        >
-                            {done === 0 ? 'Пока нечего забирать' : `Забрать ${score(state)} очков и выйти`}
-                        </button>
-                        <button
-                            type="button"
-                            onClick={handleRestart}
-                            className="btn-3d bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-sm focus-visible:ring-gray-400"
-                        >
-                            Начать заново
-                        </button>
-                    </div>
-                )}
-            </div>
+            <FirstMoveHint gameId="breach_echelon" />
 
             {/* — Итог захода — */}
             {finished && (
