@@ -215,3 +215,40 @@ export const errorCode = (err: unknown): string | undefined => {
     const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
     return detail && typeof detail === 'object' && 'code' in detail ? String((detail as { code: unknown }).code) : undefined;
 };
+
+// --- Измерение результата (ВКР-10) ---
+
+export interface StudyArm {
+    started: number;
+    reached: number;
+    ai_used: number;
+    median_minutes: number | null; // null — дошедших меньше min_group
+    median_days: number | null;
+}
+
+export interface StudyReport {
+    min_group: number;
+    topics: {
+        skill_id: number;
+        skill_name: string;
+        without_ai: StudyArm;
+        with_ai: StudyArm;
+        matched_without_ai: number;
+        matched_with_ai: number;
+        saved_percent: number | null;
+        strata: { correct: number; total: number; level: string | null; without_ai: StudyArm; with_ai: StudyArm }[];
+    }[];
+    excluded: { untracked: number; mixed_access: number };
+    estimates: {
+        skill_id: number;
+        skill_name: string;
+        step: 'diagnostic' | 'practice' | 'recheck';
+        estimate_minutes: number;
+        learners: number;
+        measured_minutes: number | null;
+        ratio: number | null;
+    }[];
+}
+
+export const fetchStudyMetrics = async (): Promise<StudyReport> =>
+    unwrap(adminApi.get('/admin/learning/study-metrics'));

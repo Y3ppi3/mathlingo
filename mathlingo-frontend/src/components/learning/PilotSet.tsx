@@ -13,6 +13,7 @@ import axios from 'axios';
 import { fetchTaskGroup, getPilot, submitTaskAnswer, type PilotSkill, type PilotStep } from '../../api/studentApi';
 import { FeatureUnavailable } from '../../features/flags/FeatureGate';
 import RestrictedAssistantNote from '../../features/assistant/RestrictedAssistantNote';
+import { useLessonTime } from '../../features/lessonTime/useLessonTime';
 import { sanitizeHtml } from '../../utils/sanitizeHtml';
 import LimitExplorer from './LimitExplorer';
 import SeriesExplorer from './SeriesExplorer';
@@ -55,6 +56,8 @@ export default function PilotSet({ mode }: { mode: Mode }) {
     const [sendFailed, setSendFailed] = useState(false);
     const startedAt = useRef(Date.now());
     const request = useRef(0);
+    // Только пока на экране задания: исследование, ответ и разбор входят, итоги — нет.
+    useLessonTime(skillId, mode, view.kind === 'tasks');
 
     const reset = () => {
         setAnswer('');

@@ -5,6 +5,7 @@ import { fetchSkillDiagnostic, submitDiagnostic, DiagnosticData, DiagnosticAnswe
 import { sanitizeHtml } from '../../utils/sanitizeHtml';
 import LevelPicker from './LevelPicker';
 import RestrictedAssistantNote from '../../features/assistant/RestrictedAssistantNote';
+import { useLessonTime } from '../../features/lessonTime/useLessonTime';
 
 // В отличие от TaskSolver — без немедленной обратной связи "верно/неверно"
 // по каждому вопросу (это диагностика, не тренировка) и без начисления
@@ -35,6 +36,7 @@ const DiagnosticSolver = () => {
     }, [skillId]);
 
     const currentTask = diagnostic?.tasks[currentIndex];
+    useLessonTime(diagnostic?.skill_id, 'diagnostic', Boolean(currentTask) && !result && !error);
 
     const goNext = async (answer: string) => {
         if (!diagnostic || !currentTask) return;

@@ -79,11 +79,12 @@ def _with_result(check: dict, min_correct: int) -> dict:
 
 
 def _retry(practice: tuple, check: tuple, failed: dict, failed_at: int, min_correct: int,
-           counted: Optional[set[int]]) -> dict:
+           counted: Optional[set[int]]) -> tuple[dict, Optional[int]]:
     """
     После несданной проверки: снова вся практика, затем проверка заново — и так
     до сдачи. Круги считаются по порядку попыток, отдельно не хранятся.
-    practice и check — (group_id, task_ids, rows).
+    practice и check — (group_id, task_ids, rows). Второе значение — попытка, на
+    которой проверка сдана (или None).
     """
     attempt = 2
     while True:
@@ -94,9 +95,20 @@ def _retry(practice: tuple, check: tuple, failed: dict, failed_at: int, min_corr
             again, again_at = _pass_through(*check, after=repeated_at, counted=counted)
         again = _with_result(again, min_correct)
         if again["passed"] is not False:
-            return {"attempt": attempt, "previous": {"correct": failed["correct"], "total": failed["total"]},
-                    "practice": repeat, "recheck": again}
+            return ({"attempt": attempt, "previous": {"correct": failed["correct"], "total": failed["total"]},
+                     "practice": repeat, "recheck": again}, again_at if again["passed"] else None)
         failed, failed_at, attempt = again, again_at, attempt + 1
+
+
+def passing_attempt(db: Session, user_id: int, entry: CatalogSkill) -> Optional[int]:
+    """Попытка, которой ученик впервые сдал проверку темы, с первого раза или при пересдаче."""
+    check = (entry.recheck_group_id, *_set_answers(db, user_id, entry.recheck_group_id))
+    first, finished_at = _pass_through(*check)
+    result = _with_result(first, entry.min_correct)
+    if result["passed"] is not False:
+        return finished_at if result["passed"] else None
+    practice = (entry.practice_group_id, *_set_answers(db, user_id, entry.practice_group_id))
+    return _retry(practice, check, result, finished_at, entry.min_correct, None)[1]
 
 
 def _meta(db: Session, skill: Skill, entry: CatalogSkill, requires: list[int]) -> dict:
@@ -139,7 +151,7 @@ def overview(db: Session, user: User, counted: Optional[set[int]] = None) -> dic
         }
         retry = None
         if steps["recheck"]["passed"] is False:
-            retry = _retry(practice, check, steps["recheck"], finished_at, entry.min_correct, counted)
+            retry, _ = _retry(practice, check, steps["recheck"], finished_at, entry.min_correct, counted)
         skills.append({
             "skill_id": skill.id, "subject_id": subject.id, "subject_name": subject.name,
             "code": skill.code, "name": skill.name, "requires": requires,

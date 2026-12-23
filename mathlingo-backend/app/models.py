@@ -1569,6 +1569,28 @@ class Notification(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 
+class LessonVisit(Base):
+    """
+    Одно открытие занятия темы и сколько активного времени ученик в нём провёл
+    (ВКР-10, docs/MEASUREMENT.md). Время присылает клиент, сервер не даёт ему
+    превысить прошедшее по своим часам.
+    """
+    __tablename__ = "lesson_visits"
+    __table_args__ = (UniqueConstraint("user_id", "visit_id", name="uq_lesson_visits_user_visit"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    skill_id = Column(Integer, ForeignKey("skills.id", ondelete="CASCADE"), nullable=False, index=True)
+    step = Column(String(12), nullable=False)  # diagnostic | practice | recheck
+    visit_id = Column(String(36), nullable=False)  # задаёт клиент: повторная отправка не плодит строк
+    active_ms = Column(Integer, nullable=False, default=0)
+    # Обе отметки ставит только сервер (app/services/lesson_time.py).
+    ai_available = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    ai_used = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    started_at = Column(DateTime, nullable=False)
+    last_seen_at = Column(DateTime, nullable=False)
+
+
 class NotificationPreference(Base):
     __tablename__ = "notification_preferences"
 

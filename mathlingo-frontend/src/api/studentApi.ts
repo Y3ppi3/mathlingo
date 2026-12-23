@@ -1081,4 +1081,11 @@ export interface PilotOverview {
     skills: PilotSkill[];
 }
 
+export type LessonStep = 'diagnostic' | 'practice' | 'recheck';
+
+// Активное время открытого занятия — нарастающим итогом (ВКР-10).
+export const sendLessonTime = async (body: { visit_id: string; skill_id: number; step: LessonStep; active_ms: number }) => {
+    await api.post('/api/learning/lesson-time', body);
+};
+
 export const getPilot = async (): Promise<PilotOverview> => (await api.get('/api/learning/pilot')).data;

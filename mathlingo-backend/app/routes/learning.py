@@ -5,6 +5,7 @@
   ученик  GET  /api/learning/route         маршрут с запасными вариантами
           GET  /api/learning/assignments   мои назначения и их выполнение
           GET  /api/learning/pilot         пилот по производным (флаг adaptive_learning)
+          POST /api/learning/lesson-time   активное время открытого занятия (ВКР-10)
 
   админка /admin/learning/…                игры, карты, группы, назначения,
                                            профили учеников, сводка
@@ -17,7 +18,7 @@ superadmin/content_manager; группы и назначения — superadmin/
 from datetime import datetime, timezone
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -25,11 +26,11 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user, require_role
 from app.database import get_db
 from app.models import (
-    Admin, Assignment, AssignmentProgress, Attempt, GameScenario, GameSetting, LearningMap,
+    Admin, Assignment, AssignmentProgress, Attempt, CatalogSkill, GameScenario, GameSetting, LearningMap,
     LearningMapVersion, MasteryState, Skill, StudentGroup, StudentGroupMember, User, UserGameProgress,
 )
 from app.routes.game_scenarios import _invalidate_active_scenario_cache
-from app.services import builtin_scenarios, game_catalog, game_registry, learning, pilot
+from app.services import builtin_scenarios, game_catalog, game_registry, learning, lesson_time, pilot, rate_limit, study_metrics
 from app.services.feature_flags import require_any_feature
 
 student_router = APIRouter(prefix="/api/learning", tags=["learning"])
@@ -58,6 +59,33 @@ def my_assignments(db: Session = Depends(get_db), user: User = Depends(get_curre
 @student_router.get("/pilot", dependencies=[Depends(require_any_feature("adaptive_learning", "onboarding"))])
 def my_pilot(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return pilot.overview(db, user)
+
+
+class LessonTimeBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    visit_id: str = Field(pattern=r"^[A-Za-z0-9-]{8,36}$")
+    skill_id: int
+    step: Literal["diagnostic", "practice", "recheck"]
+    active_ms: int = Field(ge=0, le=86_400_000)
+
+
+@student_router.post("/lesson-time", dependencies=[Depends(require_any_feature("adaptive_learning", "onboarding"))])
+def lesson_time_report(body: LessonTimeBody, request: Request, db: Session = Depends(get_db),
+                       user: User = Depends(get_current_user)):
+    rate_limit.check(request, [(rate_limit.LESSON_TIME_PER_ACCOUNT, str(user.id))])
+    published = db.query(CatalogSkill.skill_id).filter(
+        CatalogSkill.skill_id == body.skill_id, CatalogSkill.published_at.isnot(None)).first()
+    if published is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Тема не входит в каталог")
+    counted = lesson_time.record(db, user, body.visit_id, body.skill_id, body.step, body.active_ms)
+    if counted is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Этот идентификатор занят другим занятием")
+    return {"active_ms": counted}
+
+
+@router.get("/study-metrics")
+def study_report(db: Session = Depends(get_db), admin: Admin = Depends(CAN_MANAGE_CONTENT)):
+    return study_metrics.report(db)
 
 
 # ===========================================================================
