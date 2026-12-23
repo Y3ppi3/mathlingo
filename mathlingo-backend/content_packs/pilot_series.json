@@ -1,0 +1,194 @@
+{
+  "subject": {
+    "code": "series",
+    "name": "Ряды",
+    "order": 30,
+    "description": "Бесконечные суммы: сходимость, признаки, остаток ряда."
+  },
+  "skills": [
+    {
+      "code": "partial_sums",
+      "name": "Частичные суммы и сходимость",
+      "order": 10,
+      "meta": {
+        "prerequisites": [
+          "сложение дробей",
+          "предел последовательности 1/n",
+          "разложение 1/(k(k+1)) = 1/k − 1/(k+1)"
+        ],
+        "course": {
+          "title": "ИТМО · модуль «Математика», базовый трек по математическому анализу",
+          "section": "тема «Ряды» (треки 2 и 3), с. 2 описания модуля",
+          "url": "https://edu.itmo.ru/files/700"
+        },
+        "criterion": "оба задания повторной проверки верны с первого ответа",
+        "min_correct": 2,
+        "minutes": 25,
+        "explorer": "series"
+      },
+      "tasks": [
+        {
+          "set": "diagnostic",
+          "subtype": "partial",
+          "title": "Диагностика · частичная сумма",
+          "content": "Ряд 1 + 2 + 3 + 4 + … . Чему равна частичная сумма S₃?",
+          "answer_type": "single_answer",
+          "correct_answer": "6",
+          "level": "basic",
+          "seconds": 60,
+          "check": {
+            "ask": "partial",
+            "term": "n",
+            "n": 3
+          }
+        },
+        {
+          "set": "diagnostic",
+          "subtype": "geometric",
+          "title": "Диагностика · сумма дробей",
+          "content": "Ряд 1/2 + 1/4 + 1/8 + 1/16 + … . Чему равна частичная сумма S₃?",
+          "answer_type": "multiple_choice",
+          "options": [
+            "7/8",
+            "3/4",
+            "1",
+            "1/8"
+          ],
+          "correct_answer": "0",
+          "level": "basic",
+          "seconds": 90,
+          "check": {
+            "ask": "partial",
+            "term": "1/2**n",
+            "n": 3
+          }
+        },
+        {
+          "set": "diagnostic",
+          "subtype": "term_test",
+          "title": "Диагностика · члены стремятся к нулю",
+          "content": "Члены ряда стремятся к нулю. Что из этого следует для самого ряда?",
+          "answer_type": "multiple_choice",
+          "options": [
+            "ряд сходится",
+            "ряд расходится",
+            "ничего: ряд может и сходиться, и расходиться",
+            "сумма ряда равна нулю"
+          ],
+          "correct_answer": "2",
+          "level": "standard",
+          "seconds": 90,
+          "check": {
+            "ask": "concept"
+          }
+        },
+        {
+          "set": "practice",
+          "subtype": "partial",
+          "title": "Практика 1 · по частичным суммам",
+          "content": "Частичные суммы ряда равны Sₙ = 3 − 2/n. Чему равна сумма ряда?",
+          "answer_type": "multiple_choice",
+          "options": [
+            "1",
+            "2",
+            "3",
+            "ряд расходится"
+          ],
+          "correct_answer": "2",
+          "level": "basic",
+          "seconds": 90,
+          "check": {
+            "ask": "limit_of_partial",
+            "partial": "3 - 2/n",
+            "value": "3"
+          },
+          "explanation": "сумма ряда — это предел частичных сумм. Дробь 2/n стремится к нулю, поэтому Sₙ → 3."
+        },
+        {
+          "set": "practice",
+          "subtype": "telescoping",
+          "title": "Практика 2 · сокращающийся ряд",
+          "content": "Чему равна сумма ряда Σ 1/((2n − 1)(2n + 1)), n от 1?",
+          "answer_type": "multiple_choice",
+          "options": [
+            "1",
+            "1/2",
+            "1/3",
+            "ряд расходится"
+          ],
+          "correct_answer": "1",
+          "level": "standard",
+          "seconds": 180,
+          "check": {
+            "ask": "sum",
+            "term": "1/((2*n - 1)*(2*n + 1))",
+            "value": "1/2"
+          },
+          "explanation": "член равен половине разности 1/(2n − 1) − 1/(2n + 1). Соседние дроби сокращаются: Sₙ = 1/2 · (1 − 1/(2n + 1)) → 1/2."
+        },
+        {
+          "set": "practice",
+          "subtype": "term_test",
+          "title": "Практика 3 · куда стремятся члены",
+          "content": "Что можно сказать о ряде Σ n/(2n + 1)?",
+          "answer_type": "multiple_choice",
+          "options": [
+            "расходится",
+            "сходится к 1/2",
+            "сходится к 1",
+            "сходится к 0"
+          ],
+          "correct_answer": "0",
+          "level": "standard",
+          "seconds": 120,
+          "check": {
+            "ask": "diverges",
+            "term": "n/(2*n + 1)"
+          },
+          "explanation": "члены стремятся не к нулю, а к 1/2: каждое слагаемое добавляет почти половину, и частичные суммы растут без предела."
+        },
+        {
+          "set": "recheck",
+          "subtype": "telescoping",
+          "title": "Проверка 1 · новый ряд",
+          "content": "Чему равна сумма ряда Σ 1/((n + 4)(n + 5)), n от 1?",
+          "answer_type": "multiple_choice",
+          "options": [
+            "1/5",
+            "1/4",
+            "1",
+            "ряд расходится"
+          ],
+          "correct_answer": "0",
+          "level": "standard",
+          "seconds": 180,
+          "check": {
+            "ask": "sum",
+            "term": "1/((n + 4)*(n + 5))",
+            "value": "1/5"
+          }
+        },
+        {
+          "set": "recheck",
+          "subtype": "term_test",
+          "title": "Проверка 2 · сходимость",
+          "content": "Что можно сказать о ряде Σ 1/(n + 10), n от 1?",
+          "answer_type": "multiple_choice",
+          "options": [
+            "расходится",
+            "сходится к 1/10",
+            "сходится к 1",
+            "сходится, потому что члены стремятся к нулю"
+          ],
+          "correct_answer": "0",
+          "level": "standard",
+          "seconds": 150,
+          "check": {
+            "ask": "diverges",
+            "term": "1/(n + 10)"
+          }
+        }
+      ]
+    }
+  ]
+}

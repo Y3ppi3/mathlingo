@@ -37,7 +37,8 @@ def test_registration_flag_enforced_server_side(client, admin):
     set_flag(client, admin, "registration", False, confirm=True, reason="r")
     r = client.post("/api/register/", json={"username": "new", "email": "n@example.com", "password": "password123"})
     assert r.status_code == 403 and r.json()["detail"]["code"] == "registration_closed"
-    assert client.get("/api/public/status").json() == {"maintenance": False, "registration": False}
+    assert client.get("/api/public/status").json() == {"maintenance": False, "registration": False,
+                                                     "teacher_registration": False}
 
 
 def test_leaderboard_and_tutors_flags(client, admin, user):
@@ -129,7 +130,7 @@ def test_precedence_is_deterministic_global_on_wins(client, admin, user):
 def test_public_endpoints_do_not_leak_admin_configuration(client, admin, user):
     set_flag(client, admin, "tutors", False, rules={"users": [user.id], "roles": ["teacher"]}, reason="секретная причина")
     pub = client.get("/api/public/status")
-    assert pub.json() == {"maintenance": False, "registration": True}
+    assert pub.json() == {"maintenance": False, "registration": True, "teacher_registration": False}
     mine = client.get("/api/features", headers=uh(user)).json()
     assert all(isinstance(v, bool) for v in mine.values())       # только итоговые значения
     assert not {"ai_content", "ai_playground"} & set(mine)       # флаги сотрудников ученику не видны

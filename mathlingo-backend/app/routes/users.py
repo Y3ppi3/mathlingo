@@ -7,7 +7,7 @@ from app.appearance import AppearanceIn
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.database import get_db
-from app.models import User
+from app.models import User, UserRole
 from app.schemas import UserLogin, UserCreate, UserLevelUpdate
 from app.auth import (
     USER_COOKIE, create_access_token, get_current_user, hash_password, revoke_token,
@@ -64,6 +64,12 @@ def register_user(user: UserCreate, request: Request, response: Response, db: Se
                                                      "message": "Регистрация временно закрыта"})
     rate_limit.check(request, [(rate_limit.REGISTER_PER_IP, rate_limit.client_ip(request))])
 
+    # Пока флаг выключен, роль преподавателя не выдаётся — и регистрация не
+    # превращается молча в ученическую.
+    if user.role == "teacher" and not feature_flags.is_enabled(db, "teacher_accounts"):
+        raise HTTPException(status_code=403, detail={"code": "teacher_registration_closed",
+                                                     "message": "Регистрация преподавателей пока закрыта"})
+
     existing_user = db.query(User).filter(User.email == user.email).first()
     if existing_user:
         # Раскрывает факт регистрации email. Осознанный компромисс: без
@@ -81,6 +87,9 @@ def register_user(user: UserCreate, request: Request, response: Response, db: Se
         created_at=datetime.utcnow()
     )
     db.add(new_user)
+    if user.role != "student":
+        db.flush()
+        db.add(UserRole(user_id=new_user.id, role=user.role))
     db.commit()
     db.refresh(new_user)
 

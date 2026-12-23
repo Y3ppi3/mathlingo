@@ -8,6 +8,7 @@ R4: сброс пароля. Токен одноразовый и живёт в 
 import hashlib
 import logging
 import secrets
+import threading
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -76,7 +77,7 @@ def request_reset(
     cache.get_client().setex(_token_key(token), RESET_TOKEN_TTL, str(user.id))
 
     reset_link = f"{frontend_base_url}/reset-password?token={token}"
-    provider.send(
+    letter = dict(
         to=user.email,
         subject="Восстановление пароля MathLingo",
         body=(
@@ -86,6 +87,20 @@ def request_reset(
             f"Если вы не запрашивали сброс пароля — просто проигнорируйте это письмо."
         ),
     )
+
+    # Ни ошибка отправки, ни её длительность не должны отличать зарегистрированный
+    # адрес от незнакомого.
+    if getattr(provider, "background", False):
+        threading.Thread(target=_deliver, args=(provider, letter), daemon=True).start()
+    else:
+        _deliver(provider, letter)
+
+
+def _deliver(provider: EmailProvider, letter: dict) -> None:
+    try:
+        provider.send(**letter)
+    except Exception as e:  # noqa: BLE001 — текст письма (в нём ссылка) в лог не идёт
+        logger.warning("password_reset_email_failed error=%s", type(e).__name__)
 
 
 def confirm_reset(db: Session, token: str, new_password: str) -> bool:

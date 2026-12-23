@@ -5,6 +5,7 @@
 (R4), см. docs/roadmap/product-technical-plan.md.
 """
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -48,7 +49,7 @@ def get_task_group_data(
     # Только опубликованный контент — черновики/на проверке ученику не видны.
     tasks = db.query(Task).filter(
         Task.task_group_id == group_id, Task.status == "published"
-    ).all()
+    ).order_by(Task.id).all()
 
     return {
         "id": task_group.id,
@@ -97,13 +98,25 @@ def submit_answer(
     if task.status != "published":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Задание недоступно для решения")
 
+    explanation = task.description or ""
+    if not explanation.startswith(Task.EXPLANATION_PREFIX):
+        explanation = None
+    # Разбор приходит в ответе на первую же попытку, поэтому любая следующая по
+    # этому заданию — не самостоятельная. Решает сервер, а не клиент.
+    after_explanation = explanation is not None and db.query(Attempt.id).filter(
+        Attempt.user_id == current_user.id,
+        or_(and_(Attempt.content_type == "task", Attempt.content_id == task.id), Attempt.task_id == task.id),
+    ).first() is not None
+
     is_correct = _is_answer_correct(task, body.answer)
-    points = task.reward_points if is_correct else 0
+    points = task.reward_points if is_correct and not after_explanation else 0
 
     db.add(Attempt(
         user_id=current_user.id,
         content_type="task",
         content_id=task.id,
+        task_id=task.id,
+        after_explanation=after_explanation,
         skill_id=task.skill_id,
         is_correct=is_correct,
         time_spent_ms=body.time_spent_ms,
@@ -141,7 +154,7 @@ def submit_answer(
     return TaskSubmissionResponse(
         isCorrect=is_correct,
         points=points,
-        feedback=None if is_correct else "Попробуйте ещё раз",
+        feedback=explanation or (None if is_correct else "Попробуйте ещё раз"),
     )
 
 
@@ -233,6 +246,7 @@ def submit_diagnostic(
             user_id=current_user.id,
             content_type="diagnostic",
             content_id=diagnostic.id,
+            task_id=task.id,
             skill_id=diagnostic.skill_id,
             is_correct=is_correct,
             time_spent_ms=item.time_spent_ms,

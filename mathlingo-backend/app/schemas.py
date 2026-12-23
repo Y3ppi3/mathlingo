@@ -114,6 +114,9 @@ class UserCreate(BaseModel):
     username: Username
     email: EmailStr
     password: NewPassword
+    # Самостоятельно можно выбрать только эти две роли; представителя вуза
+    # назначает сотрудник.
+    role: Literal["student", "teacher"] = "student"
 
 
 # Схема для ответа пользователю (без пароля)

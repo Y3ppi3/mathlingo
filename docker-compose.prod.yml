@@ -74,6 +74,14 @@ services:
       # раздел «Искусственный интеллект» работает только на чтение.
       AI_SECRETS_KEYS: ${AI_SECRETS_KEYS:-}
       ADMIN_MFA_REQUIRED_ROLES: ${ADMIN_MFA_REQUIRED_ROLES:-}
+      # Письма: адрес сайта для ссылок и SMTP (docs/ROLES.md). Без SMTP_HOST не отправляются.
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_SECURITY: ${SMTP_SECURITY:-}
       WORKER_SCHEMA_WAIT_S: ${WORKER_SCHEMA_WAIT_S:-600}
     security_opt:
       - no-new-privileges:true

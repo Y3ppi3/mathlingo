@@ -51,6 +51,14 @@ services:
       # заходить с телефона по http://<IP>:5173. В production НЕ задавать
       # (по умолчанию APP_ENV=production, кука Secure/strict).
       APP_ENV: local
+      # Письма: сброс пароля и приглашения (docs/ROLES.md). Без SMTP_HOST не отправляются.
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5173}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_SECURITY: ${SMTP_SECURITY:-}
     ports:
       - "8000:8000"
     volumes:

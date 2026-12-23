@@ -59,6 +59,11 @@ ADMIN_MFA_PER_ACCOUNT = Limit("admin_mfa:acct", _env_int("RL_ADMIN_MFA_PER_ACCOU
 ADMIN_MFA_PER_IP = Limit("admin_mfa:ip", _env_int("RL_ADMIN_MFA_PER_IP", 20), 15 * 60)
 REGISTER_PER_IP = Limit("register:ip", _env_int("RL_REGISTER_PER_IP", 10), 60 * 60)
 RESET_REQUEST_PER_IP = Limit("reset_request:ip", _env_int("RL_RESET_REQUEST_PER_IP", 10), 60 * 60)
+INVITE_PER_ACCOUNT = Limit("invite:acct", _env_int("RL_INVITE_PER_ACCOUNT", 30), 10 * 60)
+# Письма-приглашения: по числу писем у преподавателя и на один адрес от всех.
+INVITE_EMAIL_PER_TEACHER = Limit("invite_mail:acct", _env_int("RL_INVITE_EMAIL_PER_TEACHER", 50), 24 * 60 * 60)
+ROSTER_EMAIL_PER_TEACHER = Limit("roster_mail:acct", _env_int("RL_ROSTER_EMAIL_PER_TEACHER", 400), 24 * 60 * 60)
+INVITE_EMAIL_PER_ADDRESS = Limit("invite_mail:to", _env_int("RL_INVITE_EMAIL_PER_ADDRESS", 3), 24 * 60 * 60)
 RESET_CONFIRM_PER_IP = Limit("reset_confirm:ip", _env_int("RL_RESET_CONFIRM_PER_IP", 20), 60 * 60)
 PAYMENT_PER_ACCOUNT = Limit("payment:acct", _env_int("RL_PAYMENT_PER_ACCOUNT", 10), 60 * 60)
 # Подсказки Чубзика: 4 уровня на задание; 60 за 10 минут — с запасом для

@@ -113,7 +113,8 @@ def my_features(db: Session = Depends(get_db), current_user: User = Depends(get_
 def public_status(db: Session = Depends(get_db)):
     """Без авторизации: режим обслуживания и открыта ли регистрация. Никаких деталей системы."""
     return {"maintenance": feature_flags.is_enabled(db, "maintenance_mode"),
-            "registration": feature_flags.is_enabled(db, "registration")}
+            "registration": feature_flags.is_enabled(db, "registration"),
+            "teacher_registration": feature_flags.is_enabled(db, "teacher_accounts")}
 
 
 # ================================================================== feedback

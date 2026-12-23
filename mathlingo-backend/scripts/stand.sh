@@ -4,7 +4,7 @@
 # Всё слушает только 127.0.0.1; данные, логи и секреты — в STAND_DIR.
 # Код запускается из КОПИИ бэкенда без .env: рабочий DATABASE_URL недостижим.
 #
-#   scripts/stand.sh up | down | status | logs
+#   scripts/stand.sh up | down | status | logs | pilot
 #
 # Переменные (все необязательные):
 #   STAND_DIR     каталог стенда (по умолчанию ${TMPDIR:-/tmp}/mathlingo-stand)
@@ -158,7 +158,12 @@ case "$cmd" in
         [ -f "$ST/pg/PG_VERSION" ] && { pg_ctl_stand -m fast stop >/dev/null 2>&1 || true; }
         busy=""; for p in "$API_PORT" "$REDIS_PORT" "$PG_PORT"; do port_free "$p" || busy="$busy $p"; done
         [ -z "$busy" ] && echo "стенд остановлен, порты свободны" || { echo "заняты порты:$busy"; exit 1; } ;;
+    pilot)
+        # Учебный набор пилота: в базу стенда, повторный запуск ничего не добавляет.
+        sync_code
+        (cd "$ST/backend" && PGPASSWORD="$PG_PASS" "$PY" scripts/load_pilot_content.py --apply \
+            --database-url "postgresql://mathlingo@127.0.0.1:${PG_PORT}/mathlingo") ;;
     status) check ;;
     logs) tail -n 20 "$ST"/logs/{api,worker,migrate}.log ;;
-    *) echo "usage: $0 up|down|status|logs"; exit 2 ;;
+    *) echo "usage: $0 up|down|status|logs|pilot"; exit 2 ;;
 esac

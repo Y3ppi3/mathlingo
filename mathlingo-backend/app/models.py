@@ -126,6 +126,9 @@ class Task(Base):
     # игнорируются); настоящая математическая эквивалентность — отдельный
     # detereministic-checker в AI-конвейере, не эта проверка.
     ANSWER_TYPES = ("single_answer", "multiple_choice")
+    # description с этим началом — объяснение для ученика: submit-answer вернёт
+    # его после ответа. Прочие описания остаются служебными.
+    EXPLANATION_PREFIX = "Объяснение: "
 
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String, index=True, nullable=False)
@@ -198,6 +201,12 @@ class Attempt(Base):
     hints_used = Column(Integer, nullable=False, default=0)
     source = Column(String, nullable=False, default="manual")
     created_at = Column(DateTime, default=datetime.utcnow)
+    # Задание, на которое отвечали, когда content_id указывает не на него
+    # (диагностика). У строк до этой колонки пусто: связи для них нет.
+    task_id = Column(Integer, ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True)
+    # Повторный ответ на задание с объяснением: разбор уже показан, поэтому в
+    # освоение такая попытка не идёт. Ставит только сервер.
+    after_explanation = Column(Boolean, nullable=False, default=False, server_default=sa_false())
 
     user = relationship("User")
     skill = relationship("Skill")
@@ -990,6 +999,188 @@ class StudentGroupMember(Base):
 
     group = relationship("StudentGroup")
     user = relationship("User")
+
+
+# ---------------------------------------------------------------------------
+# Роли и группы преподавателей (docs/ROLES.md, ВКР-02). Только новые таблицы:
+# существующие запросы их не читают, а обращения к ним закрыты флагом
+# teacher_accounts — код не ломается на базе, где миграция ещё не применена.
+# ---------------------------------------------------------------------------
+
+class UserRole(Base):
+    """Роль пользователя, отличная от ученика. Нет строки — ученик."""
+    __tablename__ = "user_roles"
+
+    ROLES = ("teacher", "university")
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    role = Column(String(16), nullable=False)
+    assigned_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    # NULL — выбрал сам при регистрации.
+    assigned_by_admin_id = Column(Integer, ForeignKey("admins.id", ondelete="SET NULL"), nullable=True)
+
+
+class GroupOwner(Base):
+    """Преподаватель, которому принадлежит группа. Группы без строки ведут сотрудники."""
+    __tablename__ = "group_owners"
+
+    group_id = Column(Integer, ForeignKey("student_groups.id", ondelete="CASCADE"), primary_key=True)
+    teacher_user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class GroupInvite(Base):
+    """Приглашение в группу по ссылке. Хранится только хеш кода."""
+    __tablename__ = "group_invites"
+
+    id = Column(Integer, primary_key=True, index=True)
+    group_id = Column(Integer, ForeignKey("student_groups.id", ondelete="CASCADE"), nullable=False, index=True)
+    code_hash = Column(String(64), nullable=False, unique=True)
+    created_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    revoked_at = Column(DateTime, nullable=True)
+
+
+class AssignmentAuthor(Base):
+    """Преподаватель-автор назначения (assignments.created_by_admin_id — только для сотрудников)."""
+    __tablename__ = "assignment_authors"
+
+    assignment_id = Column(Integer, ForeignKey("assignments.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+
+
+class Organization(Base):
+    """Вуз и его представитель. Преподаватель принимает приглашение вуза или его подключает сотрудник."""
+    __tablename__ = "organizations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(200), nullable=False)
+    representative_user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class OrganizationTeacher(Base):
+    """Преподаватель подключён не более чем к одной организации."""
+    __tablename__ = "organization_teachers"
+
+    teacher_user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class OrganizationSubscription(Base):
+    """
+    Подписка вуза (ВКР-15): заявка представителя и её активация сотрудником.
+    Платежа платформа не принимает (ВКР-08) — document называет основание.
+    """
+    __tablename__ = "organization_subscriptions"
+
+    STATUSES = ("requested", "active", "cancelled")
+    TERMS = (1, 3, 6, 12)
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    status = Column(String(12), nullable=False, default="requested")
+    seats = Column(Integer, nullable=False)
+    months = Column(Integer, nullable=False)
+    requested_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    requested_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    starts_on = Column(Date, nullable=True)
+    ends_on = Column(Date, nullable=True)  # включительно
+    document = Column(String(120), nullable=True)
+    activated_by_admin_id = Column(Integer, ForeignKey("admins.id", ondelete="SET NULL"), nullable=True)
+    activated_at = Column(DateTime, nullable=True)
+    cancelled_at = Column(DateTime, nullable=True)
+
+
+class OrganizationInvite(Base):
+    """Приглашение преподавателя в вуз. Принимает он сам; хранится хеш кода."""
+    __tablename__ = "organization_invites"
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    email = Column(String(254), nullable=False)  # в нижнем регистре
+    code_hash = Column(String(64), nullable=False, unique=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    revoked_at = Column(DateTime, nullable=True)
+    accepted_at = Column(DateTime, nullable=True)
+    accepted_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
+
+class GroupRoster(Base):
+    """
+    Строка загруженного преподавателем списка группы (ВКР-13): кого пригласили и
+    кто присоединился. Членство по-прежнему хранится в student_group_members.
+    """
+    __tablename__ = "group_roster"
+    __table_args__ = (UniqueConstraint("group_id", "email", name="uq_group_roster_group_email"),)
+
+    EMAIL_STATUSES = ("none", "pending", "sending", "sent", "failed")
+
+    id = Column(Integer, primary_key=True, index=True)
+    group_id = Column(Integer, ForeignKey("student_groups.id", ondelete="CASCADE"), nullable=False, index=True)
+    email = Column(String(254), nullable=False, index=True)  # в нижнем регистре
+    name = Column(String(120), nullable=True)
+    invite_id = Column(Integer, ForeignKey("group_invites.id", ondelete="SET NULL"), nullable=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    joined_at = Column(DateTime, nullable=True)
+    declined_at = Column(DateTime, nullable=True)  # ученик скрыл приглашение; преподавателю не показывается
+    email_status = Column(String(8), nullable=False, default="none")
+    status_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class LearnerProfile(Base):
+    """
+    Ответы онбординга (ВКР-04). План не хранится: он считается при чтении из
+    этих ответов и попыток ученика, поэтому пересчёт не плодит заданий.
+    """
+    __tablename__ = "learner_profiles"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    motive = Column(String(16), nullable=False)
+    subject_id = Column(Integer, nullable=True)  # не FK: раздел могут удалить
+    skill_ids = Column(JSON, nullable=False, default=list)
+    result = Column(String(16), nullable=True)
+    level = Column(String(16), nullable=False)
+    daily_minutes = Column(Integer, nullable=False)
+    deadline = Column(Date, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# ---------------------------------------------------------------------------
+# Каталог тем для учебных планов (docs/CATALOG.md, ВКР-01). Только новые
+# таблицы: skills, task_groups и tasks не меняются.
+# ---------------------------------------------------------------------------
+
+class CatalogSkill(Base):
+    """
+    Тема в каталоге: какие наборы служат практикой и итоговой проверкой и какой
+    результат проверки засчитывает тему. Без published_at тема в планы не идёт.
+    """
+    __tablename__ = "catalog_skills"
+
+    skill_id = Column(Integer, ForeignKey("skills.id", ondelete="CASCADE"), primary_key=True)
+    practice_group_id = Column(Integer, ForeignKey("task_groups.id", ondelete="SET NULL"), nullable=True)
+    recheck_group_id = Column(Integer, ForeignKey("task_groups.id", ondelete="SET NULL"), nullable=True)
+    min_correct = Column(Integer, nullable=True)
+    # Редактор проверил оценки длительности: у заданий есть значение по умолчанию.
+    durations_confirmed = Column(Boolean, nullable=False, default=False)
+    meta = Column(JSON, nullable=True)  # предпосылки словами, раздел курса, исследование
+    published_at = Column(DateTime, nullable=True)
+    published_by_admin_id = Column(Integer, ForeignKey("admins.id", ondelete="SET NULL"), nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class SkillPrerequisite(Base):
+    """skill_id можно изучать после requires_skill_id."""
+    __tablename__ = "skill_prerequisites"
+
+    skill_id = Column(Integer, ForeignKey("skills.id", ondelete="CASCADE"), primary_key=True)
+    requires_skill_id = Column(Integer, ForeignKey("skills.id", ondelete="CASCADE"), primary_key=True)
 
 
 class LearningMap(Base):

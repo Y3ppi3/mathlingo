@@ -5,6 +5,8 @@ Golden-тесты алгоритма пересчёта mastery (R2 task 2). Л�
 """
 from datetime import datetime, timedelta
 
+import pytest
+
 from app.services import mastery
 
 
@@ -288,3 +290,22 @@ def test_get_active_override_ignores_expired(client, db, user, subject):
     db.commit()
 
     assert mastery.get_active_override(db, user.id, skill["id"]) is None
+
+
+# content_id — ссылка разного смысла: у диагностики это номер диагностики, у игры —
+# номер сценария. Норматив задания с тем же номером к такой попытке не относится.
+@pytest.mark.parametrize("content_type", ["diagnostic", "game"])
+def test_time_norm_is_not_taken_from_a_task_with_a_colliding_id(client, db, user, subject, content_type):
+    from app.models import Attempt
+
+    skill = _make_skill(db, subject)
+    unrelated = _make_task(db, subject, estimated_time_seconds=1000)
+    for correct, hints in ((True, 0), (True, 1)):
+        db.add(Attempt(user_id=user.id, content_type=content_type, content_id=unrelated.id, skill_id=skill["id"],
+                       is_correct=correct, time_spent_ms=10_000, hints_used=hints))
+    db.commit()
+
+    state = mastery.recompute(db, user.id, skill["id"])
+
+    assert state.factors == {"accuracy": 1.0, "avg_time_ratio": None, "hints_rate": 0.5}
+    assert state.sample_size == 2

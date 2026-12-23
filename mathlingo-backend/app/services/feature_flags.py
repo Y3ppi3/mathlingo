@@ -45,7 +45,14 @@ REGISTRY: Dict[str, FlagDef] = {f.key: f for f in [
     FlagDef("ai_playground", "AI Playground", True, "staff"),
     FlagDef("experimental_games", "Экспериментальные игры", False, "students", wired=False),
     FlagDef("adaptive_learning", "Адаптивные рекомендации", False, "students",
-            description="Объяснимые рекомендации следующих заданий.", wired=False),
+            description="Учебный пилот на дашборде (пределы, производные, ряды): диагностика, практика, повторная проверка. "
+                        "Порядок фиксированный, персональных рекомендаций нет."),
+    FlagDef("teacher_accounts", "Кабинеты преподавателей и вузов", False, "all",
+            description="Роли преподавателя и представителя вуза, свои группы, приглашения по ссылке. "
+                        "Нужна миграция c5e6f7a8b9d0."),
+    FlagDef("onboarding", "Онбординг и учебный план", False, "students",
+            description="Вопросы о цели, диагностика и план первой недели для ученика. "
+                        "Нужна миграция d6f7a8b9c0e1."),
     FlagDef("tutors", "Репетиторы", True, "all"),
     FlagDef("leaderboard", "Рейтинг", True, "students"),
     FlagDef("registration", "Регистрация новых учеников", True, "all", critical=True),
@@ -124,6 +131,26 @@ def snapshot(db: Session) -> Dict[str, dict]:
                     "enabled": d.default if state is None else state[0],
                     "rules": {} if state is None else state[1], "overridden": state is not None}
     return out
+
+
+def require_any_feature(*keys: str):
+    """Маршрут открыт, если включена хотя бы одна из функций (проверка как в require_feature)."""
+    from fastapi import Depends, HTTPException
+
+    from app.database import get_db
+
+    checks = [require_feature(key) for key in keys]
+
+    def dependency(request: _Request, db: Session = Depends(get_db)) -> None:
+        error = None
+        for check in checks:
+            try:
+                return check(request, db)
+            except HTTPException as e:
+                error = error or e
+        raise error
+
+    return dependency
 
 
 def require_feature(key: str):

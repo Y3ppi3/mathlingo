@@ -17,7 +17,7 @@ from app.services import password_reset, rate_limit
 
 router = APIRouter(prefix="/api/password-reset", tags=["password_reset"])
 
-FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL", "http://localhost:5173")
+FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL") or "http://localhost:5173"
 
 
 @router.post("/request", status_code=status.HTTP_204_NO_CONTENT)

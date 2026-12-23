@@ -4,6 +4,7 @@
 
   ученик  GET  /api/learning/route         маршрут с запасными вариантами
           GET  /api/learning/assignments   мои назначения и их выполнение
+          GET  /api/learning/pilot         пилот по производным (флаг adaptive_learning)
 
   админка /admin/learning/…                игры, карты, группы, назначения,
                                            профили учеников, сводка
@@ -28,7 +29,8 @@ from app.models import (
     LearningMapVersion, MasteryState, Skill, StudentGroup, StudentGroupMember, User, UserGameProgress,
 )
 from app.routes.game_scenarios import _invalidate_active_scenario_cache
-from app.services import builtin_scenarios, game_catalog, game_registry, learning
+from app.services import builtin_scenarios, game_catalog, game_registry, learning, pilot
+from app.services.feature_flags import require_any_feature
 
 student_router = APIRouter(prefix="/api/learning", tags=["learning"])
 router = APIRouter(prefix="/admin/learning", tags=["admin_learning"])
@@ -50,6 +52,12 @@ def my_route(db: Session = Depends(get_db), user: User = Depends(get_current_use
 @student_router.get("/assignments")
 def my_assignments(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return [learning.assignment_view(db, a, user.id) for a in learning.assignments_for(db, user)]
+
+
+# Этими же данными пользуются занятия из плана онбординга.
+@student_router.get("/pilot", dependencies=[Depends(require_any_feature("adaptive_learning", "onboarding"))])
+def my_pilot(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return pilot.overview(db, user)
 
 
 # ===========================================================================
@@ -546,6 +554,15 @@ def list_assignments(
 
 @router.post("/assignments", status_code=201)
 def create_assignment(body: AssignmentCreate, db: Session = Depends(get_db), admin: Admin = Depends(CAN_MANAGE_PEOPLE)):
+    a = new_assignment(db, body, admin.id)
+    db.commit()
+    db.refresh(a)
+    _notify_assignment(db, a)
+    return _assignment_summary(db, a)
+
+
+def new_assignment(db: Session, body: AssignmentCreate, admin_id: Optional[int]) -> Assignment:
+    """Проверки и строка назначения без commit: права на цель проверяет вызывающий маршрут."""
     if body.target_type == "user":
         target = db.query(User).filter(User.id == body.target_id).first()
         if target is None:
@@ -588,12 +605,9 @@ def create_assignment(body: AssignmentCreate, db: Session = Depends(get_db), adm
                                                      "message": "Такое назначение уже действует"})
     a = Assignment(target_type=body.target_type, target_id=body.target_id, content_type=body.content_type,
                    content_id=body.content_id, map_version=map_version, title=title.strip(), note=body.note,
-                   due_at=_naive_utc(body.due_at), status="active", created_by_admin_id=admin.id)
+                   due_at=_naive_utc(body.due_at), status="active", created_by_admin_id=admin_id)
     db.add(a)
-    db.commit()
-    db.refresh(a)
-    _notify_assignment(db, a)
-    return _assignment_summary(db, a)
+    return a
 
 
 def _notify_assignment(db: Session, a: Assignment) -> None:

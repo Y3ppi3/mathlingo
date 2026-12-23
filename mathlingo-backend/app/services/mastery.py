@@ -53,15 +53,26 @@ def _determine_level(accuracy: float, avg_time_ratio: Optional[float], hints_rat
     return "standard"
 
 
+def _timed_task_id(attempt: Attempt) -> Optional[int]:
+    """
+    Задание, чей норматив времени относится к попытке. content_id годится
+    только для content_type="task": у диагностики, игры и экзамена это номер из
+    другой таблицы, и совпадение чисел с Task.id ничего не значит.
+    """
+    return attempt.content_id if attempt.content_type == "task" else attempt.task_id
+
+
 def recompute(db: Session, user_id: int, skill_id: int) -> Optional[MasteryState]:
     """
     Пересчитывает и сохраняет mastery_state для (user_id, skill_id) по
-    последним WINDOW_SIZE попыткам. Возвращает None, если попыток вообще
+    последним WINDOW_SIZE самостоятельным попыткам (без повторов после
+    разбора). Возвращает None, если таких попыток вообще
     нет — нечего считать, старое состояние (если было) не трогаем.
     """
     attempts = (
         db.query(Attempt)
-        .filter(Attempt.user_id == user_id, Attempt.skill_id == skill_id)
+        .filter(Attempt.user_id == user_id, Attempt.skill_id == skill_id,
+                Attempt.after_explanation.is_(False))
         .order_by(Attempt.created_at.desc(), Attempt.id.desc())
         .limit(WINDOW_SIZE)
         .all()
@@ -76,20 +87,21 @@ def recompute(db: Session, user_id: int, skill_id: int) -> Optional[MasteryState
     # Нормативы времени тянем ОДНИМ запросом. Раньше здесь был запрос на каждую
     # попытку окна, а пересчёт запускается после каждой решённой задачи — то
     # есть до WINDOW_SIZE лишних round-trip'ов на один ответ ученика.
-    timed = [a for a in attempts if a.time_spent_ms is not None]
+    timed = [(a, _timed_task_id(a)) for a in attempts if a.time_spent_ms is not None]
     norms: dict[int, int] = {}
-    if timed:
+    task_ids = {task_id for _, task_id in timed if task_id is not None}
+    if task_ids:
         norms = {
             task_id: seconds
             for task_id, seconds in db.query(Task.id, Task.estimated_time_seconds)
-            .filter(Task.id.in_({a.content_id for a in timed}))
+            .filter(Task.id.in_(task_ids))
             .all()
             if seconds
         }
 
     time_ratios = []
-    for a in timed:
-        norm = norms.get(a.content_id)
+    for a, task_id in timed:
+        norm = norms.get(task_id)
         if norm:
             time_ratios.append((a.time_spent_ms / 1000) / norm)
     avg_time_ratio = sum(time_ratios) / len(time_ratios) if time_ratios else None
