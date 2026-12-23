@@ -180,7 +180,7 @@ def disconnect_teacher(user_id: int, organization: Organization = Depends(_organ
 
 @router.get("/account/access")
 def my_access(user: User = Depends(roles.current_teacher), db: Session = Depends(get_db)):
-    return subscription.teacher_access(db, user.id)
+    return subscription.teacher_access(db, user)
 
 
 class InviteAnswer(BaseModel):

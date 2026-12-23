@@ -64,7 +64,8 @@
       "maintenance_mode": "Wartungsmodus",
       "teacher_accounts": "Konten für Lehrkräfte und Hochschulen",
       "onboarding": "Onboarding und Lernplan",
-      "ai_lessons": "KI-Chubzik in Lektionen"
+      "ai_lessons": "KI-Chubzik in Lektionen",
+      "tariffs": "Tarife und bezahlter Zugang"
     },
     "desc": {
       "ai_assistant": "KI-Hinweise im Training. In Prüfungen und Diagnosen ist KI unabhängig vom Flag nicht verfügbar.",
@@ -79,7 +80,8 @@
       "maintenance_mode": "Wartungshinweis statt Lernbereichen.",
       "teacher_accounts": "Rollen für Lehrkräfte und Hochschulen, Gruppen und Einladungen.",
       "onboarding": "Fragen zum Ziel, Diagnose und Plan für die erste Woche.",
-      "ai_lessons": "Tipps und Fehlererklärungen beim Üben. Keine Hilfe in Diagnose und Prüfung. Erfordert KI-Routen und den Assistentenmodus „hybrid“ oder „AI“."
+      "ai_lessons": "Tipps und Fehlererklärungen beim Üben. Keine Hilfe in Diagnose und Prüfung. Erfordert KI-Routen und den Assistentenmodus „hybrid“ oder „AI“.",
+      "tariffs": "Tarifseite; Chubzik und neue Lehrergruppen nur mit Abo. Zuerst im Bereich „Tarife“ Zugang vergeben."
     },
     "notWired": "noch ohne Wirkung"
   },

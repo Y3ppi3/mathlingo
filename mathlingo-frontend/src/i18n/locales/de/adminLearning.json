@@ -51,7 +51,8 @@
     "system": "System",
     "security": "Anmeldesicherheit",
     "roles": "Rollen und Hochschulen",
-    "topics": "Themen und Abdeckung"
+    "topics": "Themen und Abdeckung",
+    "tariffs": "Tarife"
   },
   "role": {
     "superadmin": "Superadmin",
@@ -492,6 +493,37 @@
       "durations_unconfirmed": "Zeitangaben nicht redaktionell bestätigt",
       "prerequisite_cycle": "Voraussetzungen bilden eine Schleife",
       "prerequisite_unpublished": "Voraussetzungen sind nicht veröffentlicht"
+    }
+  },
+  "tariffs": {
+    "title": "Tarife",
+    "hint": "Bezahlten Zugang per Rechnung, Vertrag oder für einen Pilotversuch vergeben. Die Plattform nimmt kein Geld an.",
+    "off": "Schalten Sie das Flag „Tarife und bezahlter Zugang“ ein.",
+    "grant": "Zugang vergeben",
+    "account": "E-Mail oder Benutzername",
+    "offer": "Tarif",
+    "document": "Grundlage (Rechnung, Vertrag, Pilot)",
+    "submit": "Vergeben",
+    "noAccount": "Kein solches Konto.",
+    "wrongRole": "Der Tarif passt nicht zur Rolle.",
+    "list": "Vergebene Zugänge",
+    "empty": "Noch nichts vergeben.",
+    "user": "Konto",
+    "state": "Zeitraum und Grundlage",
+    "cancel": "Stornieren",
+    "cancelConfirm": "Wirklich stornieren?",
+    "prices": "Katalogpreise",
+    "monthly": "Pro Monat",
+    "total": "Gesamt",
+    "months": "{{n}} Mon.",
+    "plan": {
+      "student": "Studierende",
+      "teacher": "Lehrkräfte"
+    },
+    "status": {
+      "active": "aktiv",
+      "expired": "abgelaufen",
+      "cancelled": "storniert"
     }
   }
 }

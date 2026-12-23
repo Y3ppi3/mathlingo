@@ -44,7 +44,8 @@ export default function TeacherGroupsPage() {
             const group = await createGroup(name.trim());
             navigate(`/teacher/groups/${group.id}`);
         } catch (err) {
-            setError(errorInfo(err).message ?? t('teacher.error'));
+            const { code, message } = errorInfo(err);
+            setError(code === 'subscription_required' ? t('tariffs.required') : message ?? t('teacher.error'));
             setBusy(false);
         }
     };

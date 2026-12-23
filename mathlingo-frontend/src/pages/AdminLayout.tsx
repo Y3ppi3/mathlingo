@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import {
     BarChart3, BookOpen, ClipboardList, Compass, Gamepad2, GraduationCap, LayoutDashboard, LogOut, Map as MapIcon,
     Activity, KeyRound, Landmark, ListChecks, Menu, MessageSquareWarning, ScrollText, ShieldCheck, Sparkles, ToggleRight, TrendingUp, UserCog, Users,
-    Palette, UsersRound, Workflow, X,
+    Palette, UsersRound, Wallet, Workflow, X,
 } from 'lucide-react';
 import { adminLogout, getAdminRole, AdminRole } from '../utils/auth';
 import { fetchTutorQueueCounts, TUTOR_QUEUE_CHANGED } from '../api/adminApi';
@@ -25,7 +25,7 @@ const AppearanceSettings = lazy(() => import('../appearance/AppearanceSettings')
 type NavKey =
     | 'overview' | 'students' | 'groups' | 'assignments' | 'catalog' | 'maps' | 'scenarios' | 'content'
     | 'adventure' | 'ai' | 'quality' | 'engagement' | 'accounts' | 'tutors' | 'staff' | 'audit'
-    | 'feedback' | 'flags' | 'system' | 'security' | 'roles' | 'topics';
+    | 'feedback' | 'flags' | 'system' | 'security' | 'roles' | 'topics' | 'tariffs';
 
 interface Zone {
     path: string;
@@ -67,6 +67,7 @@ const NAV: ZoneGroup[] = [
         key: 'admin', zones: [
             { path: 'accounts', key: 'accounts', icon: UserCog, roles: null },
             { path: 'roles', key: 'roles', icon: Landmark, roles: ['superadmin'] },
+            { path: 'tariffs', key: 'tariffs', icon: Wallet, roles: ['superadmin'] },
             { path: 'tutors', key: 'tutors', icon: GraduationCap, roles: ['superadmin'] },
             { path: 'staff', key: 'staff', icon: ShieldCheck, roles: ['superadmin'] },
             { path: 'audit', key: 'audit', icon: ScrollText, roles: ['superadmin', 'content_manager'] },

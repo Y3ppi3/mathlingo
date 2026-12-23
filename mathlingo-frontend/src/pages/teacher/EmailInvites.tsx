@@ -24,8 +24,8 @@ export default function EmailInvites({ groupId, onSent }: { groupId: number; onS
             setText(answer.failed.join('\n'));
             onSent(answer.group);
         } catch (err) {
-            const { status } = errorInfo(err);
-            setError(t(status === 429 ? 'teacher.emailLimit' : status === 422 ? 'teacher.emailInvalid' : 'teacher.error'));
+            const { status, code } = errorInfo(err);
+            setError(t(code === 'subscription_required' ? 'tariffs.required' : status === 429 ? 'teacher.emailLimit' : status === 422 ? 'teacher.emailInvalid' : 'teacher.error'));
         } finally {
             setBusy(false);
         }

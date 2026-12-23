@@ -64,7 +64,8 @@
       "maintenance_mode": "维护模式",
       "teacher_accounts": "教师与院校账户",
       "onboarding": "新手引导与学习计划",
-      "ai_lessons": "课程中的 AI Chubzik"
+      "ai_lessons": "课程中的 AI Chubzik",
+      "tariffs": "套餐与付费访问"
     },
     "desc": {
       "ai_assistant": "练习中的 AI 提示。无论开关如何，考试和诊断中都不提供 AI。",
@@ -79,7 +80,8 @@
       "maintenance_mode": "以维护提示代替学习板块。",
       "teacher_accounts": "教师与院校角色、班组和邀请。",
       "onboarding": "目标提问、诊断与第一周学习计划。",
-      "ai_lessons": "在主题练习中提供提示和错误讲解。诊断和检测中不提供帮助。需要配置 AI 路由，并将助手模式设为混合或 AI。"
+      "ai_lessons": "在主题练习中提供提示和错误讲解。诊断和检测中不提供帮助。需要配置 AI 路由，并将助手模式设为混合或 AI。",
+      "tariffs": "套餐页面；Chubzik 和教师新建小组需订阅。请先在“套餐”中开通访问。"
     },
     "notWired": "尚未生效"
   },

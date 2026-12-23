@@ -19,6 +19,7 @@
     "logout": "Выйти",
     "chooseLanguage": "Выбор языка интерфейса",
     "teacherGroups": "Мои группы",
-    "university": "Кабинет вуза"
+    "university": "Кабинет вуза",
+    "subscription": "Тариф"
   }
 }

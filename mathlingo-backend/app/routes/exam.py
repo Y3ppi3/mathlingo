@@ -133,7 +133,7 @@ def get_exam_hint(
     if task is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Задание не найдено")
     from app.ai import settings as ai_settings
-    from app.services import assistant_ai, feature_flags
+    from app.services import assistant_ai, feature_flags, subscription
     mode = "deterministic"
     try:
         mode = ai_settings.get(db, "assistant")["mode"]
@@ -148,7 +148,8 @@ def get_exam_hint(
     try:
         ai = assistant_ai.ai_hint(
             db, gateway, task, current_user.id, hint.level, attempts=body.attempts, last_answer=body.last_answer,
-            locale=body.locale, ai_allowed_by_flag=feature_flags.is_enabled(db, "ai_assistant", user=current_user))
+            locale=body.locale, ai_allowed_by_flag=feature_flags.is_enabled(db, "ai_assistant", user=current_user)
+            and subscription.ai_paid(db, current_user))  # ИИ — в платном тарифе (ВКР-07)
     except Exception:  # сбой AI-части не отменяет обычную подсказку
         logger.exception("exam_hint_ai_failed")
         db.rollback()

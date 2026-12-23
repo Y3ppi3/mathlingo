@@ -327,5 +327,28 @@
       "no_seats": "The university has no free seats.",
       "used": "This invitation has already been used. Ask the university for a new one."
     }
+  },
+  "tariffs": {
+    "title": "Plan",
+    "current": "current",
+    "none": "No paid access yet.",
+    "until": "Paid until {{date}}.",
+    "byUniversity": "Paid for by “{{organization}}” until {{date}}.",
+    "free": "Free",
+    "freeText": "Lessons, diagnostics and a study plan. With ads, without AI Chubzik.",
+    "student": "Student",
+    "studentText": "No ads. AI Chubzik gives hints and explains mistakes in practice.",
+    "teacher": "Teacher",
+    "teacherText": "Your groups, student lists, invitations and assignments.",
+    "universityText": "The university subscription for teachers is requested in the university account.",
+    "toUniversity": "University account",
+    "term": "Term",
+    "monthly": "Per month",
+    "total": "Total",
+    "months": "{{n}} mo.",
+    "noPayment": "Online payment is not available yet: the MathLingo team opens access.",
+    "required": "A teacher plan or a university subscription is required: you cannot create groups, invite or assign for now.",
+    "universityRequired": "An active university subscription is required.",
+    "open": "Plans"
   }
 }

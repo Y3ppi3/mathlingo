@@ -327,5 +327,28 @@
       "no_seats": "Die Hochschule hat keine freien Plätze.",
       "used": "Diese Einladung wurde schon verwendet. Bitte um eine neue."
     }
+  },
+  "tariffs": {
+    "title": "Tarif",
+    "current": "aktuell",
+    "none": "Noch kein bezahlter Zugang.",
+    "until": "Bezahlt bis {{date}}.",
+    "byUniversity": "Bezahlt von „{{organization}}“ bis {{date}}.",
+    "free": "Kostenlos",
+    "freeText": "Lektionen, Diagnose und Lernplan. Mit Werbung, ohne KI-Chubzik.",
+    "student": "Studierende",
+    "studentText": "Ohne Werbung. KI-Chubzik gibt Tipps und erklärt Fehler beim Üben.",
+    "teacher": "Lehrkräfte",
+    "teacherText": "Eigene Gruppen, Listen, Einladungen und Aufgaben.",
+    "universityText": "Das Hochschul-Abo für Lehrkräfte wird im Hochschulkonto beantragt.",
+    "toUniversity": "Hochschulkonto",
+    "term": "Laufzeit",
+    "monthly": "Pro Monat",
+    "total": "Gesamt",
+    "months": "{{n}} Mon.",
+    "noPayment": "Online-Zahlung gibt es noch nicht: Den Zugang schaltet das MathLingo-Team frei.",
+    "required": "Ein Lehrkräftetarif oder Hochschul-Abo ist nötig: Gruppen, Einladungen und Aufgaben sind derzeit nicht möglich.",
+    "universityRequired": "Ein aktives Hochschul-Abo ist nötig.",
+    "open": "Tarife"
   }
 }

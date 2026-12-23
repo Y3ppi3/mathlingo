@@ -2,10 +2,10 @@
 """
 Payment initialisation: an inactive placeholder.
 
-MathLingo does not sell anything yet: there are no products, plans or prices
-in the data model, and no payment provider is chosen. This endpoint fixes the
-contract and the security properties a real integration must keep, without
-moving money:
+MathLingo does not sell anything yet: plans and prices are in
+app/services/tariffs.py, but no payment provider is chosen (ВКР-08). This
+endpoint fixes the contract and the security properties a real integration must
+keep, without moving money:
 
 * the caller must be an authenticated student (cookie session + CSRF, as every
   other mutating /api endpoint);
@@ -35,8 +35,7 @@ router = APIRouter(prefix="/api/payments", tags=["payments"])
 class PaymentCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Server-side catalogue identifier of the product or plan. No catalogue
-    # exists yet, so no value is valid today.
+    # Code of a plan in app/services/tariffs.py; the price is never sent by the client.
     product_code: str = Field(min_length=1, max_length=64, pattern=r"^[a-z0-9_\-]+$")
     # Client-generated (e.g. UUID v4), reused verbatim on retries.
     idempotency_key: str = Field(min_length=16, max_length=128, pattern=r"^[A-Za-z0-9_\-]+$")
@@ -60,8 +59,8 @@ def create_payment(
             detail={"code": "payments_disabled", "message": "Оплата пока недоступна"},
         )
 
-    # Deliberately unimplemented: no product catalogue and no provider. A real
-    # implementation looks the product up server-side, stores a pending
+    # Deliberately unimplemented: no provider yet. A real implementation looks
+    # the plan up in tariffs.OFFERS, stores a pending
     # payment under (user.id, idempotency_key) with a unique constraint, and
     # returns the provider's confirmation URL. It must not touch access rights.
     raise HTTPException(

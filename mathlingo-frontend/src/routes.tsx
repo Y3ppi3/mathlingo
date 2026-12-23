@@ -78,11 +78,13 @@ const TutorStudentProgressPage = lazy(() => import("./pages/TutorStudentProgress
 const TeacherGroupsPage = lazy(() => import("./pages/teacher/TeacherGroupsPage"));
 const TeacherGroupPage = lazy(() => import("./pages/teacher/TeacherGroupPage"));
 const UniversityPage = lazy(() => import("./pages/teacher/UniversityPage"));
+const SubscriptionPage = lazy(() => import("./pages/SubscriptionPage"));
 const JoinPage = lazy(() => import("./pages/teacher/JoinPage"));
 const OrganizationInvitePage = lazy(() => import("./pages/teacher/OrganizationInvitePage"));
 const UniversityGroupPage = lazy(() => import("./pages/teacher/UniversityGroupPage"));
 const OnboardingPage = lazy(() => import("./pages/onboarding/OnboardingPage"));
 const RolesPanel = lazy(() => import("./components/admin/RolesPanel"));
+const TariffsPanel = lazy(() => import("./components/admin/TariffsPanel"));
 const TopicsPanel = lazy(() => import("./components/admin/TopicsPanel"));
 // Фаза 4: просмотр собственного материала/задачи репетитора.
 const TutorMaterialPage = lazy(() => import("./pages/TutorMaterialPage"));
@@ -205,6 +207,7 @@ function AppRoutes() {
             <Route path="/organization-invite" element={<OrganizationInvitePage />} />
             {/* Сюда ведут уведомления о назначениях; сами назначения — на странице игр. */}
             <Route path="/learning" element={<Navigate to="/games" replace />} />
+            <Route path="/subscription" element={<ProtectedRoute><FeatureGate feature="tariffs"><SubscriptionPage /></FeatureGate></ProtectedRoute>} />
             <Route path="/teacher" element={<ProtectedRoute><TeacherGroupsPage /></ProtectedRoute>} />
             <Route path="/teacher/groups/:groupId" element={<ProtectedRoute><TeacherGroupPage /></ProtectedRoute>} />
             <Route path="/university" element={<ProtectedRoute><UniversityPage /></ProtectedRoute>} />
@@ -449,6 +452,7 @@ function AppRoutes() {
                 <Route path="quality" element={<QualityPanel />} />
                 <Route path="games-analytics" element={<GamesAnalyticsPanel />} />
                 <Route path="roles" element={<RolesPanel />} />
+                <Route path="tariffs" element={<TariffsPanel />} />
                 <Route path="topics" element={<TopicsPanel />} />
                 <Route path="tutors" element={<TutorsPanel />} />
                 <Route path="staff" element={<StaffPanel />} />

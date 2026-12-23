@@ -51,7 +51,8 @@
     "system": "系统",
     "security": "登录安全",
     "roles": "角色与院校",
-    "topics": "主题与覆盖"
+    "topics": "主题与覆盖",
+    "tariffs": "套餐"
   },
   "role": {
     "superadmin": "超级管理员",
@@ -492,6 +493,37 @@
       "durations_unconfirmed": "时长未经编辑确认",
       "prerequisite_cycle": "先修关系形成循环",
       "prerequisite_unpublished": "先修主题未发布"
+    }
+  },
+  "tariffs": {
+    "title": "套餐",
+    "hint": "凭发票、合同或试点开通付费功能。平台不收款。",
+    "off": "请开启“套餐与付费访问”开关。",
+    "grant": "开通访问",
+    "account": "邮箱或用户名",
+    "offer": "套餐",
+    "document": "依据（发票、合同、试点）",
+    "submit": "开通",
+    "noAccount": "没有这个用户。",
+    "wrongRole": "该套餐与用户角色不符。",
+    "list": "已开通记录",
+    "empty": "尚未开通任何访问。",
+    "user": "用户",
+    "state": "期限与依据",
+    "cancel": "取消",
+    "cancelConfirm": "确定取消？",
+    "prices": "目录价格",
+    "monthly": "每月",
+    "total": "总计",
+    "months": "{{n}} 个月",
+    "plan": {
+      "student": "学生版",
+      "teacher": "教师版"
+    },
+    "status": {
+      "active": "有效",
+      "expired": "已过期",
+      "cancelled": "已取消"
     }
   }
 }

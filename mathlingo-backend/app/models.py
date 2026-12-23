@@ -1094,6 +1094,28 @@ class OrganizationSubscription(Base):
     cancelled_at = Column(DateTime, nullable=True)
 
 
+class UserSubscription(Base):
+    """
+    Личный тариф ученика или преподавателя (ВКР-07). Пока его выдаёт только
+    сотрудник по документу; оплата — ВКР-08. Каталог цен — services/tariffs.py.
+    """
+    __tablename__ = "user_subscriptions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    plan = Column(String(12), nullable=False)  # student | teacher
+    months = Column(Integer, nullable=False)
+    price_kopecks = Column(Integer, nullable=True)  # пусто — выдано без оплаты
+    status = Column(String(12), nullable=False, default="active")  # active | cancelled
+    starts_on = Column(Date, nullable=False)
+    ends_on = Column(Date, nullable=False)  # включительно
+    source = Column(String(12), nullable=False, default="staff")
+    document = Column(String(120), nullable=True)
+    granted_by_admin_id = Column(Integer, ForeignKey("admins.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    cancelled_at = Column(DateTime, nullable=True)
+
+
 class OrganizationInvite(Base):
     """Приглашение преподавателя в вуз. Принимает он сам; хранится хеш кода."""
     __tablename__ = "organization_invites"

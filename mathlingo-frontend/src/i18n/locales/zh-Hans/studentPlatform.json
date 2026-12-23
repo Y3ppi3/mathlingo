@@ -327,5 +327,28 @@
       "no_seats": "该高校没有空余名额。",
       "used": "该邀请已被使用。请让高校重新发送。"
     }
+  },
+  "tariffs": {
+    "title": "套餐",
+    "current": "当前",
+    "none": "尚未开通付费功能。",
+    "until": "已付费至 {{date}}。",
+    "byUniversity": "由“{{organization}}”付费，有效期至 {{date}}。",
+    "free": "免费版",
+    "freeText": "课程、诊断和学习计划。含广告，不含 AI Chubzik。",
+    "student": "学生版",
+    "studentText": "无广告。AI Chubzik 在练习中给出提示并讲解错误。",
+    "teacher": "教师版",
+    "teacherText": "自己的小组、学生名单、邀请和作业布置。",
+    "universityText": "面向教师的高校订阅在高校账户中申请。",
+    "toUniversity": "高校账户",
+    "term": "期限",
+    "monthly": "每月",
+    "total": "总计",
+    "months": "{{n}} 个月",
+    "noPayment": "暂不支持在线支付：由 MathLingo 团队开通。",
+    "required": "需要教师套餐或高校订阅：目前无法创建小组、发送邀请和布置作业。",
+    "universityRequired": "需要有效的高校订阅。",
+    "open": "套餐"
   }
 }

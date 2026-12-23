@@ -56,6 +56,9 @@ REGISTRY: Dict[str, FlagDef] = {f.key: f for f in [
     FlagDef("onboarding", "Онбординг и учебный план", False, "students",
             description="Вопросы о цели, диагностика и план первой недели для ученика. "
                         "Нужна миграция d6f7a8b9c0e1."),
+    FlagDef("tariffs", "Тарифы и платный доступ", False, "all",
+            description="Страница тарифов; Чубзик и функции преподавателя — только с подпиской. Сначала выдайте "
+                        "доступ (раздел «Тарифы»). Нужна миграция c1d2e3f4a5b6."),
     FlagDef("tutors", "Репетиторы", True, "all"),
     FlagDef("leaderboard", "Рейтинг", True, "students"),
     FlagDef("registration", "Регистрация новых учеников", True, "all", critical=True),

@@ -93,7 +93,11 @@ export interface UniversityAccount {
     history: SubscriptionItem[];
     email_available: boolean;
 }
-export interface TeacherAccess { source: 'organization' | null; organization: string | null; until: string | null }
+export interface TeacherAccess {
+    source: 'personal' | 'organization' | null; organization: string | null; until: string | null;
+    /** Есть только при включённых тарифах: без доступа новое заводить нельзя. */
+    required?: boolean;
+}
 export interface TeacherInvitePreview {
     organization: string;
     state: 'can_join' | 'needs_consent' | 'already_member' | 'other_organization' | 'wrong_email'

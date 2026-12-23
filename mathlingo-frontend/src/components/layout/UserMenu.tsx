@@ -1,8 +1,9 @@
 // src/components/layout/UserMenu.tsx
 import { useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { User, Home, Gamepad2, Settings, LogOut, Users } from 'lucide-react';
+import { User, Home, Gamepad2, Settings, LogOut, Users, Wallet } from 'lucide-react';
 import { useRole } from '../../features/roles/useRole';
+import { useFeatures } from '../../features/flags/FeaturesContext';
 import UserAvatar from '../ui/UserAvatar';
 import ThemeToggle from '../ui/ThemeToggle';
 import LanguageMenu from '../i18n/LanguageMenu';
@@ -28,10 +29,12 @@ const UserMenu = ({ username, email, avatarId, onLogout, onClose, isOpen }: User
     const { t } = useTranslation('navigation');
     const menuRef = useRef<HTMLDivElement>(null);
     const role = useRole();
+    const { isOn } = useFeatures();
     const items = [
         ...ITEMS,
         ...(role === 'teacher' ? [{ to: '/teacher', labelKey: 'teacherGroups', icon: Users } as const] : []),
         ...(role === 'university' ? [{ to: '/university', labelKey: 'university', icon: Users } as const] : []),
+        ...(isOn('tariffs') ? [{ to: '/subscription', labelKey: 'subscription', icon: Wallet } as const] : []),
     ];
 
     useEffect(() => {

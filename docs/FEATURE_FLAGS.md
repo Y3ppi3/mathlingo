@@ -12,6 +12,7 @@ API `GET/PUT /admin/feature-flags`, журнал `GET /admin/feature-flags/chang
 | `ai_lessons` | выкл | ученики | | `learning.py` — `POST /api/learning/lesson-ai` и список действий в `/api/learning/pilot` (LEARNING_ASSISTANT.md) |
 | `ai_content` | вкл | сотрудники | | `admin_ai.py` — заказ с `provider=gateway` |
 | `ai_playground` | вкл | сотрудники | | `admin_ai_playground.py` — весь роутер |
+| `tariffs` | выкл | все | | `tariffs.py` (404); `subscription.py` — доступ к ИИ и кабинетам (TARIFFS.md). Нужна миграция `c1d2e3f4a5b6` |
 | `tutors` | вкл | все | | `main.py` — роутер репетиторов (404) |
 | `leaderboard` | вкл | ученики | | `games.py` — рейтинг |
 | `registration` | вкл | все | да | `users.py` — регистрация, `/api/public/status` |

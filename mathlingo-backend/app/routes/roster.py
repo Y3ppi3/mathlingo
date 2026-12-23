@@ -81,7 +81,7 @@ def _import(db: Session, request: Request, background: BackgroundTasks, teacher:
 
 @router.post("/teacher/groups/import", status_code=201)
 def create_group_from_list(body: NewGroupBody, request: Request, background: BackgroundTasks,
-                           teacher: User = Depends(groups.current_teacher), db: Session = Depends(get_db)):
+                           teacher: User = Depends(groups.paying_teacher), db: Session = Depends(get_db)):
     entries, errors = _parsed(body.content)
     group = StudentGroup(name=groups._clean_name(body.name))
     db.add(group)
@@ -93,7 +93,7 @@ def create_group_from_list(body: NewGroupBody, request: Request, background: Bac
 
 @router.post("/teacher/groups/{group_id}/roster")
 def add_to_list(group_id: int, body: ListBody, request: Request, background: BackgroundTasks,
-                teacher: User = Depends(groups.current_teacher), db: Session = Depends(get_db)):
+                teacher: User = Depends(groups.paying_teacher), db: Session = Depends(get_db)):
     group = groups._own_group(db, teacher, group_id)
     if group.archived_at is not None:
         raise HTTPException(status_code=409, detail="Группа в архиве")
@@ -108,7 +108,7 @@ class SendBody(BaseModel):
 
 @router.post("/teacher/groups/{group_id}/roster/send")
 def send_list(group_id: int, body: SendBody, request: Request, background: BackgroundTasks,
-              teacher: User = Depends(groups.current_teacher), db: Session = Depends(get_db)):
+              teacher: User = Depends(groups.paying_teacher), db: Session = Depends(get_db)):
     """Без ids — всем, кому письмо ещё не ушло; с ids — этим, в том числе повторно."""
     group = groups._own_group(db, teacher, group_id)
     if group.archived_at is not None:
@@ -203,7 +203,7 @@ def _own_row(db: Session, group: StudentGroup, row_id: int) -> GroupRoster:
 
 
 @router.post("/teacher/groups/{group_id}/roster/{row_id}/link")
-def personal_link(group_id: int, row_id: int, teacher: User = Depends(groups.current_teacher),
+def personal_link(group_id: int, row_id: int, teacher: User = Depends(groups.paying_teacher),
                   db: Session = Depends(get_db)):
     group = groups._own_group(db, teacher, group_id)
     if group.archived_at is not None:

@@ -51,7 +51,8 @@
     "system": "System",
     "security": "Sign-in security",
     "roles": "Roles and universities",
-    "topics": "Topics and coverage"
+    "topics": "Topics and coverage",
+    "tariffs": "Plans"
   },
   "role": {
     "superadmin": "superadmin",
@@ -492,6 +493,37 @@
       "durations_unconfirmed": "durations not confirmed by an editor",
       "prerequisite_cycle": "prerequisites form a loop",
       "prerequisite_unpublished": "prerequisites are not published"
+    }
+  },
+  "tariffs": {
+    "title": "Plans",
+    "hint": "Grant paid access by invoice, contract or for a pilot. The platform does not take money.",
+    "off": "Turn on the “Plans and paid access” flag.",
+    "grant": "Grant access",
+    "account": "Email or username",
+    "offer": "Plan",
+    "document": "Basis (invoice, contract, pilot)",
+    "submit": "Grant",
+    "noAccount": "No such user.",
+    "wrongRole": "The plan does not match the user’s role.",
+    "list": "Granted access",
+    "empty": "Nothing granted yet.",
+    "user": "User",
+    "state": "Period and basis",
+    "cancel": "Cancel",
+    "cancelConfirm": "Really cancel?",
+    "prices": "Catalogue prices",
+    "monthly": "Per month",
+    "total": "Total",
+    "months": "{{n}} mo.",
+    "plan": {
+      "student": "Student",
+      "teacher": "Teacher"
+    },
+    "status": {
+      "active": "active",
+      "expired": "expired",
+      "cancelled": "cancelled"
     }
   }
 }

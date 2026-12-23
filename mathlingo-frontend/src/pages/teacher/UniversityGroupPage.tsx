@@ -26,7 +26,8 @@ export default function UniversityGroupPage() {
             return true;
         } catch (err) {
             const { code, message } = errorInfo(err);
-            setError(code === 'duplicate' ? t('teacher.duplicate') : message ?? t('teacher.error'));
+            setError(code === 'duplicate' ? t('teacher.duplicate')
+                : code === 'subscription_required' ? t('tariffs.universityRequired') : message ?? t('teacher.error'));
             return false;
         } finally {
             setBusy(false);

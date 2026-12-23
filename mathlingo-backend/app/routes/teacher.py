@@ -71,6 +71,19 @@ current_teacher = _require("teacher")
 current_representative = _require("university")
 
 
+def subscription_required() -> HTTPException:
+    return HTTPException(status_code=403, detail={"code": "subscription_required",
+                                                  "message": "Нужен тариф преподавателя или подписка вуза"})
+
+
+def paying_teacher(teacher: User = Depends(current_teacher), db: Session = Depends(get_db)) -> User:
+    """Преподаватель, которому можно заводить новое: группы, приглашения, задания (ВКР-07).
+    Читать, отзывать, архивировать и убирать участников можно и без тарифа."""
+    if not subscription.teaching_allowed(db, teacher):
+        raise subscription_required()
+    return teacher
+
+
 @account_router.get("/account/role")
 def my_role(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return {"role": role_of(db, user.id)}
@@ -247,7 +260,7 @@ def my_groups(teacher: User = Depends(current_teacher), db: Session = Depends(ge
 
 
 @teacher_router.post("/groups", status_code=201)
-def create_group(body: GroupBody, teacher: User = Depends(current_teacher), db: Session = Depends(get_db)):
+def create_group(body: GroupBody, teacher: User = Depends(paying_teacher), db: Session = Depends(get_db)):
     group = StudentGroup(name=_clean_name(body.name), description=body.description)
     db.add(group)
     db.flush()
@@ -306,7 +319,7 @@ def _hash(code: str) -> str:
 
 
 @teacher_router.post("/groups/{group_id}/invites", status_code=201)
-def create_invite(group_id: int, teacher: User = Depends(current_teacher), db: Session = Depends(get_db)):
+def create_invite(group_id: int, teacher: User = Depends(paying_teacher), db: Session = Depends(get_db)):
     group = _own_group(db, teacher, group_id)
     if group.archived_at is not None:
         raise HTTPException(status_code=409, detail="Группа в архиве")
@@ -333,7 +346,7 @@ class InviteEmails(BaseModel):
 
 @teacher_router.post("/groups/{group_id}/invites/email")
 def email_invites(group_id: int, body: InviteEmails, request: Request,
-                  teacher: User = Depends(current_teacher), db: Session = Depends(get_db)):
+                  teacher: User = Depends(paying_teacher), db: Session = Depends(get_db)):
     """
     Одно приглашение на отправку, письмо каждому адресу отдельно. Зарегистрирован
     ли адрес, не проверяется, поэтому ответ не зависит от этого.
@@ -504,7 +517,7 @@ def teacher_catalog(_: User = Depends(current_teacher), db: Session = Depends(ge
 
 
 @teacher_router.post("/groups/{group_id}/assignments", status_code=201)
-def create_assignment(group_id: int, body: TeacherAssignment, teacher: User = Depends(current_teacher),
+def create_assignment(group_id: int, body: TeacherAssignment, teacher: User = Depends(paying_teacher),
                       db: Session = Depends(get_db)):
     group = _own_group(db, teacher, group_id)
     if body.student_ids is None:
@@ -612,6 +625,11 @@ def restore_organization_group(group_id: int, user: User = Depends(current_repre
 def assign_in_organization(group_id: int, body: TeacherAssignment, user: User = Depends(current_representative),
                            db: Session = Depends(get_db)):
     group, teacher = _organization_group(db, user, group_id)
+    # Вуз назначает за преподавателя — нужна действующая подписка вуза.
+    if subscription.tariffs_on(db, user):
+        organization = db.query(Organization).filter(Organization.representative_user_id == user.id).one()
+        if subscription.paid_until(db, organization.id) is None:
+            raise subscription_required()
     if body.student_ids is not None:
         raise HTTPException(status_code=422, detail="Вуз назначает только всей группе")
     _assign(db, group, body, user)

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import AccessLine from './AccessLine';
 import {
     assign, createInvite, errorInfo, fetchCatalog, fetchGroup, removeMember, revokeInvite, serverDate,
     setArchived, withdraw, type GroupDetail,
@@ -31,7 +32,8 @@ export default function TeacherGroupPage() {
             return true;
         } catch (err) {
             const { code, message } = errorInfo(err);
-            setError(code === 'duplicate' ? t('teacher.duplicate') : message ?? t('teacher.error'));
+            setError(code === 'duplicate' ? t('teacher.duplicate')
+                : code === 'subscription_required' ? t('tariffs.required') : message ?? t('teacher.error'));
             return false;
         } finally {
             setBusy(false);
@@ -66,6 +68,7 @@ export default function TeacherGroupPage() {
                         {group.name}
                         {group.archived && <span className="ml-2 text-sm font-bold text-gray-500">{t('teacher.archived')}</span>}
                     </h1>
+                    <AccessLine />
                     {error && <p role="alert" className="text-cardinal dark:text-red-400">{error}</p>}
 
                     <section className={`${CARD} space-y-3`}>

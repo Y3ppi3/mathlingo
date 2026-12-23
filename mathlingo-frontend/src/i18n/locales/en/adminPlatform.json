@@ -64,7 +64,8 @@
       "maintenance_mode": "Maintenance mode",
       "teacher_accounts": "Teacher and university accounts",
       "onboarding": "Onboarding and study plan",
-      "ai_lessons": "AI Chubzik in lessons"
+      "ai_lessons": "AI Chubzik in lessons",
+      "tariffs": "Plans and paid access"
     },
     "desc": {
       "ai_assistant": "AI hints in practice. AI is unavailable in exams and diagnostics regardless of the flag.",
@@ -79,7 +80,8 @@
       "maintenance_mode": "A maintenance message instead of learning sections.",
       "teacher_accounts": "Teacher and university roles, groups and invitations.",
       "onboarding": "Goal questions, a diagnostic and a first-week plan for students.",
-      "ai_lessons": "Hints and mistake explanations in topic practice. No help in the diagnostic or the check. Needs AI routes and the hybrid or AI assistant mode."
+      "ai_lessons": "Hints and mistake explanations in topic practice. No help in the diagnostic or the check. Needs AI routes and the hybrid or AI assistant mode.",
+      "tariffs": "Plans page; Chubzik and new teacher groups require a subscription. Grant access in “Plans” first."
     },
     "notWired": "not wired up yet"
   },
