@@ -36,6 +36,7 @@ import {
     type GameProgress,
 } from '../api/studentApi';
 import { useGameTelemetry } from '../hooks/useGameTelemetry';
+import { goToCatalog } from '../utils/catalogReturn';
 
 const GAME_ID = 'basis_empire' as const;
 
@@ -298,7 +299,7 @@ const BasisEmpireGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => navigate('/games')}
+                            onClick={() => goToCatalog(navigate)}
                             className="text-sm font-bold text-gray-500 transition-colors hover:text-brand dark:text-gray-400"
                         >
                             ← Ко всем играм

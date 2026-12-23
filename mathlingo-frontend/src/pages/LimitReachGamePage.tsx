@@ -10,6 +10,7 @@ import LimitReachGame from '../components/games/LimitReachGame';
 import { REACH_LEVELS } from '../games/limitReach/levels';
 import { formatNumber, stepsPhrase } from '../games/limitReach/generator';
 import { useGameLevels } from '../hooks/useGameLevels';
+import { goToCatalog } from '../utils/catalogReturn';
 
 const LimitReachGamePage = () => {
     const navigate = useNavigate();
@@ -58,7 +59,7 @@ const LimitReachGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => navigate('/games')}
+                            onClick={() => goToCatalog(navigate)}
                             className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
                         >
                             ← Ко всем играм

@@ -1,0 +1,11 @@
+{
+  "unknown": "Unknown error",
+  "boundaryTitle": "Something went wrong",
+  "boundaryText": "An error occurred while loading this part of the page",
+  "notFound": {
+    "title": "This page does not exist",
+    "text": "The link may be outdated or the address mistyped. No problem — let's get you back to familiar ground.",
+    "toProfile": "To my profile",
+    "toHome": "To the home page"
+  }
+}

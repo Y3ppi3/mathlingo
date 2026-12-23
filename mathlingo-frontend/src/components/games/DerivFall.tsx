@@ -1,10 +1,12 @@
 // src/components/games/DerivFall.tsx
+import './DerivFall.css';
 import { useState, useEffect, useRef, useCallback, type CSSProperties } from 'react';
+import { RulesFooter, RulesHelpButton, RulesModal, RulesResumeButton } from './RulesModal';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import Button from '../ui/Button';
 import { sanitizeHtml } from '../../utils/sanitizeHtml';
-import { FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { FirstMoveSteps, TeachesNote, IntroActions } from './GameGuideParts';
 
 // ─── KaTeX рендерер ───────────────────────────────────────────────────────────
 const M = ({ tex }: { tex: string }) => (
@@ -61,6 +63,8 @@ const DerivFall = ({
   const [gameOver, setGameOver]                   = useState(false);
   const [gameStarted, setGameStarted]             = useState(false);
   const [gamePaused, setGamePaused]               = useState(false);
+  const [userPaused, setUserPaused]               = useState(false);
+  const [showRules, setShowRules]                 = useState(false);
   const [difficultyLevel, setDifficultyLevel]     = useState<'easy' | 'medium' | 'hard'>('medium');
   const [speed, setSpeed]                         = useState(6000);
   const [timeRemaining, setTimeRemaining]         = useState(timeLimit);
@@ -84,6 +88,17 @@ const DerivFall = ({
   const totalProblemsSeenRef = useRef(0);
   const isPausedRef          = useRef(false);
   const isForcePausedRef     = useRef(false);
+  // isPausedRef — пауза по любой причине; причины по отдельности:
+  const userPausedRef        = useRef(false);   // кнопка «Пауза»
+  const rulesOpenRef         = useRef(false);   // открыты правила «?»
+  // Таймеры пропуска на паузе замораживаются: когда карточка «упадёт» и
+  // сколько ей оставалось. Раньше на паузе таймер срабатывал вхолостую, и
+  // после «Продолжить» карточка висела внизу без штрафа и без конца.
+  const missAtRef            = useRef<Record<string, number>>({});
+  const missLeftRef          = useRef<Record<string, number>>({});
+  // Первая карточка ещё не вышла (правила открыли в первую секунду раунда) —
+  // выпускаем её сразу после паузы, как и было бы без неё.
+  const firstPendingRef      = useRef(false);
   const lastProblemTimeRef   = useRef(0);
   const activeProblemsRef    = useRef(0);
   const livesRef             = useRef(3);
@@ -125,12 +140,18 @@ const DerivFall = ({
     setGamePaused(false);
     isPausedRef.current      = false;
     isForcePausedRef.current = false;
+    userPausedRef.current    = false;
+    rulesOpenRef.current     = false;
+    setUserPaused(false);
+    setShowRules(false);
     gameActiveRef.current    = false;
 
     stopTimer();
     stopProblemInterval();
     Object.values(problemTimeoutsRef.current).forEach(clearTimeout);
     problemTimeoutsRef.current = {};
+    missAtRef.current = {};
+    missLeftRef.current = {};
 
     if (onComplete) {
       const finalScore = currentScoreRef.current;
@@ -139,6 +160,52 @@ const DerivFall = ({
       onComplete(finalScore, maxScore);
     }
   }, [onComplete, stopTimer, stopProblemInterval]);
+
+  // Карточка долетела без ответа: −5 очков и −1 жизнь.
+  const missProblem = useCallback((instanceId: string) => {
+      delete missAtRef.current[instanceId];
+      if (isPausedRef.current) { missLeftRef.current[instanceId] = 0; return; }
+
+      // Существование задачи проверяем через ref (актуален синхронно), а не
+      // внутри updater'а setProblems — вызывать setLives/endGame прямо из
+      // updater'а другого setState — антипаттерн React (see: "Cannot update
+      // a component while rendering a different component"), который под
+      // StrictMode приводит к двойному вызову endGame()/onComplete().
+      const exists = problemsRef.current.some(p => p.instanceId === instanceId && !p.answered);
+      setProblems(prev => prev.filter(p => p.instanceId !== instanceId));
+      delete problemTimeoutsRef.current[instanceId];
+
+      if (exists) {
+        activeProblemsRef.current = Math.max(0, activeProblemsRef.current - 1);
+        const newLives = livesRef.current - 1;
+        setLives(newLives);
+        currentScoreRef.current = Math.max(0, currentScoreRef.current - 5);
+        setScore(currentScoreRef.current);
+        setPointsLost(pl => pl + 5);
+        setFeedback('Пропущена задача! −5 очков и −1 жизнь', 'error');
+        if (newLives <= 0) endGame();
+      }
+  }, [endGame, setFeedback]);
+
+  const scheduleMiss = useCallback((instanceId: string, ms: number) => {
+    missAtRef.current[instanceId] = Date.now() + ms;
+    problemTimeoutsRef.current[instanceId] = setTimeout(() => missProblem(instanceId), ms);
+  }, [missProblem]);
+
+  const freezeMisses = useCallback(() => {
+    const now = Date.now();
+    for (const [id, t] of Object.entries(problemTimeoutsRef.current)) {
+      clearTimeout(t);
+      missLeftRef.current[id] = Math.max(0, (missAtRef.current[id] ?? now) - now);
+    }
+    problemTimeoutsRef.current = {};
+  }, []);
+
+  const thawMisses = useCallback(() => {
+    const left = missLeftRef.current;
+    missLeftRef.current = {};
+    for (const [id, ms] of Object.entries(left)) scheduleMiss(id, ms);
+  }, [scheduleMiss]);
 
   const createProblem = useCallback(() => {
     if (livesRef.current <= 0 || !gameActiveRef.current || isPausedRef.current || isForcePausedRef.current) return;
@@ -164,30 +231,8 @@ const DerivFall = ({
 
     setProblems(prev => [...prev, { ...problem, instanceId, left, top: 0, answered: false }]);
 
-    problemTimeoutsRef.current[instanceId] = setTimeout(() => {
-      if (isPausedRef.current || isForcePausedRef.current) return;
-
-      // Существование задачи проверяем через ref (актуален синхронно), а не
-      // внутри updater'а setProblems — вызывать setLives/endGame прямо из
-      // updater'а другого setState — антипаттерн React (see: "Cannot update
-      // a component while rendering a different component"), который под
-      // StrictMode приводит к двойному вызову endGame()/onComplete().
-      const exists = problemsRef.current.some(p => p.instanceId === instanceId && !p.answered);
-      setProblems(prev => prev.filter(p => p.instanceId !== instanceId));
-      delete problemTimeoutsRef.current[instanceId];
-
-      if (exists) {
-        activeProblemsRef.current = Math.max(0, activeProblemsRef.current - 1);
-        const newLives = livesRef.current - 1;
-        setLives(newLives);
-        currentScoreRef.current = Math.max(0, currentScoreRef.current - 5);
-        setScore(currentScoreRef.current);
-        setPointsLost(pl => pl + 5);
-        setFeedback('Пропущена задача! −5 очков', 'error');
-        if (newLives <= 0) endGame();
-      }
-    }, speed + 1200);
-  }, [difficultyLevel, problemBank, endGame, setFeedback, speed]);
+    scheduleMiss(instanceId, speed + 1200);
+  }, [difficultyLevel, problemBank, scheduleMiss, speed]);
 
   const setupProblemInterval = useCallback(() => {
     stopProblemInterval();
@@ -213,23 +258,37 @@ const DerivFall = ({
     if (gameStarted && !gameOver && timeRemaining <= 0) endGame();
   }, [timeRemaining, gameStarted, gameOver, endGame]);
 
+  // Одна пауза на три причины: кнопка «Пауза», диалог выхода (forcePause) и
+  // открытые правила. Стоят таймер, появление карточек, их падение (CSS) и
+  // таймеры пропуска — с запоминанием остатка, чтобы после паузы раунд
+  // продолжился ровно с того же места.
+  const syncPause = useCallback(() => {
+    if (!gameActiveRef.current) return;
+    const paused = userPausedRef.current || isForcePausedRef.current || rulesOpenRef.current;
+    if (paused === isPausedRef.current) return;
+    isPausedRef.current = paused;
+    if (paused) {
+      stopTimer(); stopProblemInterval(); freezeMisses(); setGamePaused(true);
+    } else {
+      lastProblemTimeRef.current = 0;
+      startTimer(); setupProblemInterval(); thawMisses(); setGamePaused(false);
+      if (firstPendingRef.current) { firstPendingRef.current = false; createProblem(); }
+    }
+  }, [stopTimer, stopProblemInterval, freezeMisses, startTimer, setupProblemInterval, thawMisses, createProblem]);
+
   // Внешняя принудительная пауза (диалог выхода)
   useEffect(() => {
     if (!gameStarted || gameOver) return;
     isForcePausedRef.current = forcePause;
-    if (forcePause) {
-      stopTimer();
-      stopProblemInterval();
-      setGamePaused(true);
-    } else {
-      if (!isPausedRef.current) {
-        lastProblemTimeRef.current = 0;
-        startTimer();
-        setupProblemInterval();
-        setGamePaused(false);
-      }
-    }
-  }, [forcePause, gameStarted, gameOver, stopTimer, stopProblemInterval, startTimer, setupProblemInterval]);
+    syncPause();
+  }, [forcePause, gameStarted, gameOver, syncPause]);
+
+  const openRules = useCallback(() => {
+    rulesOpenRef.current = true; setShowRules(true); syncPause();
+  }, [syncPause]);
+  const closeRules = useCallback(() => {
+    rulesOpenRef.current = false; setShowRules(false); syncPause();
+  }, [syncPause]);
 
   const handleAnswerSelect = useCallback((instanceId: string, selected: string, correct: string) => {
     activeProblemsRef.current = Math.max(0, activeProblemsRef.current - 1);
@@ -240,6 +299,8 @@ const DerivFall = ({
       clearTimeout(problemTimeoutsRef.current[instanceId]);
       delete problemTimeoutsRef.current[instanceId];
     }
+    delete missAtRef.current[instanceId];
+    delete missLeftRef.current[instanceId];
     if (selected === correct) {
       currentScoreRef.current += 10;
       setScore(currentScoreRef.current);
@@ -261,6 +322,9 @@ const DerivFall = ({
     Object.values(problemTimeoutsRef.current).forEach(clearTimeout);
     problemTimeoutsRef.current = {};
 
+    missAtRef.current = {}; missLeftRef.current = {};
+    userPausedRef.current = false; rulesOpenRef.current = false;
+    setUserPaused(false); setShowRules(false);
     setProblems([]); setScore(0); setPointsEarned(0); setPointsLost(0); setLives(3);
     setGameOver(false); setGameStarted(false); setGamePaused(false);
     setTimeRemaining(timeLimit); setProblemsCompleted(0); setProblemsIncorrect(0); setShowFeedback(false);
@@ -283,20 +347,20 @@ const DerivFall = ({
     isPausedRef.current = false; gameActiveRef.current = true;
     setTimeRemaining(timeLimit);
     startTimer();
-    setTimeout(() => { createProblem(); setupProblemInterval(); }, 1000);
+    firstPendingRef.current = true;
+    setTimeout(() => {
+      if (!gameActiveRef.current || isPausedRef.current) return;   // выпустит syncPause после паузы
+      firstPendingRef.current = false;
+      createProblem(); setupProblemInterval();
+    }, 1000);
   }, [timeLimit, startTimer, createProblem, setupProblemInterval]);
 
   const togglePause = useCallback(() => {
     if (isForcePausedRef.current) return;
-    const pausing = !isPausedRef.current;
-    isPausedRef.current = pausing;
-    if (pausing) {
-      stopTimer(); stopProblemInterval(); setGamePaused(true);
-    } else {
-      lastProblemTimeRef.current = 0;
-      startTimer(); setupProblemInterval(); setGamePaused(false);
-    }
-  }, [stopTimer, stopProblemInterval, startTimer, setupProblemInterval]);
+    userPausedRef.current = !userPausedRef.current;
+    setUserPaused(userPausedRef.current);
+    syncPause();
+  }, [syncPause]);
 
   const startGameWithCountdown = useCallback(() => {
     resetGame(); setCountdownActive(true); setCountdown(3);
@@ -324,8 +388,29 @@ const DerivFall = ({
   const diffText      = () => difficulty <= 2 ? 'Легкий' : difficulty >= 5 ? 'Сложный' : 'Средний';
   const isAnywayPaused = gamePaused || forcePause;
 
+  // Правила — одни и те же на стартовом экране и в окне «?» посреди раунда.
+  const rulesText = (
+      <>
+          <div className="mb-5 p-4 bg-gray-50 dark:bg-gray-700 rounded-2xl text-left transition-colors">
+            <p className="font-bold text-gray-900 dark:text-white text-sm mb-2">Правила:</p>
+            <ul className="text-xs text-gray-600 dark:text-gray-400 list-disc pl-4 space-y-1">
+              <li>Правильный ответ: <span className="text-feather-shade dark:text-feather font-bold">+10 очков</span></li>
+              <li>Неправильный: <span className="text-fox font-bold">−5 очков</span></li>
+              <li>Пропуск: <span className="text-fox font-bold">−5 очков и −1 жизнь</span></li>
+              <li>3 пропуска = конец игры</li>
+              <li>Время: {formatTime(timeLimit)}</li>
+            </ul>
+          </div>
+          <div className="mb-5 text-left">
+              <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">С чего начать</p>
+              <FirstMoveSteps gameId="deriv-fall" />
+              <TeachesNote gameId="deriv-fall" />
+          </div>
+      </>
+  );
+
   return (
-      <div className="w-full h-full flex flex-col bg-white dark:bg-gray-800 rounded-lg overflow-hidden transition-colors">
+      <div className="derivfall-root w-full h-full flex flex-col bg-white dark:bg-gray-800 rounded-lg overflow-hidden transition-colors">
 
         {/* ── Шапка ── */}
         <div className="px-4 py-2.5 flex justify-between items-center bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600 flex-shrink-0 transition-colors">
@@ -356,11 +441,25 @@ const DerivFall = ({
                   {isAnywayPaused ? 'Продолжить' : 'Пауза'}
                 </button>
             )}
+            {gameStarted && !gameOver && <RulesHelpButton onClick={openRules} />}
             <span className="px-2 py-0.5 rounded-lg text-xs font-medium bg-gray-100 dark:bg-gray-600 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-500 transition-colors">
                         {diffText()} {difficulty}/5
                     </span>
           </div>
         </div>
+
+        {showRules && (
+            <RulesModal onClose={closeRules}>
+              <h3 className="mb-3 text-lg font-extrabold text-gray-900 dark:text-white">Падающие производные</h3>
+              <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
+                Игра на паузе: время и карточки стоят, пока вы читаете.
+              </p>
+              {rulesText}
+              <RulesFooter>
+                <RulesResumeButton onClick={closeRules} />
+              </RulesFooter>
+            </RulesModal>
+        )}
 
         {/* ── Игровая зона ── */}
         <div className="relative flex-1 overflow-hidden bg-gray-100 dark:bg-gray-900 transition-colors">
@@ -384,7 +483,7 @@ const DerivFall = ({
                         width:  `${CARD_WIDTH}px`,
                         transform: 'translateX(-50%)',
                         // Длительность падения кладём в CSS-переменную, чтобы её можно было
-                        // ВОССТАНОВИТЬ под prefers-reduced-motion (см. <style> ниже). Падение —
+                        // ВОССТАНОВИТЬ под prefers-reduced-motion (см. DerivFall.css). Падение —
                         // это игровая механика, а не декор: глобальная «глушилка» анимаций из
                         // index.css (`* { animation-duration: 0.01ms !important }`) иначе
                         // схлопывает его в 0мс — карточка мгновенно улетает за нижний край и
@@ -446,7 +545,7 @@ const DerivFall = ({
           ))}
 
           {/* Пауза */}
-          {gamePaused && !forcePause && gameStarted && !gameOver && (
+          {userPaused && !forcePause && gameStarted && !gameOver && (
               <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center z-30">
                 <div className="text-4xl font-bold text-white mb-6">ПАУЗА</div>
                 <Button onClick={togglePause} variant="primary">Продолжить</Button>
@@ -475,8 +574,10 @@ const DerivFall = ({
 
           {/* Старт */}
           {!gameStarted && !gameOver && !countdownActive && (
-              <div className="absolute inset-0 flex items-center justify-center z-20">
-                <div className="text-center card-soft p-6 max-w-sm w-full mx-4 animate-pop-in">
+              // Правила выше поля на телефоне (и на 900 px по высоте): слой
+              // прокручивается, карточка по центру, пока помещается.
+              <div className="absolute inset-0 z-20 flex overflow-y-auto overscroll-contain p-4">
+                <div className="m-auto text-center card-soft p-6 max-w-sm w-full animate-pop-in">
                   <h2 className="text-xl mb-3 font-extrabold text-gray-900 dark:text-white">
                     Падающие производные
                   </h2>
@@ -486,22 +587,10 @@ const DerivFall = ({
                   <p className="mb-5 text-gray-600 dark:text-gray-400 text-sm">
                     Сложность: <strong className="text-gray-900 dark:text-white">{diffText()} ({difficulty}/5)</strong>
                   </p>
-                  <div className="mb-5 p-4 bg-gray-50 dark:bg-gray-700 rounded-2xl text-left transition-colors">
-                    <p className="font-bold text-gray-900 dark:text-white text-sm mb-2">Правила:</p>
-                    <ul className="text-xs text-gray-600 dark:text-gray-400 list-disc pl-4 space-y-1">
-                      <li>Правильный ответ: <span className="text-feather-shade dark:text-feather font-bold">+10 очков</span></li>
-                      <li>Неправильный: <span className="text-fox font-bold">−5 очков</span></li>
-                      <li>Пропуск: <span className="text-fox font-bold">−5 очков и −1 жизнь</span></li>
-                      <li>3 пропуска = конец игры</li>
-                      <li>Время: {formatTime(timeLimit)}</li>
-                    </ul>
-                  </div>
-                  <div className="mb-5 text-left">
-                      <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">С чего начать</p>
-                      <FirstMoveSteps gameId="deriv-fall" />
-                      <TeachesNote gameId="deriv-fall" />
-                  </div>
-                  <Button onClick={startGameWithCountdown}>Начать игру</Button>
+                  {rulesText}
+                  <IntroActions className="-bottom-4 -mx-6 -mb-6 px-6 bg-white dark:bg-gray-800">
+                      <Button onClick={startGameWithCountdown}>Начать игру</Button>
+                  </IntroActions>
                 </div>
               </div>
           )}
@@ -528,27 +617,6 @@ const DerivFall = ({
               </div>
           )}
         </div>
-
-        <style>{`
-                @keyframes derivFall    { 0% { top: -120px; } 100% { top: 105%; } }
-                @keyframes derivFadeOut { from { opacity: 1; } to { opacity: 0; transform: translateX(-50%) scale(0.9); } }
-                @keyframes derivPulse   { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
-                @keyframes derivBounce  { 0%,100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-8px); } }
-
-                /* Падение карточки — игровая механика, а не декор. Восстанавливаем
-                   реальную длительность даже при prefers-reduced-motion, иначе
-                   глобальная глушилка анимаций (index.css) схлопывает падение в
-                   0.01мс: карточка мгновенно улетает за нижний край и исчезает,
-                   хотя штраф за «пропуск» продолжает капать. Специфичность класса
-                   .derivfall-card перебивает глобальное правило по '*'. */
-                @media (prefers-reduced-motion: reduce) {
-                    .derivfall-card { animation-duration: var(--fall-dur) !important; }
-                }
-
-                /* KaTeX внутри кнопок — сбрасываем цвет */
-                .katex { color: inherit !important; }
-                .katex-display-fix .katex { font-size: 1.15em; }
-            `}</style>
       </div>
   );
 };

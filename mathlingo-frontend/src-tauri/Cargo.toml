@@ -1,0 +1,40 @@
+[package]
+name = "mathlingo"
+version = "0.1.0"
+description = "MathLingo Android client (Tauri 2 shell around the shared React frontend)"
+authors = ["MathLingo"]
+license = "MIT"
+edition = "2021"
+rust-version = "1.92"
+publish = false
+
+[lib]
+# Android loads the cdylib; staticlib/rlib keep the default Tauri layout
+# (desktop builds are out of scope for this phase but should still compile).
+name = "mathlingo_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "=2.8.1", features = [] }
+
+[dependencies]
+tauri = { version = "=2.13.1", features = [] }
+# External links (tutor materials, help pages) open in the system browser;
+# the scope in capabilities/default.json allows https:// only.
+tauri-plugin-opener = "=2.7.3"
+
+[profile.dev]
+# Debug APK: only line tables for our crate and no debug info for
+# dependencies; full debug info made the .so ~130 MB per architecture.
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+# Smaller APK: the Rust side is a thin shell, speed is not critical.
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

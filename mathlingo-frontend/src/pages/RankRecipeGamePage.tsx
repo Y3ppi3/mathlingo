@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import RankRecipeGame, { type RecipeRunResult } from '../components/games/RankRecipeGame';
 import { RANK_RECIPE_LEVELS } from '../games/rankRecipe/levels';
 import { useGameLevels } from '../hooks/useGameLevels';
+import { goToCatalog } from '../utils/catalogReturn';
 
 const RankRecipeGamePage = () => {
     const navigate = useNavigate();
@@ -19,8 +20,12 @@ const RankRecipeGamePage = () => {
     // всех внутренних игр, см. hooks/useGameLevels.
     const {
         progress, activeIndex, activeLevel, hasNextLevel,
-        startLevel, finishLevel, exitLevel, nextLevel, track,
-    } = useGameLevels('rank_recipe', RANK_RECIPE_LEVELS, { startPayload: (level) => ({ tier: level.tier, dimension: level.dimension }) });
+        startLevel, beginLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('rank_recipe', RANK_RECIPE_LEVELS, {
+        startPayload: (level) => ({ tier: level.tier, dimension: level.dimension }),
+        // Перед первым уровнем сессии — пробный раунд: заход открывается на поле.
+        deferStart: () => true,
+    });
 
     const handlePick = (accepted: boolean) => {
         if (!activeLevel) return;
@@ -49,6 +54,7 @@ const RankRecipeGamePage = () => {
             <div className="max-w-4xl mx-auto px-4 py-10 mt-16">
                 {activeLevel ? (
                     <RankRecipeGame
+                        onBoardReady={beginLevel}
                         key={`${activeLevel.level_id}-${activeIndex}`}
                         level={activeLevel}
                         bestStars={progress[activeLevel.level_id]?.best_stars}
@@ -63,7 +69,7 @@ const RankRecipeGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => navigate('/games')}
+                            onClick={() => goToCatalog(navigate)}
                             className="text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand transition-colors"
                         >
                             ← Ко всем играм

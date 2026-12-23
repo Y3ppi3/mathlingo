@@ -1,104 +1,44 @@
 // src/api/studentApi.ts
 import axios from "axios";
-import { clearLocalUserData } from "../utils/LocalUserStorage";
+import { purgeLegacyUserStorage } from "../utils/legacyStorage";
+import { notifySessionExpired } from "../context/authSignal";
 import { API_BASE } from "../config/apiBase";
+import { fetchCsrfToken, installCsrf } from "./csrf";
+import { assignmentContext, isPreviewMode } from "../games/learningContext";
+import { previewAdapter } from "./previewAdapter";
+import { FEATURE_DISABLED_EVENT, MAINTENANCE_EVENT } from "./events";
 
 const API_URL = API_BASE;
-
-// Хранение CSRF-токена
-let csrfToken: string | null = null;
 
 // Создаем экземпляр API
 export const api = axios.create({
     baseURL: API_URL,
-    withCredentials: true, // Для передачи cookies
+    withCredentials: true, // Сессия — httpOnly-кука, JS её не видит и не хранит
     headers: {
         "Content-Type": "application/json",
     },
 });
 
-// Интерцептор для добавления токенов и CSRF
-api.interceptors.request.use(async (config) => {
-    // Добавляем авторизационные токены
-    const adminToken = localStorage.getItem('adminToken');
-    const userToken = localStorage.getItem('token');
+// CSRF для мутирующих запросов (и повтор после протухшего токена) — общий
+// модуль для студенческой и админской сессий, см. src/api/csrf.ts. Раньше
+// здесь же в заголовок Authorization подставлялись токены из localStorage:
+// админский Bearer-токен, доступный любому XSS (SEC-004).
+installCsrf(api);
 
-    if (config.url?.startsWith('/admin') && adminToken) {
-        config.headers['Authorization'] = `Bearer ${adminToken}`;
-    } else if (userToken) {
-        config.headers['Authorization'] = `Bearer ${userToken}`;
-    }
-
-    // Добавляем CSRF-токен для методов, изменяющих данные. Админские
-    // эндпоинты аутентифицируются Bearer-токеном, а не cookie-сессией, и
-    // backend их из CSRF-проверки исключает (main.py) — им это не нужно.
-    const isMutating = ['POST', 'PUT', 'DELETE', 'PATCH'].includes(config.method?.toUpperCase() || '');
-    const isAdminRequest = config.url?.startsWith('/admin');
-    if (isMutating && !isAdminRequest) {
-        // Токена ещё нет (например, самая первая мутация за сессию, пока
-        // AuthContext/login ещё не успели дёрнуть /api/me) — получаем его
-        // ДО отправки запроса, а не постфактум через retry в
-        // response-интерцепторе. Раньше это означало гарантированный первый
-        // 403 (самовосстанавливающийся, но видимый в консоли браузера как
-        // красная ошибка сети независимо от того, что JS его обработал).
-        if (!csrfToken) {
-            try {
-                await api.get('/api/me');
-            } catch {
-                // не авторизован/нет сети — отправляем как есть, дальше
-                // сработает обычная обработка 403 в response-интерцепторе.
-            }
-        }
-        if (csrfToken) {
-            config.headers['X-CSRF-Token'] = csrfToken;
-            console.log('Отправляем CSRF-токен:', csrfToken);
-        } else {
-            console.warn('CSRF-токен отсутствует для запроса:', config.url);
-        }
-    }
-
+// Предпросмотр администратора (src/games/learningContext.ts): запросы игры
+// обслуживает previewAdapter — без записи прогресса, телеметрии и попыток.
+// Перехватчик CSRF асинхронный, поэтому цепочка идёт в микрозадаче после
+// вызова. Наш зарегистрирован последним и выполняется первым; PreviewScope
+// снимает флаг только макрозадачей позже — запрос, выпущенный при закрытии
+// предпросмотра, всё равно попадёт сюда.
+api.interceptors.request.use((config) => {
+    if (isPreviewMode()) config.adapter = previewAdapter;
     return config;
 });
 
-// Перехватчик для извлечения CSRF-токена из ответов
 api.interceptors.response.use(
-    (response) => {
-        // Получаем CSRF-токен из заголовка
-        const newCsrfToken = response.headers['x-csrf-token'];
-        if (newCsrfToken) {
-            csrfToken = newCsrfToken;
-            console.log('Получен новый CSRF-токен:', newCsrfToken);
-        }
-        return response;
-    },
+    (response) => response,
     async (error) => {
-        // Для 403 ошибок, связанных с CSRF — токен в памяти протух (Redis TTL
-        // 3600с при более долгой сессии) либо отсутствовал (гонка на старте).
-        // Раньше здесь только "тихо" освежали токен на будущее, а исходный
-        // запрос (например, отправка результата только что сыгранной игры)
-        // считался окончательно проваленным — результат терялся безвозвратно
-        // (см. отчёт "прошёл DerivFall на 120/120, очки не засчитало", 403 в
-        // логах на submit-attempt). Теперь повторяем исходный запрос один раз
-        // со свежим токеном вместо того, чтобы просто готовиться к следующему.
-        const originalRequest = error.config;
-        if (
-            error.response && error.response.status === 403 &&
-            error.response.data?.detail?.includes('CSRF') &&
-            originalRequest && !originalRequest._csrfRetry
-        ) {
-            originalRequest._csrfRetry = true;
-            try {
-                const meResponse = await api.get('/api/me');
-                const freshToken = meResponse.headers['x-csrf-token'];
-                if (freshToken) {
-                    originalRequest.headers['X-CSRF-Token'] = freshToken;
-                    return api.request(originalRequest);
-                }
-            } catch {
-                // Не авторизован либо сеть недоступна — падаем в обычную обработку ниже.
-            }
-        }
-
         // Аккаунт деактивирован администратором уже ПОСЛЕ выдачи токена
         // (см. app/auth.py get_current_user) — токен ещё формально валиден,
         // но доступ закрыт. Раньше пользователь просто видел обрыв
@@ -108,8 +48,33 @@ api.interceptors.response.use(
             error.response.data?.detail === 'Аккаунт деактивирован' &&
             window.location.pathname !== '/account-deactivated'
         ) {
-            clearLocalUserData();
+            purgeLegacyUserStorage();
             window.location.href = '/account-deactivated';
+        }
+
+        // Сессия истекла/отозвана посреди работы — просим AuthProvider
+        // перепроверить её (он сам запросит /api/me и станет «гостем»).
+        // /api/me исключён: это и есть проверка, иначе получится цикл;
+        // эндпоинты входа/регистрации отвечают 401 на неверный пароль.
+        // Режим обслуживания (флаг maintenance_mode): сервер отвечает 503 с
+        // code=maintenance — показываем баннер вместо «непонятной ошибки».
+        if (error.response?.status === 503 && error.response.data?.code === 'maintenance') {
+            window.dispatchEvent(new CustomEvent(MAINTENANCE_EVENT));
+        }
+        // Функция выключена флагом, пока страница была открыта: интерфейс
+        // перечитает флаги и спрячет раздел (доступ всё равно проверяет сервер).
+        const detail = error.response?.data?.detail;
+        if (error.response?.status === 404 && detail && typeof detail === 'object' && detail.code === 'feature_disabled') {
+            window.dispatchEvent(new CustomEvent(FEATURE_DISABLED_EVENT, { detail: { feature: String(detail.feature ?? '') } }));
+        }
+
+        const url: string = error.config?.url ?? '';
+        if (
+            error.response?.status === 401 &&
+            url !== '/api/me' &&
+            !/\/api\/(login|register|forgot-password|reset-password)/.test(url)
+        ) {
+            notifySessionExpired();
         }
 
         return Promise.reject(error);
@@ -117,21 +82,15 @@ api.interceptors.response.use(
 );
 
 // Функция для принудительного обновления CSRF-токена
-export const refreshCsrfToken = async () => {
-    try {
-        await api.get('/api/me');
-        return true;
-    } catch (error) {
-        console.error('Не удалось обновить CSRF-токен:', error);
-        return false;
-    }
-};
+export const refreshCsrfToken = async () => (await fetchCsrfToken('user')) !== null;
 
 // --- Функции для обычных пользователей ---
 
-export const registerUser = async (username: string, email: string, password: string) => {
+export const registerUser = async (username: string, email: string, password: string, role: "student" | "teacher" = "student") => {
     try {
-        const response = await api.post("/api/register/", { username, email, password });
+        // Роль ученика — по умолчанию на сервере; поле шлём только для преподавателя,
+        // чтобы обычная регистрация работала и со старым backend.
+        const response = await api.post("/api/register/", { username, email, password, ...(role === "teacher" ? { role } : {}) });
         return response.data;
     } catch (error) {
         console.error("Ошибка регистрации:", error);
@@ -145,16 +104,6 @@ export const loginUser = async (email: string, password: string) => {
         return response.data;
     } catch (error) {
         console.error("Ошибка входа:", error);
-        throw error;
-    }
-};
-
-export const getCurrentUser = async () => {
-    try {
-        const response = await api.get("/api/me");
-        return response.data;
-    } catch (error) {
-        console.error("Ошибка получения данных пользователя:", error);
         throw error;
     }
 };
@@ -593,8 +542,15 @@ export const fetchActiveGameScenario = async <TConfig,>(templateKey: string, mod
 
 // R3 task 6: одна попытка на всю сыгранную сессию (не на каждый
 // внутриигровой ответ) — см. app/services/game_attempts.py на бэкенде.
+export interface AssignmentRecordResult {
+    recorded: boolean;
+    completed?: boolean;
+    reason?: string;
+}
+
 export interface GameAttemptSubmission {
     is_correct: boolean;
+    assignment?: AssignmentRecordResult | null;
 }
 
 export const submitGameAttempt = async (
@@ -604,7 +560,7 @@ export const submitGameAttempt = async (
     timeSpentMs?: number,
 ): Promise<GameAttemptSubmission> => {
     const response = await api.post(`/gamification/game-scenarios/${scenarioId}/submit-attempt`, {
-        score, max_score: maxScore, time_spent_ms: timeSpentMs,
+        score, max_score: maxScore, time_spent_ms: timeSpentMs, ...assignmentContext(),
     });
     return response.data;
 };
@@ -724,6 +680,8 @@ export interface GameProgress {
     best_stars: number;
     best_metric: number | null;
     completed_at: string | null;
+    /** Только в ответе на запись: что стало с назначением (если игра открыта из него). */
+    assignment?: AssignmentRecordResult | null;
 }
 
 export const getGameProgress = async (gameId?: GameId): Promise<GameProgress[]> => {
@@ -738,7 +696,7 @@ export const upsertGameProgress = async (
     metric?: number,
 ): Promise<GameProgress> => {
     const response = await api.post('/api/games/progress', {
-        game_id: gameId, level_id: levelId, stars, metric,
+        game_id: gameId, level_id: levelId, stars, metric, ...assignmentContext(),
     });
     return response.data;
 };
@@ -949,11 +907,203 @@ export const submitExamAnswer = async (
     taskId: number,
     answer: string,
     timeSpentMs?: number,
+    hintsUsed = 0,
 ): Promise<ExamAttemptResult> => {
     const response = await api.post('/api/exam/attempt', {
         task_id: taskId,
         answer,
         time_spent_ms: timeSpentMs,
+        hints_used: hintsUsed,
     });
     return response.data;
 };
+
+// Подсказка Чубзика (LEARNING_ASSISTANT.md): только ключ перевода и числа из
+// условия — ни ответа, ни разбора сервер сюда не кладёт.
+export interface ExamHint {
+    task_id: number;
+    level: number;
+    max_level: number;
+    category: string;
+    key: string;
+    params: Record<string, number | string>;
+    animation: string;
+    has_more: boolean;
+    // Чубзик 3.0 (LEARNING_ASSISTANT.md): AI-пояснение в дополнение к
+    // подсказке выше. ai_text — недоверенный текст модели, выводится только
+    // как текст. ai_status: ok | disabled | off | unavailable | limit | filtered.
+    mode?: 'deterministic' | 'hybrid' | 'ai' | 'off';
+    ai_status?: string;
+    ai_text?: string | null;
+    ai_is_test?: boolean;
+}
+
+export interface ExamHintContext {
+    attempts?: number;
+    last_answer?: string;
+    locale?: string;
+}
+
+export const requestExamHint = async (
+    taskId: number, level: number, ctx: ExamHintContext = {}, signal?: AbortSignal,
+): Promise<ExamHint> => {
+    const body: Record<string, unknown> = { level };
+    if (ctx.attempts !== undefined) body.attempts = ctx.attempts;
+    if (ctx.last_answer) body.last_answer = ctx.last_answer.slice(0, 200);
+    if (ctx.locale) body.locale = ctx.locale;
+    const response = await api.post(`/api/exam/tasks/${taskId}/hint`, body, { signal });
+    return response.data;
+};
+
+// --- Внешний вид Чубзика -------------------------------------------------
+
+export interface MascotPreferencesPayload {
+    palette: string | null;
+    style: string | null;
+    animations: boolean | null;
+}
+
+/** Полная замена настроек Чубзика; null в поле — значение по умолчанию. */
+export const updateMascotPreferences = async (prefs: MascotPreferencesPayload): Promise<MascotPreferencesPayload> => {
+    const response = await api.put<MascotPreferencesPayload>('/api/me/mascot', prefs);
+    return response.data;
+};
+
+
+// --- Учебный маршрут и назначения (docs/LEARNING_ARCHITECTURE.md) ---
+
+export type RouteSource = 'individual' | 'group' | 'default' | 'auto' | 'catalog';
+export type StageStatus = 'done' | 'available' | 'locked' | 'unavailable';
+
+export interface LearningGameBrief {
+    id: GameId;
+    title: string;
+    icon: string;
+    launch: { kind: 'internal' | 'subject'; subject_hint?: string };
+}
+
+export interface LearningStage {
+    key: string;
+    title: string;
+    content: { type: 'game'; id: GameId } | { type: 'topic'; id: number; subject_id: number; retry: boolean };
+    requires: string[];
+    status: StageStatus;
+    game: LearningGameBrief | null;
+    category?: string;
+}
+
+export interface LearningIssue {
+    code: string;
+    message: string;
+    assignment_id?: number;
+}
+
+export interface LearningRoute {
+    source: RouteSource;
+    map: { id: number; version: number; title: string } | null;
+    assignment_id: number | null;
+    stages: LearningStage[];
+    warnings: LearningIssue[];
+}
+
+export interface MyAssignment {
+    id: number;
+    title: string;
+    note: string | null;
+    due_at: string | null;
+    content_type: 'game' | 'map' | 'topic';
+    /** Кто назначил; null — сотрудник MathLingo. */
+    teacher?: string | null;
+    /** Только у тем: not_started | in_progress | failed | completed. */
+    state?: string;
+    content_id: string;
+    status: 'active' | 'completed' | 'unavailable' | 'withdrawn';
+    problem: LearningIssue | null;
+    stages: LearningStage[];
+    done_count: number;
+    total_count: number;
+    completed_at: string | null;
+    /** Только в профиле для админа: назначение прежней группы, по которому есть выполненное. */
+    former?: boolean;
+}
+
+export const getLearningRoute = async (): Promise<LearningRoute> => (await api.get('/api/learning/route')).data;
+export const getMyAssignments = async (): Promise<MyAssignment[]> => (await api.get('/api/learning/assignments')).data;
+
+
+// --- Пилот по производным (docs/ADAPTIVE_LEARNING.md), флаг adaptive_learning ---
+
+export type PilotStep = 'diagnostic' | 'practice' | 'recheck';
+
+export interface PilotSetState {
+    group_id: number;
+    total: number;
+    done: boolean;
+    answered_task_ids: number[];
+    /** Верные первые ответы; только после всего набора. */
+    correct: number | null;
+    /** Только у повторной проверки: выполнен ли критерий навыка; null — набор не пройден или критерия нет. */
+    passed?: boolean | null;
+}
+
+/** Описание навыка из учебного набора. */
+export interface PilotSkillMeta {
+    prerequisites: string[];
+    course: { title: string; section: string; url: string } | null;
+    /** Своя формулировка критерия; без неё текст строится из min_correct. */
+    criterion: string | null;
+    min_correct: number;
+    minutes: number;
+    /** Исследование перед практикой. */
+    explorer: 'limits' | 'series' | null;
+}
+
+export interface PilotSkill {
+    skill_id: number;
+    subject_id: number;
+    subject_name: string;
+    code: string;
+    name: string;
+    meta: PilotSkillMeta | null;
+    diagnostic: { diagnostic_id: number; total: number; done: boolean };
+    practice: PilotSetState;
+    recheck: PilotSetState;
+    /** Текущий круг после несданной проверки; первые результаты выше не меняются. */
+    retry: PilotRetry | null;
+    next: PilotStep | null;
+}
+
+export interface PilotRetry {
+    attempt: number;
+    previous: { correct: number; total: number };
+    practice: PilotSetState;
+    recheck: PilotSetState;
+}
+
+/** Чем ИИ помогает в практике (ВКР-09): подсказка и разбор неверного ответа. */
+export type AssistantAction = 'hint' | 'mistake';
+
+export interface PilotOverview {
+    assignment: { id: number; title: string; due_at: string | null } | null;
+    skills: PilotSkill[];
+    assistant?: AssistantAction[];
+}
+
+export interface LessonAIReply {
+    status: 'ok' | 'limit' | 'unavailable' | 'filtered';
+    text: string | null;
+    is_test: boolean;
+}
+
+export const askLessonAI = async (body: {
+    action: AssistantAction; task_id: number; answer?: string; locale: string; visit_id?: string; active_ms?: number;
+}, signal: AbortSignal): Promise<LessonAIReply> => (await api.post('/api/learning/lesson-ai', body, { signal })).data;
+
+export type LessonStep = 'diagnostic' | 'practice' | 'recheck';
+
+// Активное время открытого занятия — нарастающим итогом (ВКР-10).
+export const sendLessonTime = async (body: { visit_id: string; skill_id: number; step: LessonStep; active_ms: number }) => {
+    await api.post('/api/learning/lesson-time', body);
+};
+
+export const getPilot = async (): Promise<PilotOverview> => (await api.get('/api/learning/pilot')).data;

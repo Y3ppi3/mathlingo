@@ -1,0 +1,460 @@
+{
+ "subject": {
+  "code": "derivatives",
+  "name": "Производные",
+  "order": 10,
+  "description": "Скорость изменения: производная, касательная, точки перегиба."
+ },
+ "skills": [
+  {
+   "code": "tangent_line",
+   "name": "Уравнение касательной",
+   "order": 30,
+   "requires": [
+    "derivatives/derivative_at_point"
+   ],
+   "meta": {
+    "prerequisites": [
+     "уравнение прямой с угловым коэффициентом"
+    ],
+    "criterion": "все задания повторной проверки верны с первого ответа",
+    "min_correct": 3,
+    "minutes": 15
+   },
+   "tasks": [
+    {
+     "set": "diagnostic",
+     "subtype": "slope",
+     "title": "Диагностика · угловой коэффициент касательной, x₀ = 3",
+     "content": "Дана функция f(x) = x². Найдите угловой коэффициент касательной к графику в точке x₀ = 3.",
+     "answer_type": "single_answer",
+     "correct_answer": "6",
+     "level": "basic",
+     "seconds": 90,
+     "check": {
+      "ask": "slope",
+      "f": [
+       [
+        1,
+        2
+       ]
+      ],
+      "x0": 3
+     }
+    },
+    {
+     "set": "diagnostic",
+     "subtype": "equation",
+     "title": "Диагностика · уравнение касательной, x₀ = 1",
+     "content": "Дана функция f(x) = x² + x. Какое уравнение имеет касательная к графику в точке x₀ = 1?",
+     "answer_type": "multiple_choice",
+     "options": [
+      "y = 3x − 1",
+      "y = 3x + 2",
+      "y = 2x − 1",
+      "y = 3x + 1"
+     ],
+     "correct_answer": "0",
+     "level": "basic",
+     "seconds": 120,
+     "check": {
+      "ask": "tangent",
+      "f": [
+       [
+        1,
+        2
+       ],
+       [
+        1,
+        1
+       ]
+      ],
+      "x0": 1
+     }
+    },
+    {
+     "set": "diagnostic",
+     "subtype": "point",
+     "title": "Диагностика · значение на касательной, x₀ = 1",
+     "content": "Дана функция f(x) = x³. Касательную провели в точке x₀ = 1. Чему равна ордината точки этой касательной при x = 3?",
+     "answer_type": "single_answer",
+     "correct_answer": "7",
+     "level": "basic",
+     "seconds": 120,
+     "check": {
+      "ask": "tangent_value",
+      "f": [
+       [
+        1,
+        3
+       ]
+      ],
+      "x0": 1,
+      "x1": 3
+     }
+    },
+    {
+     "set": "practice",
+     "subtype": "slope",
+     "title": "Практика · угловой коэффициент касательной, x₀ = 2",
+     "content": "Дана функция f(x) = 2x² + x. Найдите угловой коэффициент касательной к графику в точке x₀ = 2.",
+     "answer_type": "single_answer",
+     "correct_answer": "9",
+     "level": "standard",
+     "seconds": 90,
+     "explanation": "k = f′(x₀). f′(x) = 4x + 1, поэтому k = 9.",
+     "check": {
+      "ask": "slope",
+      "f": [
+       [
+        2,
+        2
+       ],
+       [
+        1,
+        1
+       ]
+      ],
+      "x0": 2
+     }
+    },
+    {
+     "set": "practice",
+     "subtype": "equation",
+     "title": "Практика · уравнение касательной, x₀ = 2",
+     "content": "Дана функция f(x) = x² + 3. Какое уравнение имеет касательная к графику в точке x₀ = 2?",
+     "answer_type": "multiple_choice",
+     "options": [
+      "y = 4x + 7",
+      "y = 4x − 1",
+      "y = 7x − 1",
+      "y = 4x + 1"
+     ],
+     "correct_answer": "1",
+     "level": "standard",
+     "seconds": 120,
+     "explanation": "y = f(x₀) + f′(x₀)(x − x₀) = 7 + 4(x − 2), то есть y = 4x − 1.",
+     "check": {
+      "ask": "tangent",
+      "f": [
+       [
+        1,
+        2
+       ],
+       [
+        3,
+        0
+       ]
+      ],
+      "x0": 2
+     }
+    },
+    {
+     "set": "practice",
+     "subtype": "point",
+     "title": "Практика · значение на касательной, x₀ = 2",
+     "content": "Дана функция f(x) = x² + 2x. Касательную провели в точке x₀ = 2. Чему равна ордината точки этой касательной при x = 4?",
+     "answer_type": "single_answer",
+     "correct_answer": "20",
+     "level": "standard",
+     "seconds": 120,
+     "explanation": "Касательная: y = 6x − 4. При x = 4 получаем 20.",
+     "check": {
+      "ask": "tangent_value",
+      "f": [
+       [
+        1,
+        2
+       ],
+       [
+        2,
+        1
+       ]
+      ],
+      "x0": 2,
+      "x1": 4
+     }
+    },
+    {
+     "set": "recheck",
+     "subtype": "slope",
+     "title": "Проверка · угловой коэффициент касательной, x₀ = 2",
+     "content": "Дана функция f(x) = x³ + 2x. Найдите угловой коэффициент касательной к графику в точке x₀ = 2.",
+     "answer_type": "single_answer",
+     "correct_answer": "14",
+     "level": "standard",
+     "seconds": 90,
+     "check": {
+      "ask": "slope",
+      "f": [
+       [
+        1,
+        3
+       ],
+       [
+        2,
+        1
+       ]
+      ],
+      "x0": 2
+     }
+    },
+    {
+     "set": "recheck",
+     "subtype": "equation",
+     "title": "Проверка · уравнение касательной, x₀ = 2",
+     "content": "Дана функция f(x) = x³. Какое уравнение имеет касательная к графику в точке x₀ = 2?",
+     "answer_type": "multiple_choice",
+     "options": [
+      "y = 12x + 8",
+      "y = 8x − 16",
+      "y = 12x − 16",
+      "y = 12x + 16"
+     ],
+     "correct_answer": "2",
+     "level": "standard",
+     "seconds": 120,
+     "check": {
+      "ask": "tangent",
+      "f": [
+       [
+        1,
+        3
+       ]
+      ],
+      "x0": 2
+     }
+    },
+    {
+     "set": "recheck",
+     "subtype": "point",
+     "title": "Проверка · значение на касательной, x₀ = 1",
+     "content": "Дана функция f(x) = 3x² + 1. Касательную провели в точке x₀ = 1. Чему равна ордината точки этой касательной при x = 3?",
+     "answer_type": "single_answer",
+     "correct_answer": "16",
+     "level": "standard",
+     "seconds": 120,
+     "check": {
+      "ask": "tangent_value",
+      "f": [
+       [
+        3,
+        2
+       ],
+       [
+        1,
+        0
+       ]
+      ],
+      "x0": 1,
+      "x1": 3
+     }
+    }
+   ]
+  },
+  {
+   "code": "chain_rule",
+   "name": "Производная сложной функции",
+   "order": 40,
+   "requires": [
+    "derivatives/power_rule"
+   ],
+   "meta": {
+    "prerequisites": [
+     "раскрытие скобок и действия со степенями"
+    ],
+    "criterion": "все задания повторной проверки верны с первого ответа",
+    "min_correct": 3,
+    "minutes": 15
+   },
+   "tasks": [
+    {
+     "set": "diagnostic",
+     "subtype": "sum",
+     "title": "Диагностика · производная (2x + 1)³",
+     "content": "Найдите производную функции f(x) = (2x + 1)³.",
+     "answer_type": "multiple_choice",
+     "options": [
+      "3(2x + 1)²",
+      "6(2x + 1)²",
+      "2(2x + 1)²",
+      "6(2x + 1)³"
+     ],
+     "correct_answer": "1",
+     "level": "basic",
+     "seconds": 90,
+     "check": {
+      "ask": "chain",
+      "a": 2,
+      "b": 1,
+      "n": 3
+     }
+    },
+    {
+     "set": "diagnostic",
+     "subtype": "difference",
+     "title": "Диагностика · производная (3x − 1)²",
+     "content": "Найдите производную функции f(x) = (3x − 1)².",
+     "answer_type": "multiple_choice",
+     "options": [
+      "2(3x − 1)",
+      "3(3x − 1)",
+      "6(3x − 1)",
+      "6(3x − 1)²"
+     ],
+     "correct_answer": "2",
+     "level": "basic",
+     "seconds": 90,
+     "check": {
+      "ask": "chain",
+      "a": 3,
+      "b": -1,
+      "n": 2
+     }
+    },
+    {
+     "set": "diagnostic",
+     "subtype": "value",
+     "title": "Диагностика · значение производной (2x − 1)³",
+     "content": "f(x) = (2x − 1)³. Найдите f′(1).",
+     "answer_type": "single_answer",
+     "correct_answer": "6",
+     "level": "basic",
+     "seconds": 120,
+     "check": {
+      "ask": "chain_value",
+      "a": 2,
+      "b": -1,
+      "n": 3,
+      "x0": 1
+     }
+    },
+    {
+     "set": "practice",
+     "subtype": "sum",
+     "title": "Практика · производная (3x + 2)⁴",
+     "content": "Найдите производную функции f(x) = (3x + 2)⁴.",
+     "answer_type": "multiple_choice",
+     "options": [
+      "4(3x + 2)³",
+      "3(3x + 2)³",
+      "12(3x + 2)⁴",
+      "12(3x + 2)³"
+     ],
+     "correct_answer": "3",
+     "level": "standard",
+     "seconds": 90,
+     "explanation": "(u^4)′ = 4·u^3·u′, где u = 3x + 2 и u′ = 3. f′(x) = 12(3x + 2)³.",
+     "check": {
+      "ask": "chain",
+      "a": 3,
+      "b": 2,
+      "n": 4
+     }
+    },
+    {
+     "set": "practice",
+     "subtype": "difference",
+     "title": "Практика · производная (5x − 2)³",
+     "content": "Найдите производную функции f(x) = (5x − 2)³.",
+     "answer_type": "multiple_choice",
+     "options": [
+      "15(5x − 2)²",
+      "3(5x − 2)²",
+      "5(5x − 2)²",
+      "15(5x − 2)³"
+     ],
+     "correct_answer": "0",
+     "level": "standard",
+     "seconds": 90,
+     "explanation": "(u^3)′ = 3·u^2·u′, где u = 5x − 2 и u′ = 5. f′(x) = 15(5x − 2)².",
+     "check": {
+      "ask": "chain",
+      "a": 5,
+      "b": -2,
+      "n": 3
+     }
+    },
+    {
+     "set": "practice",
+     "subtype": "value",
+     "title": "Практика · значение производной (2x + 3)⁴",
+     "content": "f(x) = (2x + 3)⁴. Найдите f′(1).",
+     "answer_type": "single_answer",
+     "correct_answer": "1000",
+     "level": "standard",
+     "seconds": 120,
+     "explanation": "(u^4)′ = 4·u^3·u′, где u = 2x + 3 и u′ = 2. f′(1) = 1000.",
+     "check": {
+      "ask": "chain_value",
+      "a": 2,
+      "b": 3,
+      "n": 4,
+      "x0": 1
+     }
+    },
+    {
+     "set": "recheck",
+     "subtype": "sum",
+     "title": "Проверка · производная (4x + 1)⁵",
+     "content": "Найдите производную функции f(x) = (4x + 1)⁵.",
+     "answer_type": "multiple_choice",
+     "options": [
+      "5(4x + 1)⁴",
+      "20(4x + 1)⁴",
+      "4(4x + 1)⁴",
+      "20(4x + 1)⁵"
+     ],
+     "correct_answer": "1",
+     "level": "standard",
+     "seconds": 90,
+     "check": {
+      "ask": "chain",
+      "a": 4,
+      "b": 1,
+      "n": 5
+     }
+    },
+    {
+     "set": "recheck",
+     "subtype": "difference",
+     "title": "Проверка · производная (2x − 3)⁶",
+     "content": "Найдите производную функции f(x) = (2x − 3)⁶.",
+     "answer_type": "multiple_choice",
+     "options": [
+      "6(2x − 3)⁵",
+      "2(2x − 3)⁵",
+      "12(2x − 3)⁵",
+      "12(2x − 3)⁶"
+     ],
+     "correct_answer": "2",
+     "level": "standard",
+     "seconds": 90,
+     "check": {
+      "ask": "chain",
+      "a": 2,
+      "b": -3,
+      "n": 6
+     }
+    },
+    {
+     "set": "recheck",
+     "subtype": "value",
+     "title": "Проверка · значение производной (3x − 2)⁴",
+     "content": "f(x) = (3x − 2)⁴. Найдите f′(1).",
+     "answer_type": "single_answer",
+     "correct_answer": "12",
+     "level": "standard",
+     "seconds": 120,
+     "check": {
+      "ask": "chain_value",
+      "a": 3,
+      "b": -2,
+      "n": 4,
+      "x0": 1
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -31,7 +31,11 @@ MAX_OVERFLOW = int(os.getenv("DB_MAX_OVERFLOW", "20"))
 # потоков оказывается больше, чем соединений, и лишние молча ждут в очереди.
 MAX_DB_CONNECTIONS = POOL_SIZE + MAX_OVERFLOW
 
-engine_kwargs = {"pool_pre_ping": True, "pool_recycle": 1800}
+# hide_parameters: значения параметров SQL не попадают в тексты исключений и
+# логи (там бывают email, хэши, токены сброса). Локально оставлены для отладки.
+_APP_ENV = os.getenv("APP_ENV", "production").strip().lower()
+engine_kwargs = {"pool_pre_ping": True, "pool_recycle": 1800,
+                 "hide_parameters": _APP_ENV not in {"local", "dev", "development"}}
 if not DATABASE_URL.startswith("sqlite"):
     # pool_timeout=10 вместо стандартных 30 секунд: если пул исчерпан, лучше
     # быстро ответить ошибкой, чем держать клиента полминуты в ожидании —

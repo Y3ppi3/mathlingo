@@ -8,68 +8,13 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
 import json
 from typing import List
-import jwt
-import os
 
 from app.database import get_db
 from app.models import Admin, AdventureMap, MapLocation, TaskGroup, Task, User, UserProgress
-from app.auth import get_token_from_request, require_role
+from app.auth import get_any_user, require_role
 from app.schemas import AdventureMapCreate, AdventureMapResponse
 
-SECRET_KEY = os.getenv("SECRET_KEY")
-ALGORITHM = "HS256"
-
 router = APIRouter(prefix="/gamification", tags=["gamification"])
-
-
-# Функция для получения пользователя или администратора по токену
-def get_any_user(request: Request, db: Session = Depends(get_db)):
-    """
-    Tries to get a user or admin by token.
-    First checks for admin token, then user token.
-    """
-    token = get_token_from_request(request)
-
-    if not token:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication token is missing"
-        )
-
-    try:
-        # Здесь раньше печатались в stdout префикс SECRET_KEY, сам токен и его
-        # payload, разобранный БЕЗ проверки подписи, — отладка, пережившая свою
-        # задачу. Разбор с проверкой подписи (по умолчанию) — единственный,
-        # который тут допустим.
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-
-        user_email = payload.get("sub")
-        user_role = payload.get("role")
-
-
-        # First try to authenticate as admin if role is specified
-        if user_role == "admin":
-            admin = db.query(Admin).filter(Admin.email == user_email).first()
-            if admin:
-                return admin
-
-        # If not admin or admin not found, try as regular user
-        user = db.query(User).filter(User.email == user_email).first()
-        if user:
-            return user
-
-        # If no user found with the token's email
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found"
-        )
-    except jwt.exceptions.PyJWTError:
-        # Причину наружу не отдаём: она подсказывает подбирающему токен,
-        # насколько он близок (истёк / не та подпись / битый формат).
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authentication token"
-        )
 
 
 # --- Маршруты для карты приключений ---
@@ -100,51 +45,9 @@ def get_maps_by_subject(
         db: Session = Depends(get_db)
 ):
     """Получить все карты для указанного предмета"""
-    # Check for admin token in Authorization header first
-    auth_header = request.headers.get("Authorization")
-    admin_user = None
-
-    if auth_header and auth_header.startswith("Bearer "):
-        token = auth_header.split(" ")[1]
-        try:
-            # Verify with admin token
-            payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-            email = payload.get("sub")
-            role = payload.get("role")
-
-            if role == "admin":
-                admin_user = db.query(Admin).filter(Admin.email == email).first()
-        except (jwt.exceptions.InvalidSignatureError, jwt.exceptions.PyJWTError):
-            # Failed admin token check, continue to cookie check
-            pass
-
-    # If admin authentication succeeded, use admin user
-    # Админ уже опознан по Bearer-токену; иначе пробуем куку пользователя.
-    if not admin_user:
-        # Try regular user authentication with cookie
-        try:
-            token = request.cookies.get("token")
-            if not token:
-                raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail="Authentication token missing"
-                )
-
-            payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-            user_email = payload.get("sub")
-
-            user = db.query(User).filter(User.email == user_email).first()
-            if not user:
-                raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail="User not found"
-                )
-
-        except jwt.exceptions.PyJWTError:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid authentication token"
-            )
+    # Ученик или staff; деактивированные аккаунты и отозванные токены
+    # отсекаются в app.auth (раньше здесь был свой разбор JWT без этих проверок).
+    get_any_user(request, db)
 
     # Fetch maps for the specified subject
     maps = db.query(AdventureMap).filter(AdventureMap.subject_id == subject_id).all()
@@ -177,53 +80,7 @@ def get_map_data(
         db: Session = Depends(get_db)
 ):
     """Получить полные данные карты со всеми локациями и группами заданий"""
-
-    # Check for admin token in Authorization header first
-    auth_header = request.headers.get("Authorization")
-    admin_user = None
-    user = None
-
-    if auth_header and auth_header.startswith("Bearer "):
-        token = auth_header.split(" ")[1]
-        try:
-            # Verify with admin token
-            payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-            email = payload.get("sub")
-            role = payload.get("role")
-
-            if role == "admin":
-                admin_user = db.query(Admin).filter(Admin.email == email).first()
-                if admin_user:
-                    user = admin_user  # Use admin as the authenticated user
-        except jwt.exceptions.PyJWTError:
-            # Continue to cookie check if admin auth fails
-            pass
-
-    # If admin authentication failed, try regular user authentication with cookie
-    if not user:
-        try:
-            cookie_token = request.cookies.get("token")
-            if not cookie_token:
-                raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail="Authentication token missing"
-                )
-
-            payload = jwt.decode(cookie_token, SECRET_KEY, algorithms=[ALGORITHM])
-            user_email = payload.get("sub")
-
-            user = db.query(User).filter(User.email == user_email).first()
-            if not user:
-                raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail="User not found"
-                )
-
-        except jwt.exceptions.PyJWTError:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid authentication token"
-            )
+    user = get_any_user(request, db)
 
     # Now that authentication is handled, proceed with the original function logic
     adventure_map = db.query(AdventureMap).filter(AdventureMap.id == map_id).first()

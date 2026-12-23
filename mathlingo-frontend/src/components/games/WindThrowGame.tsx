@@ -11,6 +11,7 @@
 //
 // Вся математика — в чистом src/games/windThrow; сеть — на странице.
 import { useMemo, useRef, useState } from 'react';
+import { RulesFooter, RulesModal } from './RulesModal';
 import { formatDrift, type WindLevel } from '../../games/windThrow/wind';
 import {
     createRun, currentDrift2, latestLaunch, missForRun, setLaunch, setStrength,
@@ -115,24 +116,26 @@ const WindThrowGame = ({
                 вести за руку не по чему. */}
             {!showIntro && <FirstMoveHint gameId="wind_throw" />}
             {showIntro && (
-                <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
-                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как бросать</h3>
-                        <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
-                            <p><span className="font-medium text-gray-900 dark:text-white">🎯 Идея:</span> пока снаряд летит, ветер сносит его вбок. Общий снос — это площадь под кривой ветра за время полёта.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">± Знак:</span> ветер дует в обе стороны. Участки «вправо» и «влево» вычитаются друг из друга — поэтому нулевой снос не значит «безветрие».</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🕹 Управление:</span> сила задаёт длительность полёта, а вы выбираете момент броска. Всё, что нужно — поставить окно в правильное место.</p>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">Снос виден до броска: это не пристрелка, а расчёт.</p>
-                        </div>
-                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                // Правила: текст прокручивается в окне, «Понятно» закреплена внизу;
+                // шапка и поле под окном недоступны (inert) — см. RulesModal.
+                <RulesModal onClose={() => dismissIntro()}>
+                    <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как бросать</h3>
+                    <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
+                        <p><span className="font-medium text-gray-900 dark:text-white">🎯 Идея:</span> пока снаряд летит, ветер сносит его вбок. Общий снос — это площадь под кривой ветра за время полёта.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">± Знак:</span> ветер дует в обе стороны. Участки «вправо» и «влево» вычитаются друг из друга — поэтому нулевой снос не значит «безветрие».</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🕹 Управление:</span> сила задаёт длительность полёта, а вы выбираете момент броска. Всё, что нужно — поставить окно в правильное место.</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Снос виден до броска: это не пристрелка, а расчёт.</p>
+                    </div>
+                    {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
                 кнопкой «?», а не только поймать один раз в подсказке. */}
-                        <div className="mt-4">
-                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
-                            <FirstMoveSteps gameId="wind_throw" />
-                        </div>
+                    <div className="mt-4">
+                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                        <FirstMoveSteps gameId="wind_throw" />
+                    </div>
 
-                        <TeachesNote gameId="wind_throw" />
+                    <TeachesNote gameId="wind_throw" />
 
+                    <RulesFooter>
                         <button
                             type="button"
                             onClick={dismissIntro}
@@ -140,8 +143,8 @@ const WindThrowGame = ({
                         >
                             Понятно, бросаем
                         </button>
-                    </div>
-                </div>
+                    </RulesFooter>
+                </RulesModal>
             )}
 
             <div className="flex items-center justify-between mb-3">
@@ -163,7 +166,7 @@ const WindThrowGame = ({
                         type="button"
                         onClick={() => setShowIntro(true)}
                         aria-label="Как играть"
-                        className="w-6 h-6 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
+                        className="h-11 w-11 -my-2.5 sm:my-0 sm:h-6 sm:w-6 shrink-0 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
                     >
                         ?
                     </button>

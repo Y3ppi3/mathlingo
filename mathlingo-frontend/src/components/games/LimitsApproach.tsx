@@ -8,10 +8,15 @@
 // прогрессом, ответ — выбор варианта (не ввод), и адаптивная сложность
 // по серии верных/неверных ответов, а не глобальный таймер на всю игру.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { RulesFooter, RulesHelpButton, RulesModal, RulesResumeButton } from './RulesModal';
 import { math } from '../../utils/mathEngine';
 import { CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, XAxis, YAxis } from 'recharts';
 import Button from '../ui/Button';
-import { FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { FirstMoveSteps, TeachesNote, IntroActions } from './GameGuideParts';
+import PracticeFeedback from './PracticeFeedback';
+import LimitExplorer from '../learning/LimitExplorer';
+import { formatTick, spanOf, ticksAround } from '../../games/axisTicks';
+import { answer, initialAttempt, OPTION_LOOK_CLASS, optionLook, type AttemptState } from '../../games/practiceAttempt';
 
 export interface LimitTask {
     id: string;
@@ -85,15 +90,22 @@ const DIFFICULTY_LABEL: Record<number, string> = {
 
 const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsApproachProps) => {
     const [started, setStarted] = useState(false);
+    // Перед раундами — свободное исследование: не оценивается, пропускается одной кнопкой.
+    const [exploring, setExploring] = useState(false);
     const [roundIndex, setRoundIndex] = useState(0);
     const [currentTier, setCurrentTier] = useState(difficulty);
     const [streak, setStreak] = useState(0);
     const [score, setScore] = useState(0);
     const [usedTaskIds, setUsedTaskIds] = useState<Set<string>>(new Set());
     const [currentTask, setCurrentTask] = useState<LimitTask | null>(null);
-    const [selected, setSelected] = useState<string | null>(null);
-    const [showFeedback, setShowFeedback] = useState(false);
+    const [attempt, setAttempt] = useState<AttemptState>(initialAttempt);
+    // Вопрос закрыт (верно или после разбора) — дальше только «Дальше».
+    const showFeedback = attempt.phase === 'resolved';
     const [zoomStep, setZoomStep] = useState(0);
+    // Правила посреди раунда: пока открыты, приближение графика стоит.
+    const [showRules, setShowRules] = useState(false);
+    const rulesOpenRef = useRef(false);
+    rulesOpenRef.current = showRules;
     const zoomTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
     const totalRounds = Math.min(TOTAL_ROUNDS, tasksSource.length || TOTAL_ROUNDS);
@@ -111,8 +123,7 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
     const startRound = (tier: number, used: Set<string>) => {
         const task = pickNextTask(tier, used);
         setCurrentTask(task);
-        setSelected(null);
-        setShowFeedback(false);
+        setAttempt(initialAttempt());
         setZoomStep(0);
     };
 
@@ -131,6 +142,7 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
         if (!started || !currentTask || showFeedback) return;
         setZoomStep(0);
         zoomTimerRef.current = setInterval(() => {
+            if (rulesOpenRef.current) return;
             setZoomStep(prev => (prev >= ZOOM_STEPS ? prev : prev + 1));
         }, ZOOM_STEP_MS);
         return () => {
@@ -146,14 +158,12 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
 
     const handleAnswer = (option: string) => {
         if (showFeedback || !currentTask) return;
-        if (zoomTimerRef.current) clearInterval(zoomTimerRef.current);
-
-        setSelected(option);
-        setShowFeedback(true);
-
-        const isCorrect = option === currentTask.correctAnswer;
-        if (isCorrect) {
-            setScore(s => s + POINTS_PER_ROUND);
+        const step = answer(attempt, option, currentTask.correctAnswer);
+        if (step.state === attempt) return;
+        if (step.state.phase === 'resolved' && zoomTimerRef.current) clearInterval(zoomTimerRef.current);
+        setAttempt(step.state);
+        if (step.points) setScore(s => s + step.points);
+        if (step.streak === 'grow') {
             setStreak(s => {
                 const next = s + 1;
                 if (next >= STREAK_TO_LEVEL_UP) {
@@ -162,7 +172,7 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
                 }
                 return next;
             });
-        } else {
+        } else if (step.streak === 'reset') {
             setStreak(0);
             setCurrentTier(t => Math.max(1, t - 1));
         }
@@ -182,24 +192,43 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
         startRound(currentTier, nextUsed);
     };
 
-    if (!started) {
+    // Правила — одни и те же на стартовом экране и в окне «?» посреди раунда.
+    const rulesText = (
+        <>
+            <p className="text-sm text-gray-500 dark:text-slate-400 mb-6 transition-colors">
+                График приближается к точке — смотрите, к чему стремится функция,
+                и выбирайте предел. {totalRounds} раундов, сложность подстраивается под вас.
+            </p>
+            <div className="mb-5 text-left">
+                <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">С чего начать</p>
+                <FirstMoveSteps gameId="limits-approach" />
+                <TeachesNote gameId="limits-approach" />
+            </div>
+        </>
+    );
+
+    if (!started && exploring) {
         return (
-            <div className="h-full flex items-center justify-center bg-white dark:bg-gray-900 transition-colors px-4">
-                <div className="max-w-sm w-full text-center">
+            <div className="h-full overflow-y-auto overscroll-contain bg-white dark:bg-gray-900 transition-colors p-4">
+                <LimitExplorer onDone={handleStart} doneLabel="К раундам →" skipLabel="Пропустить и перейти к раундам" />
+            </div>
+        );
+    }
+
+    if (!started) {
+        // Стартовый экран с правилами: на невысоком экране он длиннее поля игры
+        // (контейнер GamePage без прокрутки) — прокручивается сам.
+        return (
+            <div className="h-full flex overflow-y-auto overscroll-contain bg-white dark:bg-gray-900 transition-colors p-4">
+                <div className="m-auto max-w-sm w-full text-center">
                     <div className="brand-icon-badge w-16 h-16 mb-5 mx-auto">
                         <span className="text-3xl text-white font-serif leading-none">lim</span>
                     </div>
                     <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 transition-colors">Приближение</h2>
-                    <p className="text-sm text-gray-500 dark:text-slate-400 mb-6 transition-colors">
-                        График приближается к точке — смотрите, к чему стремится функция,
-                        и выбирайте предел. {totalRounds} раундов, сложность подстраивается под вас.
-                    </p>
-                    <div className="mb-5 text-left">
-                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">С чего начать</p>
-                        <FirstMoveSteps gameId="limits-approach" />
-                        <TeachesNote gameId="limits-approach" />
-                    </div>
-                    <Button onClick={handleStart} fullWidth>Начать</Button>
+                    {rulesText}
+                    <IntroActions className="-bottom-4 bg-white dark:bg-gray-900">
+                        <Button onClick={() => setExploring(true)} fullWidth>Начать</Button>
+                    </IntroActions>
                 </div>
             </div>
         );
@@ -227,8 +256,18 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
                 <span className="flex items-center gap-1">
                     {streak > 0 && <span title="Серия верных ответов">🔥 {streak}</span>}
                     <span className="text-brand dark:text-brand-light font-bold">{DIFFICULTY_LABEL[currentTier]}</span>
+                    <RulesHelpButton onClick={() => setShowRules(true)} className="ml-2" />
                 </span>
             </div>
+            {showRules && (
+                <RulesModal onClose={() => setShowRules(false)}>
+                    <h3 className="mb-3 text-lg font-extrabold text-gray-900 dark:text-white">Приближение</h3>
+                    {rulesText}
+                    <RulesFooter>
+                        <RulesResumeButton onClick={() => setShowRules(false)} />
+                    </RulesFooter>
+                </RulesModal>
+            )}
             <div className="flex-shrink-0 h-1.5 bg-gray-100 dark:bg-slate-800 mx-4 rounded-full overflow-hidden">
                 <div
                     className="h-full brand-gradient rounded-full transition-all duration-500"
@@ -249,10 +288,13 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
             {/* Граф приближения */}
             <div className="flex-1 min-h-0 px-2">
                 <ResponsiveContainer width="100%" height="100%">
-                    <ScatterChart margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
+                    <ScatterChart margin={{ top: 18, right: 20, bottom: 10, left: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
-                        <XAxis dataKey="x" type="number" domain={['dataMin', 'dataMax']} tick={{ fontSize: 11 }} />
-                        <YAxis dataKey="y" type="number" tick={{ fontSize: 11 }} />
+                        <XAxis dataKey="x" type="number" domain={['dataMin', 'dataMax']} tick={{ fontSize: 11 }}
+                            ticks={isInfinite ? undefined : ticksAround(points.map((p) => p.x), parseFloat(currentTask.approachX))}
+                            tickFormatter={(v: number) => formatTick(v, spanOf(points.map((p) => p.x)))} />
+                        <YAxis dataKey="y" type="number" tick={{ fontSize: 11 }}
+                            tickFormatter={(v: number) => formatTick(v, spanOf(points.map((p) => p.y)))} />
                         {!isInfinite && (
                             <ReferenceLine
                                 x={parseFloat(currentTask.approachX)}
@@ -274,28 +316,24 @@ const LimitsApproach = ({ difficulty = 3, tasksSource, onComplete }: LimitsAppro
             {/* Варианты ответа */}
             <div className="flex-shrink-0 p-4 grid grid-cols-2 gap-2">
                 {currentTask.options.map(option => {
-                    const isSelected = selected === option;
-                    const isCorrectOption = option === currentTask.correctAnswer;
-                    let variantClass = 'bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-white';
-                    if (showFeedback && isCorrectOption) {
-                        variantClass = 'bg-feather/10 border-feather text-feather-shade dark:text-feather';
-                    } else if (showFeedback && isSelected && !isCorrectOption) {
-                        variantClass = 'bg-cardinal/10 border-cardinal text-cardinal dark:text-cardinal';
-                    }
+                    const look = optionLook(attempt, option, currentTask.correctAnswer);
                     return (
                         <button
                             key={option}
                             type="button"
-                            disabled={showFeedback}
+                            disabled={look !== 'idle'}
+                            aria-pressed={attempt.selected === option}
                             onClick={() => handleAnswer(option)}
                             style={{ padding: '0.75rem' }}
-                            className={`border-2 rounded-2xl text-sm font-bold transition-colors ${variantClass} ${!showFeedback ? 'hover:border-brand' : ''}`}
+                            className={`border-2 rounded-2xl text-sm font-bold transition-colors ${OPTION_LOOK_CLASS[look]}`}
                         >
                             {option}
                         </button>
                     );
                 })}
             </div>
+
+            <PracticeFeedback attempt={attempt} hints={currentTask.hints} kind="limits" correctAnswer={currentTask.correctAnswer} />
 
             {showFeedback && (
                 <div className="flex-shrink-0 px-4 pb-4">

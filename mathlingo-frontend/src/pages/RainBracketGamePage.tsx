@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import RainBracketGame, { type BracketRunResult } from '../components/games/RainBracketGame';
 import { RAIN_BRACKET_LEVELS } from '../games/rainBracket/levels';
 import { useGameLevels } from '../hooks/useGameLevels';
+import { goToCatalog } from '../utils/catalogReturn';
 
 const RainBracketGamePage = () => {
     const navigate = useNavigate();
@@ -77,7 +78,7 @@ const RainBracketGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => navigate('/games')}
+                            onClick={() => goToCatalog(navigate)}
                             className="text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand transition-colors"
                         >
                             ← Ко всем играм

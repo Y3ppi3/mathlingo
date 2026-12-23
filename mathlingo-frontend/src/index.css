@@ -73,3 +73,110 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Навбар фиксирован (h-16): прокрутка к элементу — по Tab, scrollIntoView,
+   якорю — останавливается под ним, а не прячет элемент за навбаром. */
+html {
+  scroll-padding-top: 5rem;
+}
+
+/* Android-клиент (src/platform/android): приложение в фоне — CSS-анимации
+   (Чубзик, декор) на паузе; системная подсветка нажатия не нужна. */
+html.app-hidden *,
+html.app-hidden *::before,
+html.app-hidden *::after {
+  animation-play-state: paused !important;
+}
+html.platform-android {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ── Оформление: акцент, стили, движение, прозрачность (docs/APPEARANCE.md) ──
+   Всё ниже включается только атрибутами/классами на <html>, которые ставят
+   public/theme-init.js и src/appearance/apply.ts. Без них (Classic, indigo,
+   «как в системе») действует CSS выше — Classic не меняется по построению. */
+
+html[data-accent="violet"] { --ml-brand: 124 58 237; --ml-brand-dark: 109 40 217; --ml-brand-deep: 91 33 182; --ml-brand-light: 167 139 250; }
+html[data-accent="teal"]   { --ml-brand: 15 118 110;  --ml-brand-dark: 17 94 89;   --ml-brand-deep: 19 78 74;  --ml-brand-light: 45 212 191; }
+html[data-accent="rose"]   { --ml-brand: 190 18 60;   --ml-brand-dark: 159 18 57;  --ml-brand-deep: 136 19 55; --ml-brand-light: 251 113 133; }
+
+/* «Уменьшить движение», выбранное в профиле, — то же, что системная настройка.
+   :where() обнуляет специфичность, как у правила по '*' выше: исключения вроде
+   .derivfall-card (игровая механика, а не декор) по-прежнему его перебивают. */
+:where(html.ml-reduce-motion) *, :where(html.ml-reduce-motion) *::before, :where(html.ml-reduce-motion) *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Общие поверхности, на которые действуют стили. */
+html[data-style] :is(.card-soft, .card-interactive, .ml-surface) { transition: none; }
+
+/* ── Liquid Glass ── полупрозрачные поверхности с размытием. Фон страницы —
+   мягкий градиент, чтобы стеклу было что показывать. На игровых экранах
+   (data-game) и при уменьшенной прозрачности — сплошные поверхности. */
+/* Фон страниц (обёртки min-h-screen с bg-white/gray-50/polar) в Glass и Soft
+   прозрачный: базовый цвет и узор — у body. Игровые экраны не трогаются. */
+html:is([data-style="glass"], [data-style="soft"]):not([data-game]) #root .min-h-screen { background-color: transparent; }
+html[data-style="glass"] body { background-color: rgb(243 244 246); }
+html.dark[data-style="glass"] body { background-color: rgb(17 24 39); }
+html[data-style="glass"] body {
+  background-image: radial-gradient(1200px 600px at 10% -10%, rgb(var(--ml-brand, 93 95 239) / 0.22), transparent 60%),
+                    radial-gradient(900px 500px at 110% 20%, rgb(56 189 248 / 0.20), transparent 60%);
+  background-repeat: no-repeat;   /* без background-attachment: fixed — дорогая перерисовка при прокрутке (Android WebView) */
+}
+html[data-style="glass"]:not([data-game]) :is(.card-soft, .card-interactive, .ml-surface) {
+  background-color: rgb(255 255 255 / 0.78);
+  border-color: rgb(255 255 255 / 0.65);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: 0 8px 28px -12px rgb(15 23 42 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.6);
+}
+html.dark[data-style="glass"]:not([data-game]) :is(.card-soft, .card-interactive, .ml-surface) {
+  background-color: rgb(31 41 55 / 0.80);
+  border-color: rgb(255 255 255 / 0.10);
+  box-shadow: 0 8px 28px -12px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+html.ml-reduce-transparency[data-style="glass"] :is(.card-soft, .card-interactive, .ml-surface) {
+  -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgb(255 255 255);
+}
+html.dark.ml-reduce-transparency[data-style="glass"] :is(.card-soft, .card-interactive, .ml-surface) { background-color: rgb(31 41 55); }
+html.ml-reduce-transparency[data-style="glass"] body { background-image: none; }
+@media (prefers-reduced-transparency: reduce) {
+  /* Та же специфичность, что у правил стекла выше (медиазапрос её не добавляет). */
+  html[data-style="glass"]:not([data-game]) :is(.card-soft, .card-interactive, .ml-surface) {
+    -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgb(255 255 255);
+  }
+  html.dark[data-style="glass"]:not([data-game]) :is(.card-soft, .card-interactive, .ml-surface) { background-color: rgb(31 41 55); }
+  html[data-style="glass"] body { background-image: none; }
+}
+
+/* ── Soft UI ── без рамок, мягкие двойные тени, крупнее скругления. */
+html[data-style="soft"] body { background-color: rgb(241 243 248); }
+html.dark[data-style="soft"] body { background-color: rgb(17 24 39); }
+html[data-style="soft"] :is(.card-soft, .card-interactive, .ml-surface) {
+  border-color: transparent;
+  box-shadow: 8px 8px 20px -6px rgb(15 23 42 / 0.12), -6px -6px 16px -6px rgb(255 255 255 / 0.95);
+}
+html.dark[data-style="soft"] :is(.card-soft, .card-interactive, .ml-surface) {
+  box-shadow: 8px 8px 20px -6px rgb(0 0 0 / 0.55), -4px -4px 14px -6px rgb(255 255 255 / 0.05);
+}
+html[data-style="soft"] .btn-3d { border-bottom-width: 0; box-shadow: 0 6px 14px -6px rgb(15 23 42 / 0.35); }
+html[data-style="soft"] .btn-3d:active { transform: translateY(1px); }
+
+/* ── Minimal ── тонкие рамки, без теней и градиентов, меньше скругления. */
+html[data-style="minimal"] :is(.card-soft, .card-interactive, .ml-surface) {
+  box-shadow: none; border-width: 1px; border-radius: 0.75rem;
+}
+html[data-style="minimal"] .card-interactive:hover { transform: none; box-shadow: none; }
+html[data-style="minimal"] :is(.brand-gradient, .brand-icon-badge) { background-image: none; background-color: rgb(var(--ml-brand, 93 95 239)); }
+html[data-style="minimal"] .btn-3d { border-bottom-width: 0; }
+html[data-style="minimal"] .btn-3d:active { transform: none; }
+
+/* Прилипающая панель с кнопкой (вводные игр, исследования) не должна закрывать то,
+   к чему прокрутили клавиатурой или scrollIntoView: соседний текст получает отступ
+   прокрутки на высоту панели. */
+:has(> [data-intro-actions]) :not([data-intro-actions], [data-intro-actions] *) {
+  scroll-margin-bottom: 5rem;
+}

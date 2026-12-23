@@ -13,8 +13,13 @@
 // Вся математика — в чистом движке src/games/eigenArrow. Компонент не ходит в
 // API сам: телеметрию/прогресс дёргает страница через onTick/onComplete.
 import { useMemo, useRef, useState } from 'react';
+import { RulesFooter, RulesModal } from './RulesModal';
+import { useBoardReady, useTrialPause } from '../../hooks/useBoardReady';
 import { type Mat2, type Vec2, lineAngleDeg as lineAngle, vecFromAngle } from '../../games/eigenArrow/vector';
 import { iterate, stepChangeDeg } from '../../games/eigenArrow/engine';
+import { TRIAL_LEVEL_ID } from '../../games/eigenArrow/trial';
+import { eigenArrowSession } from '../../games/eigenArrow/session';
+import EigenArrowTrial from './EigenArrowTrial';
 import {
     analyzeMatrix, predictionErrorDeg, starsForPrediction,
 } from '../../games/eigenArrow/solver';
@@ -30,6 +35,8 @@ export interface EigenArrowLevelProp {
 }
 
 interface EigenArrowGameProps {
+    /** Игрок впервые на обычном поле (после примера или сразу, если его нет). */
+    onBoardReady?: () => void;
     level: EigenArrowLevelProp;
     bestStars?: number;
     bestMetric?: number | null; // прошлый рекорд по числу тиков
@@ -48,7 +55,7 @@ const TOL_DEG = 3;      // «защёлкнулось», если поворот
 const ACCURATE_DEG = 5; // точный прицел (3★)
 
 const EigenArrowGame = ({
-    level, bestMetric, hasNextLevel, onTick, onComplete, onExit, onNextLevel,
+    onBoardReady, level, bestMetric, hasNextLevel, onTick, onComplete, onExit, onNextLevel,
 }: EigenArrowGameProps) => {
     const A = useMemo(() => level.matrix as unknown as Mat2, [level.matrix]);
     const start = useMemo(() => level.start as unknown as Vec2, [level.start]);
@@ -65,7 +72,13 @@ const EigenArrowGame = ({
     const [result, setResult] = useState<{ ticks: number; stars: 1 | 2 | 3; errorDeg: number } | null>(null);
 
     const [showIntro, setShowIntro] = useState(!introSeenThisSession);
+
+    // Пробное умножение — только перед первым уровнем и один раз за сессию.
+    const isTrialLevel = level.level_id === TRIAL_LEVEL_ID;
+    const [showTrial, setShowTrial] = useState(isTrialLevel && !eigenArrowSession.trialSeen);
+    useBoardReady(!showTrial, onBoardReady);
     const startRef = useRef<number>(Date.now());
+    useTrialPause(showTrial && !showIntro, startRef); // часы стоят, только пока пример на экране
 
     const curVec = path[Math.min(tickIndex, MAX_TICKS)];
     const curAngle = lineAngle(curVec);
@@ -76,6 +89,16 @@ const EigenArrowGame = ({
         introSeenThisSession = true;
         setShowIntro(false);
         startRef.current = Date.now();
+    };
+
+    const closeTrial = () => {
+        eigenArrowSession.trialSeen = true;
+        setShowTrial(false);
+    };
+
+    const openTrial = () => {
+        setShowIntro(false);
+        setShowTrial(true);
     };
 
     const launch = () => {
@@ -125,52 +148,65 @@ const EigenArrowGame = ({
         if (phase === 'aim') return 'Покрути пунктир туда, куда, по-твоему, укажет судьба. Готов — «Запустить».';
         if (phase === 'running') {
             return converged
-                ? 'Похоже, защёлкнулось. Жми «Готово» — или подсмотри ещё тик.'
-                : `Тик ${tickIndex}: стрелка поворачивается к судьбе (за шаг ${stepChange.toFixed(1)}°).`;
+                ? `Выполнено шагов: ${tickIndex}. Следующий шаг почти не повернёт стрелку (${stepChange.toFixed(1)}°) — похоже, защёлкнулось. Жми «Готово» — или подсмотри ещё тик.`
+                : `Выполнено шагов: ${tickIndex}. Следующий шаг повернёт стрелку на ${stepChange.toFixed(1)}°.`;
         }
         return 'Готово!';
     })();
 
+    if (showTrial && !showIntro) {
+        return <EigenArrowTrial onDone={closeTrial} onSkip={closeTrial} />;
+    }
+
     return (
         <div className="max-w-xl mx-auto">
             {/* Вводный экран «как играть» */}
-            {/* Проводка появляется только после интро: пока правила на экране,
-                вести за руку не по чему. */}
-            {!showIntro && <FirstMoveHint gameId="eigen_arrow" />}
             {showIntro && (
-                <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
-                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как играть</h3>
-                        <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
-                            <p><span className="font-medium text-gray-900 dark:text-white">🧭 Идея:</span> если вектор снова и снова умножать на матрицу A, его направление сходится к одной линии — «стрелке судьбы» (главному собственному вектору).</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> предскажи эту линию заранее — покрути пунктирный прицел.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🕹 Ход игры:</span></p>
-                            <ul className="list-disc pl-5 space-y-1">
-                                <li><b>Прицелься</b> пунктиром (слайдер или клик по кругу)</li>
-                                <li><b>Запусти</b> — прицел замрёт</li>
-                                <li><b>Тик</b> за тиком подсматривай, как стрелка крутится к судьбе</li>
-                                <li><b>Готово</b> — защёлкни, когда уверен</li>
-                            </ul>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🏁 Гольф:</span> точный прицел + меньше подсмотренных тиков = больше звёзд. Уверен в прогнозе — защёлкивай раньше.</p>
-                        </div>
-                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                // Правила: текст прокручивается в окне, «Понятно» закреплена внизу;
+                // шапка и поле под окном недоступны (inert) — см. RulesModal.
+                <RulesModal onClose={() => dismissIntro()}>
+                    <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как играть</h3>
+                    <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
+                        <p><span className="font-medium text-gray-900 dark:text-white">🧭 Идея:</span> если вектор снова и снова умножать на матрицу A, его направление сходится к одной линии — «стрелке судьбы» (главному собственному вектору).</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> предскажи эту линию заранее — покрути пунктирный прицел.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🕹 Ход игры:</span></p>
+                        <ul className="list-disc pl-5 space-y-1">
+                            <li><b>Прицелься</b> пунктиром (слайдер или клик по кругу)</li>
+                            <li><b>Запусти</b> — прицел замрёт</li>
+                            <li><b>Тик</b> за тиком подсматривай, как стрелка крутится к судьбе</li>
+                            <li><b>Готово</b> — защёлкни, когда уверен</li>
+                        </ul>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🏁 Гольф:</span> точный прицел + меньше подсмотренных тиков = больше звёзд. Уверен в прогнозе — защёлкивай раньше.</p>
+                    </div>
+                    {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
                 кнопкой «?», а не только поймать один раз в подсказке. */}
-                        <div className="mt-4">
-                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
-                            <FirstMoveSteps gameId="eigen_arrow" />
-                        </div>
+                    <div className="mt-4">
+                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                        <FirstMoveSteps gameId="eigen_arrow" />
+                    </div>
 
-                        <TeachesNote gameId="eigen_arrow" />
+                    <TeachesNote gameId="eigen_arrow" />
 
+                    <RulesFooter>
                         <button
                             type="button"
                             onClick={dismissIntro}
                             className="btn-3d mt-5 w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm py-2.5 focus-visible:ring-brand-light"
                         >
-                            Понятно, поехали
+                            {showTrial ? 'Понятно, к пробному умножению' : 'Понятно, поехали'}
                         </button>
-                    </div>
-                </div>
+                        {isTrialLevel && !showTrial && (
+                            <button
+                                type="button"
+                                onClick={() => { introSeenThisSession = true; openTrial(); }}
+                                data-testid="eigen-trial-replay"
+                                className="mt-2 w-full h-11 rounded-2xl text-sm font-bold text-brand dark:text-brand-light hover:bg-brand/10 transition-colors"
+                            >
+                                Пройти пробное умножение ещё раз
+                            </button>
+                        )}
+                    </RulesFooter>
+                </RulesModal>
             )}
 
             {/* Верхняя панель */}
@@ -178,12 +214,12 @@ const EigenArrowGame = ({
                 <button
                     type="button"
                     onClick={() => onExit?.(!!result)}
-                    className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
+                    className="shrink-0 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
                 >
                     ← К уровням
                 </button>
-                <div className="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-2">
-                    <span>Тиков: <span className="font-semibold text-gray-900 dark:text-white">{tickIndex}</span></span>
+                <div className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 flex items-center justify-end gap-1.5 sm:gap-2">
+                    <span>Шагов выполнено: <span className="font-semibold text-gray-900 dark:text-white" data-testid="eigen-ticks">{tickIndex}</span></span>
                     <span>·</span>
                     <span>пар {level.par}</span>
                     {typeof bestMetric === 'number' && (
@@ -193,7 +229,7 @@ const EigenArrowGame = ({
                         type="button"
                         onClick={() => setShowIntro(true)}
                         aria-label="Как играть"
-                        className="w-6 h-6 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
+                        className="h-11 w-11 -my-2.5 sm:my-0 sm:h-6 sm:w-6 shrink-0 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
                     >
                         ?
                     </button>
@@ -217,7 +253,7 @@ const EigenArrowGame = ({
             <div className="p-4 rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 flex justify-center">
                 <svg
                     viewBox="0 0 300 300"
-                    className={`w-full max-w-[320px] ${phase === 'aim' ? 'cursor-crosshair' : ''}`}
+                    className={`w-full max-w-[230px] sm:max-w-[320px] ${phase === 'aim' ? 'cursor-crosshair' : ''}`}
                     onClick={aimByClick}
                 >
                     {/* Обод и оси */}
@@ -264,14 +300,14 @@ const EigenArrowGame = ({
                 <div className="mt-3 text-sm text-center min-h-[1.25rem]">
                     {converged
                         ? <span className="text-feather-shade dark:text-feather font-bold">✓ Стрелка защёлкнулась — {hint}</span>
-                        : <span className="text-gray-600 dark:text-gray-300">{hint}</span>}
+                        : <span className="text-gray-600 dark:text-gray-300" data-testid="eigen-hint">{hint}</span>}
                 </div>
             )}
 
             {/* Фаза прицела: слайдер */}
             {phase === 'aim' && (
                 <div className="mt-3 p-3 rounded-2xl border-2 border-brand/30 bg-brand/5">
-                    <div className="flex items-center justify-between text-sm text-gray-600 dark:text-gray-300 mb-1">
+                    <div className="flex items-center justify-between text-sm text-gray-600 dark:text-gray-300 sm:mb-1">
                         <span>Прицел</span>
                         <span className="font-mono text-gray-900 dark:text-white">{guessDeg}°</span>
                     </div>
@@ -279,12 +315,12 @@ const EigenArrowGame = ({
                         type="range" min={0} max={179} value={guessDeg}
                         onChange={(e) => setGuessDeg(Number(e.target.value))}
                         aria-label="Угол прицела"
-                        className="w-full accent-brand"
+                        className="w-full h-11 sm:h-auto accent-brand"
                     />
                     <button
                         type="button"
                         onClick={launch}
-                        className="btn-3d mt-3 w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm py-2.5 focus-visible:ring-brand-light"
+                        className="btn-3d mt-1 sm:mt-3 w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm py-2.5 focus-visible:ring-brand-light"
                     >
                         Запустить судьбу →
                     </button>
@@ -313,6 +349,10 @@ const EigenArrowGame = ({
                     </button>
                 </div>
             )}
+
+            {/* Проводка появляется только после интро: пока правила на экране,
+                вести за руку не по чему. Стоит под действиями, чтобы не уводить их с экрана. */}
+            {!showIntro && <div className="mt-3"><FirstMoveHint gameId="eigen_arrow" /></div>}
 
             {/* Экран результата */}
             {result && (

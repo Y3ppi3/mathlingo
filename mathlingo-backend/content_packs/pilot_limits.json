@@ -1,0 +1,199 @@
+{
+  "subject": {
+    "code": "limits",
+    "name": "Пределы",
+    "order": 5,
+    "description": "К чему стремятся значения функции: пределы слева и справа, разрывы."
+  },
+  "skills": [
+    {
+      "code": "one_sided_limits",
+      "name": "Односторонние пределы и разрывы",
+      "order": 10,
+      "meta": {
+        "prerequisites": [
+          "подстановка числа в функцию",
+          "разность квадратов и разложение на множители",
+          "функция, заданная по частям"
+        ],
+        "course": {
+          "title": "СамГТУ · Математика, 1 курс",
+          "section": "Методические указания «Предел функции»: односторонние пределы, с. 4–5",
+          "url": "https://bf.samgtu.ru/uploads/student/metod/matematika/limit-mu.pdf"
+        },
+        "criterion": "оба задания повторной проверки верны с первого ответа",
+        "min_correct": 2,
+        "minutes": 20,
+        "explorer": "limits"
+      },
+      "tasks": [
+        {
+          "set": "diagnostic",
+          "subtype": "one_sided",
+          "title": "Диагностика · предел слева",
+          "content": "f(x) = x + 2 при x < 3 и f(x) = 2x при x ≥ 3. Чему равен предел f(x) при x → 3 слева?",
+          "answer_type": "single_answer",
+          "correct_answer": "5",
+          "level": "basic",
+          "seconds": 90,
+          "check": {
+            "ask": "left",
+            "at": 3,
+            "left": "x + 2",
+            "right": "2*x"
+          }
+        },
+        {
+          "set": "diagnostic",
+          "subtype": "jump",
+          "title": "Диагностика · предел справа",
+          "content": "f(x) = x² при x < 2 и f(x) = 1 − x при x ≥ 2. Чему равен предел f(x) при x → 2 справа?",
+          "answer_type": "multiple_choice",
+          "options": [
+            "4",
+            "−1",
+            "1",
+            "не существует"
+          ],
+          "correct_answer": "1",
+          "level": "standard",
+          "seconds": 90,
+          "check": {
+            "ask": "right",
+            "at": 2,
+            "left": "x**2",
+            "right": "1 - x"
+          }
+        },
+        {
+          "set": "diagnostic",
+          "subtype": "removable",
+          "title": "Диагностика · дробь в особой точке",
+          "content": "Найдите предел функции (x² − 16)/(x − 4) при x → 4.",
+          "answer_type": "single_answer",
+          "correct_answer": "8",
+          "level": "standard",
+          "seconds": 120,
+          "check": {
+            "ask": "value",
+            "at": 4,
+            "f": "(x**2 - 16)/(x - 4)"
+          }
+        },
+        {
+          "set": "practice",
+          "subtype": "removable",
+          "title": "Практика 1 · дробь в особой точке",
+          "content": "Найдите предел функции (x² − 25)/(x − 5) при x → 5.",
+          "answer_type": "multiple_choice",
+          "options": [
+            "0",
+            "5",
+            "10",
+            "не существует"
+          ],
+          "correct_answer": "2",
+          "level": "basic",
+          "seconds": 90,
+          "check": {
+            "ask": "value",
+            "at": 5,
+            "f": "(x**2 - 25)/(x - 5)"
+          },
+          "explanation": "в точке x = 5 знаменатель равен нулю, но рядом с ней дробь равна x + 5. Значения слева и справа подходят к 10."
+        },
+        {
+          "set": "practice",
+          "subtype": "one_sided",
+          "title": "Практика 2 · слева и справа",
+          "content": "f(x) = x − 1 при x < 0 и f(x) = x + 1 при x ≥ 0. Чему равен предел f(x) при x → 0?",
+          "answer_type": "multiple_choice",
+          "options": [
+            "−1",
+            "1",
+            "0",
+            "не существует"
+          ],
+          "correct_answer": "3",
+          "level": "standard",
+          "seconds": 90,
+          "check": {
+            "ask": "two_sided",
+            "at": 0,
+            "left": "x - 1",
+            "right": "x + 1"
+          },
+          "explanation": "слева значения подходят к −1, справа — к 1. Они различны, поэтому общего предела нет: это скачок."
+        },
+        {
+          "set": "practice",
+          "subtype": "jump",
+          "title": "Практика 3 · вид разрыва",
+          "content": "Функция (x² + x − 6)/(x − 2) не определена в точке x = 2. Какой это разрыв?",
+          "answer_type": "multiple_choice",
+          "options": [
+            "скачок",
+            "устранимый разрыв",
+            "бесконечный разрыв",
+            "разрыва нет"
+          ],
+          "correct_answer": "1",
+          "level": "standard",
+          "seconds": 120,
+          "check": {
+            "ask": "kind",
+            "at": 2,
+            "left": "(x**2 + x - 6)/(x - 2)",
+            "right": "(x**2 + x - 6)/(x - 2)",
+            "defined": false
+          },
+          "explanation": "числитель равен (x − 2)(x + 3), поэтому слева и справа функция подходит к 5. Предел есть, значения в точке нет — разрыв устранимый."
+        },
+        {
+          "set": "recheck",
+          "subtype": "removable",
+          "title": "Проверка 1 · предел дроби",
+          "content": "Найдите предел функции (x² − 9)/(x + 3) при x → −3.",
+          "answer_type": "multiple_choice",
+          "options": [
+            "−6",
+            "6",
+            "0",
+            "не существует"
+          ],
+          "correct_answer": "0",
+          "level": "standard",
+          "seconds": 120,
+          "check": {
+            "ask": "value",
+            "at": -3,
+            "f": "(x**2 - 9)/(x + 3)"
+          }
+        },
+        {
+          "set": "recheck",
+          "subtype": "jump",
+          "title": "Проверка 2 · вид разрыва",
+          "content": "f(x) = 2x при x < 1 и f(x) = x − 3 при x ≥ 1. Что происходит в точке x = 1?",
+          "answer_type": "multiple_choice",
+          "options": [
+            "скачок",
+            "устранимый разрыв",
+            "бесконечный разрыв",
+            "разрыва нет"
+          ],
+          "correct_answer": "0",
+          "level": "standard",
+          "seconds": 120,
+          "check": {
+            "ask": "kind",
+            "at": 1,
+            "left": "2*x",
+            "right": "x - 3",
+            "defined": true
+          }
+        }
+      ]
+    }
+  ]
+}

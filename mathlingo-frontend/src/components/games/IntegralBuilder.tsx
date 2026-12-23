@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { RulesFooter, RulesHelpButton, RulesModal, RulesResumeButton } from './RulesModal';
 import { motion } from 'framer-motion';
-import { FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { FirstMoveSteps, TeachesNote, IntroActions } from './GameGuideParts';
+import { integralHint } from '../../games/integralBuilder/hint';
 
 // Интерфейс для задания на интеграл
 interface IntegralProblem {
@@ -37,12 +39,28 @@ const IntegralBuilder: React.FC<IntegralBuilderProps> = ({
   const [availablePieces, setAvailablePieces] = useState<SolutionPiece[]>([]);
   const [score, setScore] = useState(0);
   const [feedback, setFeedback] = useState('');
+  const [feedbackTone, setFeedbackTone] = useState<'ok' | 'error' | null>(null);
+  // Куда перевести фокус после перемещения фрагмента: id фрагмента или «Проверить».
+  // Кнопка, на которой стоял фокус, исчезает из своего списка — без этого
+  // фокус падал бы на <body>, и с клавиатуры пришлось бы начинать с начала.
+  const pendingFocus = React.useRef<string | null>(null);
+  const boardRef = React.useRef<HTMLDivElement | null>(null);
+  const checkRef = React.useRef<HTMLButtonElement | null>(null);
+  const feedbackRef = React.useRef<HTMLDivElement | null>(null);
+  // Подсказка стоит под кнопками: на телефоне это ниже края экрана — докручиваем.
+  const [feedbackSeq, setFeedbackSeq] = useState(0);
   const [gameStarted, setGameStarted] = useState(false);
   const [gameOver, setGameOver] = useState(false);
   const [difficultyLevel, setDifficultyLevel] = useState<'easy' | 'medium' | 'hard'>('medium');
   const [timeRemaining, setTimeRemaining] = useState(timeLimit);
   const [problemBank, setProblemBank] = useState<IntegralProblem[]>([]);
   const [problemsCompleted, setProblemsCompleted] = useState(0);
+  // Правила посреди раунда («?»): пока открыты, таймер стоит, собранное — на месте.
+  const [showRules, setShowRules] = useState(false);
+  const rulesOpenRef = React.useRef(false);
+  rulesOpenRef.current = showRules;
+  // Следующая задача после верного ответа ждёт, пока правила закроют.
+  const nextPendingRef = React.useRef(false);
 
   const timerRef = React.useRef<NodeJS.Timeout | null>(null);
   // Защита от двойного вызова endGame()/onComplete: раньше endGame()
@@ -81,6 +99,7 @@ const IntegralBuilder: React.FC<IntegralBuilderProps> = ({
     // состояния, endGame() вызывается из эффекта ниже (см. gameEndedRef).
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
+      if (rulesOpenRef.current) return;
       setTimeRemaining(prev => Math.max(0, prev - 1));
     }, 1000);
 
@@ -100,6 +119,7 @@ const IntegralBuilder: React.FC<IntegralBuilderProps> = ({
     setGameOver(true);
     setGameStarted(false);
     setFeedback('Время истекло!');
+    setFeedbackTone(null);
 
     if (timerRef.current) {
       clearInterval(timerRef.current);
@@ -154,25 +174,47 @@ const IntegralBuilder: React.FC<IntegralBuilderProps> = ({
     setAvailablePieces(pieces);
     setUserSolution([]);
     setFeedback('');
+    setFeedbackTone(null);
   };
 
-  // Добавить фрагмент в решение
+  // Добавить фрагмент в решение. Фокус — на соседний доступный фрагмент,
+  // а когда их не осталось — на «Проверить».
   const addToSolution = (piece: SolutionPiece) => {
+    const index = availablePieces.findIndex(p => p.id === piece.id);
+    const rest = availablePieces.filter(p => p.id !== piece.id);
+    pendingFocus.current = (rest[index] ?? rest[index - 1])?.id ?? 'check';
     setUserSolution(prev => [...prev, piece]);
-    setAvailablePieces(prev => prev.filter(p => p.id !== piece.id));
+    setAvailablePieces(rest);
   };
 
-  // Убрать фрагмент из решения
+  // Убрать фрагмент из решения. Фокус — на соседний фрагмент решения, а если
+  // решение опустело — на вернувшийся фрагмент среди доступных.
   const removeFromSolution = (index: number) => {
     const piece = userSolution[index];
+    const rest = userSolution.filter((_, i) => i !== index);
+    pendingFocus.current = (rest[index] ?? rest[index - 1])?.id ?? piece.id;
     setAvailablePieces(prev => [...prev, piece]);
-    setUserSolution(prev => prev.filter((_, i) => i !== index));
+    setUserSolution(rest);
   };
+
+  useEffect(() => {
+    const target = pendingFocus.current;
+    if (target === null) return;
+    pendingFocus.current = null;
+    if (target === 'check') {
+      checkRef.current?.focus();
+      return;
+    }
+    // id вида «sol-0.123»: сравниваем dataset, а не строим селектор с точкой.
+    const buttons = boardRef.current?.querySelectorAll<HTMLButtonElement>('[data-piece-id]') ?? [];
+    [...buttons].find(b => b.dataset.pieceId === target)?.focus();
+  }, [userSolution, availablePieces]);
 
   // Проверить решение пользователя
   const checkSolution = () => {
     if (!currentProblem || userSolution.length === 0) {
       setFeedback('Пожалуйста, составьте решение');
+      setFeedbackTone('error');
       return;
     }
 
@@ -186,13 +228,20 @@ const IntegralBuilder: React.FC<IntegralBuilderProps> = ({
     if (hasAllCorrectPieces && hasNoIncorrectPieces &&
         userSolution.length === currentProblem.solutionPieces.length) {
       setFeedback('Правильно! Отлично!');
+      setFeedbackTone('ok');
       setScore(prev => prev + 10);
       setProblemsCompleted(prev => prev + 1);
 
       // Загрузить следующую задачу через небольшую задержку
-      setTimeout(loadNewProblem, 1500);
+      setTimeout(() => {
+        if (rulesOpenRef.current) { nextPendingRef.current = true; return; }
+        loadNewProblem();
+      }, 1500);
     } else {
-      setFeedback('Не совсем верно. Попробуйте еще раз!');
+      // Собранное остаётся на месте: подсказка говорит, что поправить.
+      setFeedback(`Не совсем верно. ${integralHint(currentProblem, userSolution)}`);
+      setFeedbackTone('error');
+      setFeedbackSeq(n => n + 1);
     }
   };
 
@@ -203,7 +252,12 @@ const IntegralBuilder: React.FC<IntegralBuilderProps> = ({
     setAvailablePieces(allPieces);
     setUserSolution([]);
     setFeedback('');
+    setFeedbackTone(null);
   };
+
+  useEffect(() => {
+    if (feedbackSeq > 0) feedbackRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [feedbackSeq]);
 
   // Очистка интервалов при размонтировании
   useEffect(() => {
@@ -219,10 +273,30 @@ const IntegralBuilder: React.FC<IntegralBuilderProps> = ({
     return `${minutes}:${remainingSeconds < 10 ? '0' : ''}${remainingSeconds}`;
   };
 
+
+  const closeRules = () => {
+    rulesOpenRef.current = false;
+    setShowRules(false);
+    if (nextPendingRef.current) { nextPendingRef.current = false; loadNewProblem(); }
+  };
+
+  // Правила — одни и те же на стартовом экране и в окне «?» посреди раунда.
+  const rulesText = (
+      <>
+        <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
+          Собирайте фрагменты по порядку, чтобы составить правильное решение интеграла.
+        </p>
+        <div className="mb-5 text-left">
+          <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">С чего начать</p>
+          <FirstMoveSteps gameId="integral-builder" />
+          <TeachesNote gameId="integral-builder" />
+        </div>
+      </>
+  );
   return (
       <div className="w-full h-full flex flex-col bg-white dark:bg-gray-900 rounded-2xl overflow-hidden transition-colors">
-        <div className="px-4 py-3 flex items-center justify-between bg-gray-50 dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 transition-colors">
-          <div className="flex items-center gap-6 text-sm">
+        <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-y-2 bg-gray-50 dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 transition-colors">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
             <div className="text-gray-700 dark:text-gray-200 font-bold">
               Счёт: <span className="text-brand">{score}</span>
             </div>
@@ -239,12 +313,24 @@ const IntegralBuilder: React.FC<IntegralBuilderProps> = ({
             <div className="px-2.5 py-1 rounded-full text-xs font-bold bg-brand/10 text-brand dark:text-brand-light">
               {difficultyLevel === 'easy' ? 'Легкая' : difficultyLevel === 'medium' ? 'Средняя' : 'Сложная'}
             </div>
+            {gameStarted && !gameOver && <RulesHelpButton onClick={() => setShowRules(true)} />}
           </div>
         </div>
 
+        {showRules && (
+            <RulesModal onClose={closeRules}>
+              <h3 className="mb-3 text-lg font-extrabold text-gray-900 dark:text-white">Собираем интегралы</h3>
+              {rulesText}
+              <RulesFooter>
+                <RulesResumeButton onClick={closeRules} />
+              </RulesFooter>
+            </RulesModal>
+        )}
+
         {(!gameStarted || gameOver) ? (
-            <div className="flex-1 flex items-center justify-center p-4">
-              <div className="text-center card-soft p-6 max-w-md mx-auto animate-pop-in">
+            // Стартовый экран с правилами прокручивается сам, если выше поля.
+            <div className="flex-1 min-h-0 flex overflow-y-auto overscroll-contain p-4">
+              <div className="m-auto text-center card-soft p-6 max-w-md w-full animate-pop-in">
                 <div className="brand-icon-badge w-16 h-16 mb-4 mx-auto">
                   <span className="text-2xl text-white font-serif leading-none">∫</span>
                 </div>
@@ -255,28 +341,19 @@ const IntegralBuilder: React.FC<IntegralBuilderProps> = ({
                     <p className="mb-6 text-xl text-gray-900 dark:text-white">
                       Итоговый счёт: <span className="font-extrabold text-brand">{score}</span>
                     </p>
-                ) : (
-                    <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
-                      Собирайте фрагменты по порядку, чтобы составить правильное решение интеграла.
-                    </p>
-                )}
-                {!gameOver && (
-                <div className="mb-5 text-left">
-                    <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">С чего начать</p>
-                    <FirstMoveSteps gameId="integral-builder" />
-                    <TeachesNote gameId="integral-builder" />
-                </div>
-                )}
-                <button
-                    className="btn-3d bg-feather hover:brightness-105 border-feather-shade text-white px-6 py-3 focus-visible:ring-feather-light"
-                    onClick={startGame}
-                >
-                  {gameOver ? 'Играть снова' : 'Начать игру'}
-                </button>
+                ) : rulesText}
+                <IntroActions className="-bottom-4 -mx-6 -mb-6 px-6 bg-white dark:bg-gray-800">
+                    <button
+                        className="btn-3d bg-feather hover:brightness-105 border-feather-shade text-white px-6 py-3 focus-visible:ring-feather-light"
+                        onClick={startGame}
+                    >
+                      {gameOver ? 'Играть снова' : 'Начать игру'}
+                    </button>
+                </IntroActions>
               </div>
             </div>
         ) : (
-            <div className="flex-1 p-6 overflow-auto">
+            <div className="flex-1 p-6 overflow-auto" ref={boardRef}>
               <div className="mb-8 text-center">
                 <p className="text-sm text-gray-400 dark:text-gray-500 mb-2">Вычислите:</p>
                 <div className="text-3xl font-extrabold py-4 text-gray-900 dark:text-white">
@@ -289,20 +366,23 @@ const IntegralBuilder: React.FC<IntegralBuilderProps> = ({
                 <div className="min-h-24 p-4 bg-gray-50 dark:bg-gray-800 rounded-2xl flex flex-wrap gap-2 items-center justify-center border-2 border-dashed border-gray-200 dark:border-gray-700">
                   {userSolution.length === 0 ? (
                       <div className="text-gray-400 dark:text-gray-500 italic text-sm">
-                        Нажимайте на фрагменты ниже, чтобы собрать решение
+                        Нажимайте на фрагменты ниже (или Tab и Enter / Пробел), чтобы собрать решение
                       </div>
                   ) : (
                       <div className="flex flex-wrap gap-2 justify-center">
                         {userSolution.map((piece, index) => (
-                            <motion.div
+                            <motion.button
+                                type="button"
                                 key={piece.id}
-                                className="bg-macaw text-white px-4 py-2 rounded-xl cursor-pointer font-bold shadow-sm"
+                                data-piece-id={piece.id}
+                                aria-label={`Убрать «${piece.text}» из решения`}
+                                className="bg-macaw text-white px-4 py-2 rounded-xl cursor-pointer font-bold shadow-sm focus:outline-none focus-visible:ring-4 focus-visible:ring-macaw-light focus-visible:ring-offset-2"
                                 whileHover={{ scale: 1.05 }}
                                 whileTap={{ scale: 0.98 }}
                                 onClick={() => removeFromSolution(index)}
                             >
                               {piece.text}
-                            </motion.div>
+                            </motion.button>
                         ))}
                       </div>
                   )}
@@ -313,37 +393,53 @@ const IntegralBuilder: React.FC<IntegralBuilderProps> = ({
                 <h3 className="text-sm mb-3 font-bold text-gray-500 dark:text-gray-400">Доступные фрагменты:</h3>
                 <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-2xl flex flex-wrap gap-3 justify-center">
                   {availablePieces.map(piece => (
-                      <motion.div
+                      <motion.button
+                          type="button"
                           key={piece.id}
-                          className="bg-brand-accent text-white px-4 py-2 rounded-xl cursor-pointer font-bold shadow-sm"
+                          data-piece-id={piece.id}
+                          aria-label={`Добавить «${piece.text}» в решение`}
+                          className="bg-brand-accent text-white px-4 py-2 rounded-xl cursor-pointer font-bold shadow-sm focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-light focus-visible:ring-offset-2"
                           whileHover={{ scale: 1.05 }}
                           whileTap={{ scale: 0.98 }}
                           onClick={() => addToSolution(piece)}
                       >
                         {piece.text}
-                      </motion.div>
+                      </motion.button>
                   ))}
                 </div>
               </div>
 
               <div className="flex items-center justify-between gap-3 mt-6">
                 <button
+                    type="button"
                     className="btn-3d bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-200 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-100 px-4 py-2 focus-visible:ring-gray-300"
                     onClick={resetProblem}
                 >
                   Сбросить
                 </button>
 
-                <div className={`text-center text-sm py-2 font-bold ${feedback.includes('Правильно') ? 'text-feather-shade dark:text-feather' : feedback ? 'text-fox' : ''}`}>
-                  {feedback}
-                </div>
-
                 <button
+                    ref={checkRef}
+                    type="button"
                     className="btn-3d bg-feather hover:brightness-105 border-feather-shade text-white text-sm px-4 py-2 focus-visible:ring-feather-light"
                     onClick={checkSolution}
                 >
                   Проверить
                 </button>
+              </div>
+
+              {/* Под кнопками, а не между ними: подсказка к ошибке бывает в две строки. */}
+              <div
+                  ref={feedbackRef}
+                  role="status"
+                  aria-live="polite"
+                  data-testid="ib-feedback"
+                  data-tone={feedbackTone ?? undefined}
+                  className={`mt-4 min-h-[1.5rem] text-center text-sm font-bold ${
+                    feedbackTone === 'ok' ? 'text-feather-shade dark:text-feather' : feedbackTone === 'error' ? 'text-fox' : ''
+                  }`}
+              >
+                {feedback}
               </div>
             </div>
         )}

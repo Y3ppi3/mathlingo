@@ -40,6 +40,7 @@ def submit_attempt(
         task: ExamTask,
         answer: Optional[str],
         time_spent_ms: Optional[int] = None,
+        hints_used: int = 0,
 ) -> dict:
     """Проверяет ответ, пишет попытку и возвращает разбор. Разбор отдаём в любом
     случае — в тренажёре ошибка это точка обучения, а не наказание."""
@@ -50,6 +51,7 @@ def submit_attempt(
         content_id=task.id,
         is_correct=correct,
         time_spent_ms=time_spent_ms,
+        hints_used=hints_used,
         source="manual",
     ))
     db.commit()

@@ -6,20 +6,49 @@ app/services/email.py), поэтому здесь проверяется вес�
 напрямую из Redis (как это делал бы реальный email) -> confirm -> логин
 новым паролем.
 """
+import re
+
+import pytest
+
 from app.auth import verify_password
 from app.models import User
 from app.services import cache, password_reset
+from app.services.email import EmailProvider
+
+
+class _CapturingProvider(EmailProvider):
+    def __init__(self):
+        self.sent = []
+
+    def send(self, to: str, subject: str, body: str) -> None:
+        self.sent.append((to, subject, body))
+
+
+@pytest.fixture(autouse=True)
+def outbox(monkeypatch):
+    """
+    Письма перехватываются, а токен берётся из ссылки в письме: в Redis
+    лежит только его хеш (SEC-007), достать сам токен оттуда нельзя.
+    """
+    provider = _CapturingProvider()
+    monkeypatch.setattr(password_reset, "default_provider", lambda: provider)
+    _outbox_ref["box"] = provider
+    yield provider
+    _outbox_ref.clear()
+
+
+_outbox_ref = {}
 
 
 def _get_reset_token_from_redis() -> str:
-    """
-    В тестах нет реального email — токен вычленяем из Redis по префиксу,
-    как это делает сам password_reset.request_reset при генерации ссылки.
-    """
     client = cache.get_client()
     keys = list(client.scan_iter(f"{password_reset.RESET_TOKEN_PREFIX}*"))
     assert len(keys) == 1, "ожидался ровно один активный reset-токен"
-    return keys[0][len(password_reset.RESET_TOKEN_PREFIX):]
+    sent = _outbox_ref["box"].sent
+    assert sent, "письмо со ссылкой не отправлено"
+    match = re.search(r"token=([A-Za-z0-9_\-]+)", sent[-1][2])
+    assert match
+    return match.group(1)
 
 
 def test_request_reset_returns_204_for_existing_email(client, user):

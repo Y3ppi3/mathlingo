@@ -1,0 +1,66 @@
+{
+  "appName": "MathLingo",
+  "loading": "Wird geladen …",
+  "back": "Zurück",
+  "next": "Weiter",
+  "save": "Speichern",
+  "saving": "Wird gespeichert …",
+  "cancel": "Abbrechen",
+  "close": "Schließen",
+  "tryAgain": "Erneut versuchen",
+  "backHome": "Zurück zur Startseite",
+  "language": "Sprache",
+  "languageCurrent": "Sprache: {{language}}",
+  "theme": "Design",
+  "themeToDark": "Dunkles Design aktivieren",
+  "themeToLight": "Helles Design aktivieren",
+  "footer": {
+    "tagline": "Mathe lernen – kostenlos und im eigenen Tempo",
+    "cookieSettings": "Cookie-Einstellungen",
+    "language": "Sprache der Oberfläche"
+  },
+  "nativeApp": {
+    "offline": "Keine Internetverbindung. Prüfe dein Netzwerk – sobald es wieder da ist, geht es weiter.",
+    "unreachable": "Der MathLingo-Server ist gerade nicht erreichbar. Prüfe die Verbindung und versuche es erneut.",
+    "backAgainToExit": "Drücke noch einmal „Zurück“, um die App zu schließen",
+    "backAgainToLeave": "Drücke noch einmal „Zurück“, um die Übung zu verlassen"
+  },
+  "appearance": {
+    "scheme": "Farbschema",
+    "schemes": {
+      "light": "Hell",
+      "dark": "Dunkel",
+      "system": "Wie im System"
+    },
+    "title": "Darstellung",
+    "style": "Stil",
+    "styles": {
+      "classic": "Klassisch",
+      "glass": "Liquid Glass",
+      "soft": "Soft UI",
+      "minimal": "Minimal"
+    },
+    "styleDesc": {
+      "classic": "Das gewohnte MathLingo-Aussehen",
+      "glass": "Durchscheinende Flächen",
+      "soft": "Weiche, plastische Schatten",
+      "minimal": "Ohne Schatten und Verläufe"
+    },
+    "experimental": "Experimentell",
+    "accent": "Akzentfarbe",
+    "accents": {
+      "indigo": "Indigo",
+      "violet": "Violett",
+      "teal": "Petrol",
+      "rose": "Rosé"
+    },
+    "reduceMotion": "Bewegung reduzieren",
+    "reduceMotionDesc": "Schaltet Animationen und Übergänge der Oberfläche ab. Aus: wie im System.",
+    "reduceTransparency": "Transparenz reduzieren",
+    "reduceTransparencyDesc": "Deckende statt durchscheinender Flächen. Aus: wie im System.",
+    "reset": "Darstellung zurücksetzen",
+    "savedAccount": "Wird in deinem Konto gespeichert und auf deinen anderen Geräten verwendet.",
+    "savedDevice": "Nur auf diesem Gerät gespeichert. Nach der Anmeldung gelten die Einstellungen deines Kontos.",
+    "open": "Darstellung"
+  }
+}

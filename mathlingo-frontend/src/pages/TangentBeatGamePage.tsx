@@ -10,6 +10,7 @@ import TangentBeatGame from '../components/games/TangentBeatGame';
 import { BEAT_CHARTS } from '../games/tangentBeat/levels';
 import { missesPhrase } from '../games/tangentBeat/chart';
 import { useGameLevels } from '../hooks/useGameLevels';
+import { goToCatalog } from '../utils/catalogReturn';
 
 const TangentBeatGamePage = () => {
     const navigate = useNavigate();
@@ -18,8 +19,11 @@ const TangentBeatGamePage = () => {
     // всех внутренних игр, см. hooks/useGameLevels.
     const {
         progress, activeIndex, activeLevel, hasNextLevel,
-        startLevel, finishLevel, exitLevel, nextLevel, track,
-    } = useGameLevels('tangent_beat', BEAT_CHARTS);
+        startLevel, beginLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('tangent_beat', BEAT_CHARTS, {
+        // Перед «Первым чартом» — пробный бит: заход открывается на поле.
+        deferStart: () => true,
+    });
 
     const handleMove = () => {
         if (activeIndex === null) return;
@@ -44,6 +48,7 @@ const TangentBeatGamePage = () => {
             <div className="max-w-3xl mx-auto px-4 py-10 mt-16">
                 {activeLevel ? (
                     <TangentBeatGame
+                        onBoardReady={beginLevel}
                         key={activeLevel.level_id}
                         level={activeLevel}
                         bestMetric={progress[activeLevel.level_id]?.best_metric}
@@ -58,7 +63,7 @@ const TangentBeatGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => navigate('/games')}
+                            onClick={() => goToCatalog(navigate)}
                             className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
                         >
                             ← Ко всем играм

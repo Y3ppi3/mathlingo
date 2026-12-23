@@ -1,0 +1,62 @@
+{
+  "welcome": "欢迎回来",
+  "loadError": "错误：{{message}}",
+  "subjectsFailed": "无法加载科目",
+  "stats": {
+    "gameLevels": "游戏关卡",
+    "stars": "获得的星星",
+    "attempts": "已解练习",
+    "accuracy": "正确答案",
+    "streak": "连续天数",
+    "time": "学习时间"
+  },
+  "days_other": "{{count}} 天",
+  "minutes": "{{count}} 分钟",
+  "seconds": "{{count}} 秒",
+  "hoursMinutes": "{{hours}} 小时 {{minutes}} 分钟",
+  "hours": "{{hours}} 小时",
+  "recent": {
+    "title": "最近活动",
+    "empty": "这里还什么都没有。",
+    "emptyLink": "从任意一个游戏开始",
+    "emptyTail": "或在下方选择科目。",
+    "colActivity": "活动",
+    "colTopic": "主题",
+    "colResult": "结果",
+    "colTime": "用时",
+    "colDate": "日期",
+    "correct": "正确",
+    "incorrect": "错误",
+    "starsOf": "{{stars}} / {{max}}"
+  },
+  "gamesProgress": {
+    "title": "游戏中的星星",
+    "empty": "你还没有玩过任何关卡。",
+    "emptyLink": "选择游戏",
+    "games_other": "{{count}} 个游戏",
+    "levels_other": "{{count}} 个关卡"
+  },
+  "topics": {
+    "title": "按主题的进度",
+    "empty": "暂无数据。做一次诊断测试，或在某个主题下解几道题吧。",
+    "done_other": "已完成 {{count}} 道练习",
+    "level": {
+      "basic": "基础",
+      "standard": "标准",
+      "advanced": "进阶"
+    }
+  },
+  "subjects": {
+    "title": "可选科目",
+    "fallbackDesc": "本科目的练习和冒险地图。",
+    "regular": "普通",
+    "adventure": "冒险",
+    "empty": "未找到科目"
+  },
+  "quick": {
+    "tasks": "前往练习",
+    "tasksDesc": "从上次停下的地方继续",
+    "adventure": "开始冒险",
+    "adventureDesc": "在游戏中学数学"
+  }
+}

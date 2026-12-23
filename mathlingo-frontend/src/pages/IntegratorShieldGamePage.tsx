@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import IntegratorShieldGame, { type ShieldRunResult } from '../components/games/IntegratorShieldGame';
 import { INTEGRATOR_SHIELD_LEVELS } from '../games/integratorShield/levels';
 import { useGameLevels } from '../hooks/useGameLevels';
+import { goToCatalog } from '../utils/catalogReturn';
 
 const IntegratorShieldGamePage = () => {
     const navigate = useNavigate();
@@ -71,7 +72,7 @@ const IntegratorShieldGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => navigate('/games')}
+                            onClick={() => goToCatalog(navigate)}
                             className="text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand transition-colors"
                         >
                             ← Ко всем играм

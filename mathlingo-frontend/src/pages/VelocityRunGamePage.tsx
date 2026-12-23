@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import VelocityRunGame, { type VelocityRunResult } from '../components/games/VelocityRunGame';
 import { VELOCITY_RUN_LEVELS } from '../games/velocityRun/levels';
 import { useGameLevels } from '../hooks/useGameLevels';
+import { goToCatalog } from '../utils/catalogReturn';
 
 const VelocityRunGamePage = () => {
     const navigate = useNavigate();
@@ -78,7 +79,7 @@ const VelocityRunGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => navigate('/games')}
+                            onClick={() => goToCatalog(navigate)}
                             className="text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand transition-colors"
                         >
                             ← Ко всем играм

@@ -229,6 +229,59 @@ def test_submit_diagnostic_rejects_task_not_in_diagnostic(client, user, db, subj
     assert response.status_code == 400
 
 
+def test_get_skill_diagnostic_hides_tasks_withdrawn_after_creation(client, user, db, subject):
+    from datetime import datetime
+
+    from app.auth import create_access_token
+    from app.models import Diagnostic
+
+    skill = _make_skill_row(db, subject)
+    kept = _make_published_task(db, subject, skill, title="kept")
+    archived = _make_published_task(db, subject, skill, title="archived")
+    revising = _make_published_task(db, subject, skill, title="revising")
+    db.add(Diagnostic(skill_id=skill.id, task_ids=[archived.id, kept.id, revising.id]))
+    db.commit()
+    # Сняли уже после того, как диагностику собрали.
+    archived.status, archived.archived_at = "archived", datetime.utcnow()
+    revising.status = "needs_revision"
+    db.commit()
+
+    headers = {"Authorization": f"Bearer {create_access_token({'sub': user.email})}"}
+    response = client.get(f"/gamification/skills/{skill.id}/diagnostic", headers=headers)
+    assert response.status_code == 200
+    assert [t["title"] for t in response.json()["tasks"]] == ["kept"]
+
+    kept.status = "archived"
+    db.commit()
+    assert client.get(f"/gamification/skills/{skill.id}/diagnostic", headers=headers).status_code == 404
+
+
+def test_submit_diagnostic_ignores_withdrawn_task(client, user, db, subject):
+    from app.auth import create_access_token
+    from app.models import Attempt, Diagnostic
+
+    skill = _make_skill_row(db, subject)
+    kept = _make_published_task(db, subject, skill, correct_answer="1")
+    withdrawn = _make_published_task(db, subject, skill, correct_answer="2")
+    diagnostic = Diagnostic(skill_id=skill.id, task_ids=[kept.id, withdrawn.id])
+    db.add(diagnostic)
+    db.commit()
+    db.refresh(diagnostic)
+    withdrawn.status = "needs_revision"
+    db.commit()
+
+    response = client.post(
+        f"/gamification/diagnostics/{diagnostic.id}/submit",
+        headers={"Authorization": f"Bearer {create_access_token({'sub': user.email})}"},
+        json={"answers": [{"task_id": kept.id, "answer": "1"}, {"task_id": withdrawn.id, "answer": "2"}]},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total_count"] == 1 and body["correct_count"] == 1
+    assert [r["task_id"] for r in body["results"]] == [kept.id]
+    assert db.query(Attempt).filter(Attempt.content_type == "diagnostic").count() == 1
+
+
 def test_submit_diagnostic_requires_authentication(client, db, subject):
     from app.models import Diagnostic
 

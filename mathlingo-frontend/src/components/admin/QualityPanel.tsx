@@ -5,6 +5,7 @@ import {
     TaskQuality,
 } from '../../api/adminApi';
 import { adminHasRole } from '../../utils/auth';
+import StudyMetricsSection from './StudyMetricsSection';
 
 const STATUS_LABEL: Record<string, string> = {
     draft: 'Черновик', in_review: 'На проверке', needs_revision: 'На доработке',
@@ -72,6 +73,7 @@ const QualityPanel = () => {
 
     return (
         <div className="p-6 space-y-6">
+            {adminHasRole('superadmin', 'content_manager') && <StudyMetricsSection />}
             <div className="flex items-center justify-between">
                 <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Аналитика качества</h2>
                 <span className="text-xs text-gray-400 dark:text-gray-500">

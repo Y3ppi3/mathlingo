@@ -11,14 +11,21 @@
 // Нарушения не прячем и не наказываем молча: план с невыполнимым разгоном
 // подсвечивается сразу, с объяснением, — исправить можно до заезда.
 import { useMemo, useRef, useState } from 'react';
+import { RulesFooter, RulesModal } from './RulesModal';
+import { useBoardReady, useTrialPause } from '../../hooks/useBoardReady';
 import { type Track } from '../../games/brakeLine/track';
 import {
     createRun, isClean, nudge, problemsOf, race, scoreForRun, starsForRun,
     type BrakeRun,
 } from '../../games/brakeLine/engine';
 import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import BrakeLineTrial from './BrakeLineTrial';
+import { TRIAL_TRACK_ID } from '../../games/brakeLine/trial';
+import { brakeLineSession } from '../../games/brakeLine/session';
 
 interface BrakeLineGameProps {
+    /** Игрок впервые на обычном поле (после примера или сразу, если его нет). */
+    onBoardReady?: () => void;
     level: Track;
     bestMetric?: number | null; // рекорд: сумма скоростей (больше лучше)
     bestStars?: number;
@@ -39,12 +46,17 @@ const H = 150;
 const PAD = 18;
 
 const BrakeLineGame = ({
-    level, bestMetric, bestStars, hasNextLevel, onMove, onComplete, onExit, onNextLevel,
+    onBoardReady, level, bestMetric, bestStars, hasNextLevel, onMove, onComplete, onExit, onNextLevel,
 }: BrakeLineGameProps) => {
     const [run, setRun] = useState<BrakeRun>(() => createRun(level));
     const [result, setResult] = useState<{ stars: 0 | 1 | 2 | 3; score: number; clean: boolean } | null>(null);
     const [showIntro, setShowIntro] = useState(!introSeenThisSession);
+    // Пробный пример — только перед первой трассой и один раз за сессию.
+    const isTrialTrack = level.level_id === TRIAL_TRACK_ID;
+    const [showTrial, setShowTrial] = useState(isTrialTrack && !brakeLineSession.trialSeen);
+    useBoardReady(!showTrial, onBoardReady);
     const startedAt = useRef<number>(Date.now());
+    useTrialPause(showTrial && !showIntro, startedAt); // часы стоят, только пока пример на экране
 
     const problems = problemsOf(level, run);
     const clean = problems.length === 0;
@@ -60,6 +72,11 @@ const BrakeLineGame = ({
         introSeenThisSession = true;
         setShowIntro(false);
         startedAt.current = Date.now();
+    };
+
+    const closeTrial = () => {
+        brakeLineSession.trialSeen = true;
+        setShowTrial(false);
     };
 
     const change = (segment: number, delta: number) => {
@@ -98,39 +115,55 @@ const BrakeLineGame = ({
 
     const problemAt = (segment: number) => problems.find((p) => p.segment === segment);
 
+    if (showTrial && !showIntro) {
+        return <BrakeLineTrial onDone={closeTrial} onSkip={closeTrial} />;
+    }
+
     return (
         <div className="max-w-3xl mx-auto">
             {/* Проводка появляется только после интро: пока правила на экране,
                 вести за руку не по чему. */}
             {!showIntro && <FirstMoveHint gameId="brake_line" />}
             {showIntro && (
-                <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
-                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как ехать</h3>
-                        <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
-                            <p><span className="font-medium text-gray-900 dark:text-white">🏁 Идея:</span> предел скорости на участке задаёт крутизна поворота — то, насколько резко меняется наклон трассы.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🛞 Загвоздка:</span> тормоз ограничен. С девятки до тройки за один участок не сбросить — значит, начинать надо заранее.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🏆 Цель:</span> набрать наибольшую сумму скоростей, ни разу не превысив предел.</p>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">Это план, а не гонка: правьте сколько угодно до старта. Невыполнимые куски подсвечиваются сразу.</p>
-                        </div>
-                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                // Правила: текст прокручивается в окне, «Понятно» закреплена внизу;
+                // шапка и поле под окном недоступны (inert) — см. RulesModal.
+                <RulesModal onClose={() => dismissIntro()}>
+                    <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как ехать</h3>
+                    <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
+                        <p><span className="font-medium text-gray-900 dark:text-white">🏁 Идея:</span> предел скорости на участке задаёт крутизна поворота — то, насколько резко меняется наклон трассы.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🛞 Загвоздка:</span> тормоз ограничен. С девятки до тройки за один участок не сбросить — значит, начинать надо заранее.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🏆 Цель:</span> набрать наибольшую сумму скоростей, ни разу не превысив предел.</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Это план, а не гонка: правьте сколько угодно до старта. Невыполнимые куски подсвечиваются сразу.</p>
+                    </div>
+                    {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
                 кнопкой «?», а не только поймать один раз в подсказке. */}
-                        <div className="mt-4">
-                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
-                            <FirstMoveSteps gameId="brake_line" />
-                        </div>
+                    <div className="mt-4">
+                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                        <FirstMoveSteps gameId="brake_line" />
+                    </div>
 
-                        <TeachesNote gameId="brake_line" />
+                    <TeachesNote gameId="brake_line" />
 
+                    <RulesFooter>
                         <button
                             type="button"
                             onClick={dismissIntro}
                             className="btn-3d mt-5 w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm py-2.5 focus-visible:ring-brand-light"
                         >
-                            Понятно, поехали
+                            {showTrial ? 'Понятно, к примеру' : 'Понятно, поехали'}
                         </button>
-                    </div>
-                </div>
+                        {isTrialTrack && !showTrial && (
+                            <button
+                                type="button"
+                                data-testid="brake-trial-replay"
+                                onClick={() => { introSeenThisSession = true; setShowIntro(false); setShowTrial(true); }}
+                                className="mt-2 w-full h-11 rounded-2xl text-sm font-bold text-brand dark:text-brand-light hover:bg-brand/10 transition-colors"
+                            >
+                                Пройти пробный пример ещё раз
+                            </button>
+                        )}
+                    </RulesFooter>
+                </RulesModal>
             )}
 
             <div className="flex items-center justify-between mb-3">
@@ -150,7 +183,7 @@ const BrakeLineGame = ({
                         type="button"
                         onClick={() => setShowIntro(true)}
                         aria-label="Как играть"
-                        className="w-6 h-6 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
+                        className="h-11 w-11 -my-2.5 sm:my-0 sm:h-6 sm:w-6 shrink-0 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
                     >
                         ?
                     </button>
@@ -216,7 +249,7 @@ const BrakeLineGame = ({
                                     aria-label={`Участок ${i + 1}: быстрее`}
                                     disabled={run.status !== 'planning'}
                                     onClick={() => change(i, 1)}
-                                    className="w-full h-6 rounded text-brand dark:text-brand-light hover:bg-brand/10 disabled:opacity-30"
+                                    className="w-full h-11 rounded text-brand dark:text-brand-light hover:bg-brand/10 disabled:opacity-30"
                                 >
                                     ▲
                                 </button>
@@ -228,7 +261,7 @@ const BrakeLineGame = ({
                                     aria-label={`Участок ${i + 1}: медленнее`}
                                     disabled={run.status !== 'planning'}
                                     onClick={() => change(i, -1)}
-                                    className="w-full h-6 rounded text-brand dark:text-brand-light hover:bg-brand/10 disabled:opacity-30"
+                                    className="w-full h-11 rounded text-brand dark:text-brand-light hover:bg-brand/10 disabled:opacity-30"
                                 >
                                     ▼
                                 </button>

@@ -60,7 +60,7 @@ const AdminOverviewPanel = () => {
 
     return (
         <div className="p-6 space-y-8">
-            <h2 className="text-lg font-extrabold text-gray-900 dark:text-white">Обзор</h2>
+            <h2 className="text-base font-bold text-gray-900 dark:text-white">Контент, AI и качество</h2>
 
             <Section title={`Активность за последние ${data.activity.window_days} дней`}>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">

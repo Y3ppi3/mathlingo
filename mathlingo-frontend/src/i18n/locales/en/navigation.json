@@ -1,0 +1,25 @@
+{
+  "games": "Games",
+  "exam": "Exam",
+  "tutors": "Tutors",
+  "leaderboard": "Leaderboard",
+  "menu": "Menu",
+  "profileMenu": "Profile menu",
+  "profileLoading": "Loading profile",
+  "logoDashboard": "MathLingo — dashboard",
+  "logoHome": "MathLingo — home page",
+  "login": "Log in",
+  "register": "Sign up",
+  "userFallback": "User",
+  "userMenu": {
+    "profile": "My profile",
+    "home": "Dashboard",
+    "games": "Games",
+    "settings": "Settings",
+    "logout": "Log out",
+    "chooseLanguage": "Choose interface language",
+    "teacherGroups": "My groups",
+    "university": "University",
+    "subscription": "Plan"
+  }
+}

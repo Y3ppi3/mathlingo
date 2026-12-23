@@ -24,7 +24,8 @@ def compute_task_quality(db: Session, task_id: int) -> dict:
     # порядок "последних N" был бы недетерминирован.
     attempts = (
         db.query(Attempt)
-        .filter(Attempt.content_type == "task", Attempt.content_id == task_id)
+        .filter(Attempt.content_type == "task", Attempt.content_id == task_id,
+                Attempt.after_explanation.is_(False))
         .order_by(Attempt.created_at.desc(), Attempt.id.desc())
         .limit(ANOMALY_WINDOW_SIZE)
         .all()

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MathLingo — концепции логотипа (для владельца)</title>
+<style>
+  :root { --ink:#123A42; --teal:#1FB5A1; --cream:#FDF8EE; --dark:#0F2A30; --muted:#5B6B70; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background:#F6F8F8; }
+  main { max-width: 1180px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 28px; margin: 0 0 4px; } h2 { font-size: 22px; margin: 48px 0 8px; } h3 { font-size: 16px; margin: 20px 0 8px; }
+  .note { color: var(--muted); max-width: 820px; }
+  .badge { display:inline-block; background: var(--teal); color:#fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; vertical-align: middle; }
+  .grid { display:grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .tile { border-radius: 16px; padding: 18px; display:flex; align-items:center; justify-content:center; min-height: 140px; border: 1px solid #E3E9EA; }
+  .tile img { max-width: 100%; max-height: 120px; }
+  .light { background: #fff; } .cream { background: var(--cream); } .dark { background: var(--dark); } .teal { background: var(--teal); }
+  .header { height: 64px; border-radius: 14px; display:flex; align-items:center; gap: 24px; padding: 0 20px; border:1px solid #E3E9EA; margin: 8px 0; }
+  .header img { height: 36px; } .header span { font-weight: 700; font-size: 14px; opacity: .75; }
+  .sizes { display:flex; align-items:flex-end; gap: 18px; flex-wrap: wrap; padding: 16px; background:#fff; border-radius: 16px; border:1px solid #E3E9EA; }
+  .sizes figure { margin:0; text-align:center; font-size: 12px; color: var(--muted); }
+  .apps { display:flex; gap: 16px; flex-wrap: wrap; } .apps img { width: 96px; height: 96px; }
+  .phone { width: 220px; padding: 18px; border-radius: 28px; background: linear-gradient(160deg,#2B3A55,#121826); display:grid; grid-template-columns: repeat(4,1fr); gap: 12px; }
+  .phone div { aspect-ratio:1; border-radius: 12px; background: rgba(255,255,255,.12); } .phone img { width: 100%; border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; background:#fff; border-radius: 12px; overflow:hidden; }
+  th, td { text-align:left; padding: 10px 12px; border-bottom: 1px solid #EDF1F2; vertical-align: top; font-size: 14px; }
+  .mascots { display:grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .mascots figure { margin:0; background:#fff; border-radius: 14px; padding: 8px; text-align:center; font-size: 12px; color: var(--muted); border:1px solid #E3E9EA; }
+  .mascots img { width: 100%; }
+</style>
+</head>
+<body>
+<main>
+  <h1>MathLingo — концепции логотипа</h1>
+  <p class="note">Локальная страница для выбора владельцем. <strong>Не входит в сборку приложения</strong> (лежит в <code>docs/brand/</code>, не в <code>public/</code>) и не меняет логотип на сайте. Все SVG генерируются командой <code>npx vite-node scripts/export-brand.tsx</code> из того же кода, что и маскот в приложении. Основа — утверждённые референсы Чубзика (<code>mathlingo-frontend/src/assets/reference/</code>). Надпись «MathLingo» набрана живым текстом шрифтом Nunito — перед печатью перевести в кривые.</p>
+
+  <!-- ===================== A ===================== -->
+  <h2>A. Чубзик + надпись <span class="badge">рекомендуется</span></h2>
+  <p class="note">Голова маскота с закрытыми «счастливыми» глазами и надпись с бирюзовой волной под «Lingo» — так, как в утверждённом листе стикеров. Узнаваемость через персонажа, тёплый тон для школьников и студентов.</p>
+  <div class="grid">
+    <div class="tile light"><img src="logos/concept-a-mascot/horizontal.svg" alt="A, горизонтальный"></div>
+    <div class="tile cream"><img src="logos/concept-a-mascot/horizontal-light.svg" alt="A, светлый"></div>
+    <div class="tile dark"><img src="logos/concept-a-mascot/horizontal-dark.svg" alt="A, тёмный"></div>
+    <div class="tile light"><img src="logos/concept-a-mascot/horizontal-mono.svg" alt="A, монохром"></div>
+    <div class="tile light"><img src="logos/concept-a-mascot/mark.svg" alt="A, знак"></div>
+    <div class="tile light"><img src="logos/concept-a-mascot/mark-open-eyes.svg" alt="A, знак с открытыми глазами"></div>
+    <div class="tile dark"><img src="logos/concept-a-mascot/mono-white.svg" alt="A, монохром белый"></div>
+    <div class="tile light"><img src="logos/concept-a-mascot/wordmark.svg" alt="A, надпись"></div>
+  </div>
+  <div class="header light"><img src="logos/concept-a-mascot/horizontal.svg" alt=""><span>Игры</span><span>Экзамен</span><span>Репетиторы</span></div>
+  <div class="header dark" style="color:#fff"><img src="logos/concept-a-mascot/horizontal-dark.svg" alt=""><span>Игры</span><span>Экзамен</span><span>Репетиторы</span></div>
+  <h3>Размеры</h3>
+  <div class="sizes">
+    <figure><img src="logos/concept-a-mascot/icon-small.svg" width="16" alt=""><figcaption>16</figcaption></figure>
+    <figure><img src="logos/concept-a-mascot/icon-small.svg" width="24" alt=""><figcaption>24</figcaption></figure>
+    <figure><img src="logos/concept-a-mascot/icon-small.svg" width="32" alt=""><figcaption>32</figcaption></figure>
+    <figure><img src="logos/concept-a-mascot/mark.svg" width="48" alt=""><figcaption>48</figcaption></figure>
+    <figure><img src="logos/concept-a-mascot/mark.svg" width="64" alt=""><figcaption>64</figcaption></figure>
+    <figure><img src="logos/concept-a-mascot/mark.svg" width="128" alt=""><figcaption>128</figcaption></figure>
+  </div>
+
+  <!-- ===================== B ===================== -->
+  <h2>B. «M» с ушками</h2>
+  <p class="note">Геометрическая монограмма: вершины буквы M становятся кошачьими ушками, жёлтая искра — момент «понял!». Строже и «приложеннее», хорошо смотрится в квадратной иконке, но без маскота меньше характера.</p>
+  <div class="grid">
+    <div class="tile light"><img src="logos/concept-b-monogram/horizontal.svg" alt="B, горизонтальный"></div>
+    <div class="tile cream"><img src="logos/concept-b-monogram/horizontal-light.svg" alt="B, светлый"></div>
+    <div class="tile dark"><img src="logos/concept-b-monogram/horizontal-dark.svg" alt="B, тёмный"></div>
+    <div class="tile light"><img src="logos/concept-b-monogram/horizontal-mono.svg" alt="B, монохром"></div>
+    <div class="tile light"><img src="logos/concept-b-monogram/mark.svg" alt="B, знак"></div>
+    <div class="tile light"><img src="logos/concept-b-monogram/mark-light.svg" alt="B, знак светлый"></div>
+    <div class="tile light"><img src="logos/concept-b-monogram/mark-dark.svg" alt="B, знак тёмный"></div>
+    <div class="tile teal"><img src="logos/concept-b-monogram/mono-white.svg" alt="B, монохром белый"></div>
+  </div>
+  <div class="header light"><img src="logos/concept-b-monogram/horizontal.svg" alt=""><span>Игры</span><span>Экзамен</span><span>Репетиторы</span></div>
+  <div class="sizes">
+    <figure><img src="logos/concept-b-monogram/icon-small.svg" width="16" alt=""><figcaption>16</figcaption></figure>
+    <figure><img src="logos/concept-b-monogram/icon-small.svg" width="24" alt=""><figcaption>24</figcaption></figure>
+    <figure><img src="logos/concept-b-monogram/icon-small.svg" width="32" alt=""><figcaption>32</figcaption></figure>
+    <figure><img src="logos/concept-b-monogram/mark.svg" width="48" alt=""><figcaption>48</figcaption></figure>
+    <figure><img src="logos/concept-b-monogram/mark.svg" width="64" alt=""><figcaption>64</figcaption></figure>
+    <figure><img src="logos/concept-b-monogram/mark.svg" width="128" alt=""><figcaption>128</figcaption></figure>
+  </div>
+
+  <!-- ===================== C ===================== -->
+  <h2>C. Линия</h2>
+  <p class="note">Минималистичная голова Чубзика одной линией и лёгкая надпись. Спокойно, современно, легко печатать в один цвет; в мелких размерах уступает A и B по читаемости.</p>
+  <div class="grid">
+    <div class="tile light"><img src="logos/concept-c-line/horizontal.svg" alt="C, горизонтальный"></div>
+    <div class="tile cream"><img src="logos/concept-c-line/horizontal-light.svg" alt="C, светлый"></div>
+    <div class="tile dark"><img src="logos/concept-c-line/horizontal-dark.svg" alt="C, тёмный"></div>
+    <div class="tile light"><img src="logos/concept-c-line/horizontal-mono.svg" alt="C, монохром"></div>
+    <div class="tile light"><img src="logos/concept-c-line/mark.svg" alt="C, знак"></div>
+    <div class="tile light"><img src="logos/concept-c-line/mark-light.svg" alt="C, знак светлый"></div>
+    <div class="tile light"><img src="logos/concept-c-line/mark-dark.svg" alt="C, знак тёмный"></div>
+    <div class="tile teal"><img src="logos/concept-c-line/mono-white.svg" alt="C, монохром белый"></div>
+  </div>
+  <div class="header light"><img src="logos/concept-c-line/horizontal.svg" alt=""><span>Игры</span><span>Экзамен</span><span>Репетиторы</span></div>
+  <div class="sizes">
+    <figure><img src="logos/concept-c-line/icon-small.svg" width="16" alt=""><figcaption>16</figcaption></figure>
+    <figure><img src="logos/concept-c-line/icon-small.svg" width="24" alt=""><figcaption>24</figcaption></figure>
+    <figure><img src="logos/concept-c-line/icon-small.svg" width="32" alt=""><figcaption>32</figcaption></figure>
+    <figure><img src="logos/concept-c-line/mark.svg" width="48" alt=""><figcaption>48</figcaption></figure>
+    <figure><img src="logos/concept-c-line/mark.svg" width="64" alt=""><figcaption>64</figcaption></figure>
+    <figure><img src="logos/concept-c-line/mark.svg" width="128" alt=""><figcaption>128</figcaption></figure>
+  </div>
+
+  <!-- ===================== Сравнение ===================== -->
+  <h2>Сравнение</h2>
+  <table>
+    <tr><th></th><th>A. Чубзик + надпись</th><th>B. «M» с ушками</th><th>C. Линия</th></tr>
+    <tr><td>Связь с маскотом</td><td>Прямая — это и есть Чубзик</td><td>Намёк (ушки)</td><td>Прямая, но сдержанно</td></tr>
+    <tr><td>Читаемость 16–32 px</td><td>Хорошая (упрощённая голова, глаза-точки)</td><td>Отличная</td><td>Средняя (тонкие линии)</td></tr>
+    <tr><td>Тёмная тема</td><td>Есть вариант</td><td>Есть вариант</td><td>Есть вариант</td></tr>
+    <tr><td>Печать в один цвет</td><td>Линейная версия</td><td>Отлично</td><td>Отлично</td></tr>
+    <tr><td>Риск путаницы с другими брендами</td><td>Низкий: кот, бирюза и крем, не сова и не зелёный</td><td>Средний: буквенные монограммы распространены</td><td>Низкий</td></tr>
+    <tr><td>Опора на референсы</td><td>Лист «Стикеры Чубзика» (логотип с волной)</td><td>Иконки «M» из референсов</td><td>Линейная иконка из референсов</td></tr>
+  </table>
+
+  <h2>Рекомендация: A</h2>
+  <p class="note">A лучше всего переносит утверждённого персонажа в логотип: тот же хохолок, уши, глаза и рот, узнаваемость и в шапке, и в иконке. Для фавикона и иконки приложения подготовлены упрощённые версии (ниже). B стоит держать как запасной вариант для мест, где маскот неуместен (например, официальные документы). Логотип на сайте <strong>не заменён</strong> — ждёт решения владельца (см. BRAND_IDENTITY.md, раздел «Как внедрить»).</p>
+  <h3>Фавикон и иконки приложения (для A)</h3>
+  <div class="apps">
+    <img src="icons/favicon.svg" alt="Фавикон" style="width:32px;height:32px">
+    <img src="icons/favicon.svg" alt="Фавикон 16" style="width:16px;height:16px">
+    <img src="icons/app-icon.svg" alt="Иконка приложения">
+    <img src="icons/app-icon-light.svg" alt="Иконка, светлая">
+    <img src="icons/app-icon-dark.svg" alt="Иконка, тёмная">
+    <img src="icons/app-icon-maskable.svg" alt="Maskable" style="border-radius:50%">
+  </div>
+  <h3>На домашнем экране</h3>
+  <div class="phone"><div></div><img src="icons/app-icon.svg" alt=""><div></div><div></div><div></div><div></div><img src="icons/app-icon-dark.svg" alt=""><div></div></div>
+
+  <!-- ===================== Маскот ===================== -->
+  <h2>Чубзик: состояния и палитры</h2>
+  <p class="note">Статичные SVG из того же компонента, что анимируется в приложении (MASCOT_SYSTEM.md).</p>
+  <div class="mascots">
+    <figure><img src="mascot/chubzik-idle.svg" alt=""><figcaption>idle</figcaption></figure>
+    <figure><img src="mascot/chubzik-blinking.svg" alt=""><figcaption>blinking</figcaption></figure>
+    <figure><img src="mascot/chubzik-waving.svg" alt=""><figcaption>waving</figcaption></figure>
+    <figure><img src="mascot/chubzik-happy.svg" alt=""><figcaption>happy</figcaption></figure>
+    <figure><img src="mascot/chubzik-thinking.svg" alt=""><figcaption>thinking</figcaption></figure>
+    <figure><img src="mascot/chubzik-encouraging.svg" alt=""><figcaption>encouraging</figcaption></figure>
+    <figure><img src="mascot/chubzik-celebrating.svg" alt=""><figcaption>celebrating</figcaption></figure>
+    <figure><img src="mascot/chubzik-confused.svg" alt=""><figcaption>confused</figcaption></figure>
+    <figure><img src="mascot/chubzik-pointing.svg" alt=""><figcaption>pointing</figcaption></figure>
+    <figure><img src="mascot/chubzik-sleeping.svg" alt=""><figcaption>sleeping</figcaption></figure>
+    <figure><img src="mascot/palettes/chubzik-orange.svg" alt=""><figcaption>orange</figcaption></figure>
+    <figure><img src="mascot/palettes/chubzik-midnight.svg" alt=""><figcaption>midnight</figcaption></figure>
+    <figure><img src="mascot/palettes/chubzik-teal-emo.svg" alt=""><figcaption>emo · teal</figcaption></figure>
+    <figure><img src="mascot/palettes/chubzik-orange-emo.svg" alt=""><figcaption>emo · orange</figcaption></figure>
+    <figure><img src="mascot/palettes/chubzik-midnight-emo.svg" alt=""><figcaption>emo · midnight</figcaption></figure>
+  </div>
+</main>
+</body>
+</html>

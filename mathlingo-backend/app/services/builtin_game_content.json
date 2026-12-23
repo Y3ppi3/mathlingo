@@ -1,0 +1,92 @@
+{
+  "_comment": "Встроенный контент сценарных игр (docs/LEARNING_ARCHITECTURE.md, «Встроенные сценарии»). Игра работает на нём, пока администратор не опубликовал свой сценарий. Математика проверяется численно: mathlingo-frontend/src/games/builtinContent.test.ts.",
+  "derivfall": {
+    "template_key": "derivfall",
+    "difficulty": 3,
+    "time_limit": 60,
+    "problems": [
+      {"id": "d1", "problem": "(x^3)' = ?", "options": ["3x^2", "3x^4", "4x^3", "x^2"], "answer": "3x^2", "difficulty": "easy"},
+      {"id": "d2", "problem": "(x^7)' = ?", "options": ["7x^6", "6x^5", "7x^8", "x^6"], "answer": "7x^6", "difficulty": "medium"},
+      {"id": "d3", "problem": "(x^{-2})' = ?", "options": ["-2x^{-3}", "\\dfrac{2}{x^3}", "-2x^{-1}", "-x^{-3}"], "answer": "-2x^{-3}", "difficulty": "hard"},
+      {"id": "d4", "problem": "(\\sqrt{x})' = ?", "options": ["\\dfrac{1}{2\\sqrt{x}}", "2\\sqrt{x}", "\\dfrac{\\sqrt{x}}{2}", "\\dfrac{1}{\\sqrt{x}}"], "answer": "\\dfrac{1}{2\\sqrt{x}}", "difficulty": "hard"},
+      {"id": "d5", "problem": "((5x+2)^{-3})' = ?", "options": ["-15(5x+2)^{-4}", "-3(5x+2)^{-4}", "-5(5x+2)^{-4}", "-15(5x+2)^{-2}"], "answer": "-15(5x+2)^{-4}", "difficulty": "hard"},
+      {"id": "d6", "problem": "(\\sin x)' = ?", "options": ["\\cos x", "-\\sin x", "\\tan x", "-\\cos x"], "answer": "\\cos x", "difficulty": "easy"},
+      {"id": "d7", "problem": "(e^x)' = ?", "options": ["e^x", "xe^x", "e^{x-1}", "\\ln(x)\\cdot e^x"], "answer": "e^x", "difficulty": "easy"},
+      {"id": "d8", "problem": "(\\ln x)' = ?", "options": ["\\dfrac{1}{x}", "\\dfrac{\\ln x}{x}", "e^x", "\\dfrac{1}{\\ln x}"], "answer": "\\dfrac{1}{x}", "difficulty": "medium"},
+      {"id": "d9", "problem": "(\\cos x)' = ?", "options": ["-\\sin x", "\\sin x", "-\\cos x", "\\tan x"], "answer": "-\\sin x", "difficulty": "easy"},
+      {"id": "d10", "problem": "(\\tan x)' = ?", "options": ["\\dfrac{1}{\\cos^2 x}", "-\\dfrac{1}{\\sin^2 x}", "\\cos^2 x", "\\dfrac{\\sin x}{\\cos^2 x}"], "answer": "\\dfrac{1}{\\cos^2 x}", "difficulty": "medium"},
+      {"id": "d11", "problem": "(x^2 + 3x)' = ?", "options": ["2x + 3", "2x^2 + 3", "x + 3", "2x + 3x^2"], "answer": "2x + 3", "difficulty": "easy"},
+      {"id": "d12", "problem": "(x \\cdot \\sin x)' = ?", "options": ["\\sin x + x\\cos x", "x\\cos x", "\\sin x - x\\cos x", "\\cos x + x\\sin x"], "answer": "\\sin x + x\\cos x", "difficulty": "medium"},
+      {"id": "d13", "problem": "(x^2 \\cdot e^x)' = ?", "options": ["2x e^x + x^2 e^x", "2x e^x", "x^2 e^x", "2x + e^x"], "answer": "2x e^x + x^2 e^x", "difficulty": "hard"},
+      {"id": "d14", "problem": "\\left(\\dfrac{1}{x}\\right)' = ?", "options": ["-\\dfrac{1}{x^2}", "\\dfrac{1}{x^2}", "-x^{-1}", "\\ln x"], "answer": "-\\dfrac{1}{x^2}", "difficulty": "medium"}
+    ]
+  },
+  "integralbuilder": {
+    "template_key": "integralbuilder",
+    "initial_difficulty": 3,
+    "time_limit": 300,
+    "problems": [
+      {"id": "i1", "question": "∫ x² dx", "solution_pieces": ["x³/3", "+C"], "distractors": ["x²/2", "3x²", "x³", "2x"], "difficulty": "easy"},
+      {"id": "i2", "question": "∫ 3x² dx", "solution_pieces": ["x³", "+C"], "distractors": ["x³/3", "3x²/2", "3x", "6x"], "difficulty": "easy"},
+      {"id": "i3", "question": "∫ sin 2x dx", "solution_pieces": ["-", "cos 2x/2", "+C"], "distractors": ["sin 2x/2", "2 sin x", "cos x", "sin x²"], "difficulty": "medium"},
+      {"id": "i4", "question": "∫ 1/x² dx", "solution_pieces": ["-", "1/x", "+C"], "distractors": ["ln|x|", "x⁻²", "1/2x²", "-x⁻²"], "difficulty": "medium"},
+      {"id": "i5", "question": "∫ eˣ dx", "solution_pieces": ["eˣ", "+C"], "distractors": ["xeˣ", "eˣ/x", "eˣ⁺¹"], "difficulty": "easy"},
+      {"id": "i6", "question": "∫ 1/x dx", "solution_pieces": ["ln|x|", "+C"], "distractors": ["1/x²", "x⁻²", "1/2x²"], "difficulty": "medium"},
+      {"id": "i7", "question": "∫ cos x dx", "solution_pieces": ["sin x", "+C"], "distractors": ["-cos x", "tan x", "-sin x"], "difficulty": "easy"},
+      {"id": "i8", "question": "∫ (3x² - 4x + 5) dx", "solution_pieces": ["x³", "-2x²", "+5x", "+C"], "distractors": ["3x³", "4x²", "-5x", "x²"], "difficulty": "hard"}
+    ]
+  },
+  "mathlab:limits": {
+    "template_key": "mathlab",
+    "mode": "limits",
+    "difficulty": 2,
+    "tasks": [
+      {"id": "l1", "type": "limit", "question": "Чему равен предел при x → 2?", "function_expression": "(x^2 - 4)/(x - 2)", "approach_x": "2", "correct_answer": "4", "options": ["4", "2", "0", "не существует"], "difficulty": 1, "hints": ["В самой точке x = 2 получается 0/0 — смотрите на соседние точки, а не на саму точку.", "Числитель раскладывается: x² − 4 = (x − 2)(x + 2). Что останется после сокращения?"]},
+      {"id": "l2", "type": "limit", "question": "Чему равен предел при x → ∞?", "function_expression": "(2*x + 3)/(x + 1)", "approach_x": "infinity", "correct_answer": "2", "options": ["2", "3", "1", "∞"], "difficulty": 1, "hints": ["При больших x слагаемые +3 и +1 почти ничего не значат.", "Разделите числитель и знаменатель на x: (2 + 3/x)/(1 + 1/x)."]},
+      {"id": "l3", "type": "limit", "question": "Чему равен предел при x → ∞?", "function_expression": "exp(-x)", "approach_x": "infinity", "correct_answer": "0", "options": ["0", "1", "∞", "−1"], "difficulty": 1, "hints": ["e⁻ˣ = 1/eˣ. Что происходит со знаменателем при росте x?", "Знаменатель растёт без границ — дробь с постоянным числителем стремится к нулю."]},
+      {"id": "l4", "type": "limit", "question": "Чему равен предел при x → 0?", "function_expression": "sin(x)/x", "approach_x": "0", "correct_answer": "1", "options": ["1", "0", "∞", "не существует"], "difficulty": 2, "hints": ["При малых x значения sin x и x почти совпадают.", "Это первый замечательный предел: отношение sin x к x вблизи нуля."]},
+      {"id": "l5", "type": "limit", "question": "Чему равен предел при x → 1?", "function_expression": "(x^3 - 1)/(x - 1)", "approach_x": "1", "correct_answer": "3", "options": ["3", "1", "0", "не существует"], "difficulty": 2, "hints": ["Снова 0/0 в самой точке — значит, есть общий множитель (x − 1).", "x³ − 1 = (x − 1)(x² + x + 1). Подставьте x = 1 в то, что осталось."]},
+      {"id": "l6", "type": "limit", "question": "Чему равен предел при x → ∞?", "function_expression": "(3*x^2 + 1)/(x^2 - 5)", "approach_x": "infinity", "correct_answer": "3", "options": ["3", "1", "0", "∞"], "difficulty": 2, "hints": ["Степени числителя и знаменателя одинаковые — решают старшие коэффициенты.", "Отношение старших коэффициентов: 3x² к x²."]},
+      {"id": "l7", "type": "limit", "question": "Чему равен предел при x → 0?", "function_expression": "(sqrt(x + 4) - 2)/x", "approach_x": "0", "correct_answer": "0.25", "options": ["0.25", "0.5", "0", "∞"], "difficulty": 3, "hints": ["0/0 с корнем — помогает домножение на сопряжённое (√(x+4) + 2).", "После домножения остаётся 1/(√(x+4) + 2). Подставьте x = 0."]},
+      {"id": "l8", "type": "limit", "question": "Чему равен предел при x → 0?", "function_expression": "abs(x)/x", "approach_x": "0", "correct_answer": "не существует", "options": ["не существует", "1", "0", "−1"], "difficulty": 3, "hints": ["Посмотрите отдельно на точки слева и справа от нуля.", "Справа функция равна 1, слева — −1. Если пределы слева и справа разные, общего предела нет."]},
+      {"id": "l9", "type": "limit", "question": "Чему равен предел при x → 0?", "function_expression": "1/x", "approach_x": "0", "correct_answer": "не существует", "options": ["не существует", "∞", "0", "1"], "difficulty": 4, "hints": ["Справа значения уходят вверх. А слева?", "Справа +∞, слева −∞: стороны не договорились — предела (даже бесконечного одного знака) нет."]},
+      {"id": "l10", "type": "limit", "question": "Чему равен предел при x → ∞?", "function_expression": "(1 + 1/x)^x", "approach_x": "infinity", "correct_answer": "e", "options": ["e", "1", "∞", "2"], "difficulty": 4, "hints": ["Основание стремится к 1, а показатель — к ∞: это неопределённость 1^∞, ответ «1» не годится.", "Второй замечательный предел: значения подбираются к 2,718…"]},
+      {"id": "l11", "type": "limit", "question": "Чему равен предел при x → 0?", "function_expression": "(1 - cos(x))/x^2", "approach_x": "0", "correct_answer": "0.5", "options": ["0.5", "1", "0", "2"], "difficulty": 5, "hints": ["1 − cos x = 2 sin²(x/2).", "Тогда выражение = (sin(x/2)/(x/2))² · ½, а первая дробь стремится к 1."]},
+      {"id": "l12", "type": "limit", "question": "Чему равен предел при x → 0?", "function_expression": "x*sin(1/x)", "approach_x": "0", "correct_answer": "0", "options": ["0", "1", "не существует", "∞"], "difficulty": 5, "hints": ["sin(1/x) колеблется, но всегда между −1 и 1.", "Значит, |x·sin(1/x)| ≤ |x| — функция зажата между −|x| и |x|, а они обе стремятся к 0."]}
+    ]
+  },
+  "mathlab:series": {
+    "template_key": "mathlab",
+    "mode": "series",
+    "difficulty": 2,
+    "tasks": [
+      {"id": "s1", "type": "series", "question": "К чему стремится сумма ряда Σ 1/2ⁿ?", "function_expression": "1/2^n", "correct_answer": "1", "options": ["1", "2", "0.5", "расходится"], "difficulty": 1, "hints": ["Это геометрический ряд: каждый член вдвое меньше предыдущего.", "Сумма геометрического ряда: первый член / (1 − знаменатель) = (1/2)/(1 − 1/2)."]},
+      {"id": "s2", "type": "series", "question": "К чему стремится сумма ряда Σ 1/3ⁿ?", "function_expression": "1/3^n", "correct_answer": "0.5", "options": ["0.5", "1", "0.33", "расходится"], "difficulty": 1, "hints": ["Геометрический ряд со знаменателем 1/3.", "(1/3)/(1 − 1/3) = (1/3)/(2/3)."]},
+      {"id": "s3", "type": "series", "question": "Что происходит с суммой ряда Σ n/(n+1)?", "function_expression": "n/(n + 1)", "correct_answer": "расходится", "options": ["расходится", "1", "2", "0"], "difficulty": 1, "hints": ["Посмотрите не на сумму, а на сами слагаемые: к чему они стремятся?", "Слагаемые подбираются к 1, а не к 0. Если члены ряда не стремятся к нулю, сумма не может сойтись."]},
+      {"id": "s4", "type": "series", "question": "К чему стремится сумма ряда Σ 1/(n(n+1))?", "function_expression": "1/(n*(n + 1))", "correct_answer": "1", "options": ["1", "0.5", "2", "расходится"], "difficulty": 2, "hints": ["Разложите член: 1/(n(n+1)) = 1/n − 1/(n+1).", "Почти всё сокращается («телескоп»): частичная сумма равна 1 − 1/(N+1)."]},
+      {"id": "s5", "type": "series", "question": "Что происходит с суммой гармонического ряда Σ 1/n?", "function_expression": "1/n", "correct_answer": "расходится", "options": ["расходится", "2", "e", "1"], "difficulty": 2, "hints": ["Члены стремятся к нулю — но этого мало для сходимости.", "Сгруппируйте: 1/3 + 1/4 > 1/2, 1/5 + … + 1/8 > 1/2, и так без конца — сумма растёт без границ, пусть и медленно."]},
+      {"id": "s6", "type": "series", "question": "К чему стремится сумма ряда Σ 2/3ⁿ?", "function_expression": "2/3^n", "correct_answer": "1", "options": ["1", "2", "3", "расходится"], "difficulty": 3, "hints": ["Это удвоенный ряд Σ 1/3ⁿ.", "Σ 1/3ⁿ = 1/2, значит удвоенный — 1."]},
+      {"id": "s7", "type": "series", "question": "К чему стремится сумма ряда Σ 1/n²?", "function_expression": "1/n^2", "correct_answer": "π²/6", "options": ["π²/6", "2", "1", "расходится"], "difficulty": 4, "hints": ["Ряд сходится: члены убывают быстрее, чем у 1/n (сравните с 1/(n(n−1))).", "Сумма больше 1 и меньше 2: это знаменитая задача Базеля, ответ ≈ 1,645."]},
+      {"id": "s8", "type": "series", "question": "Что происходит с суммой ряда Σ 1/√n?", "function_expression": "1/sqrt(n)", "correct_answer": "расходится", "options": ["расходится", "2", "π", "1"], "difficulty": 4, "hints": ["Сравните с гармоническим рядом: 1/√n больше, чем 1/n.", "Если ряд поэлементно больше расходящегося ряда с положительными членами, он тоже расходится."]},
+      {"id": "s9", "type": "series", "question": "К чему стремится сумма знакочередующегося ряда Σ (−1)ⁿ⁺¹/n?", "function_expression": "(-1)^(n + 1)/n", "correct_answer": "ln 2", "options": ["ln 2", "1", "0", "расходится"], "difficulty": 5, "hints": ["Знаки чередуются, а модули членов убывают к нулю — признак Лейбница обещает сходимость.", "Частичные суммы колеблются вокруг ≈ 0,693 и сжимаются к нему."]},
+      {"id": "s10", "type": "series", "question": "Что происходит с суммой ряда Σ (−1)ⁿ?", "function_expression": "(-1)^n", "correct_answer": "расходится", "options": ["расходится", "0", "−0.5", "−1"], "difficulty": 5, "hints": ["Выпишите частичные суммы: −1, 0, −1, 0, …", "Частичные суммы прыгают между двумя значениями и никуда не стремятся. Члены не стремятся к нулю — ряд расходится."]}
+    ]
+  },
+  "mathlab:slopefield": {
+    "template_key": "mathlab",
+    "mode": "slopefield",
+    "difficulty": 2,
+    "tasks": [
+      {"id": "sf1", "type": "slope", "question": "dy/dx = 1. Какая кривая — решение через отмеченную точку?", "function_expression": "1", "start_point": [0, 0], "correct_answer": "x", "options": ["x", "x^2", "exp(x) - 1", "0"], "difficulty": 1, "hints": ["Все штрихи поля одинаковые — наклон везде равен 1.", "Кривая с постоянным наклоном 1 — прямая. Какая из них проходит через (0, 0)?"]},
+      {"id": "sf2", "type": "slope", "question": "dy/dx = 2x. Какая кривая — решение через отмеченную точку?", "function_expression": "2*x", "start_point": [0, 1], "correct_answer": "x^2 + 1", "options": ["x^2 + 1", "2*x + 1", "x^2/2 + 1", "exp(2*x)"], "difficulty": 1, "hints": ["Наклон зависит только от x: слева отрицательный, справа положительный.", "Нужна функция с производной 2x, проходящая через (0, 1)."]},
+      {"id": "sf3", "type": "slope", "question": "dy/dx = y. Какая кривая — решение через отмеченную точку?", "function_expression": "y", "start_point": [0, 1], "correct_answer": "exp(x)", "options": ["exp(x)", "x + 1", "exp(-x)", "1 + x^2/2"], "difficulty": 1, "hints": ["Чем выше точка, тем круче штрих: наклон равен высоте.", "Функция, равная собственной производной и проходящая через (0, 1)."]},
+      {"id": "sf4", "type": "slope", "question": "dy/dx = −y. Какая кривая — решение через отмеченную точку?", "function_expression": "-y", "start_point": [0, 2], "correct_answer": "2*exp(-x)", "options": ["2*exp(-x)", "2 - x", "2*exp(x)", "2/(1 + x^2)"], "difficulty": 2, "hints": ["Над осью x наклон отрицательный, и тем круче, чем выше точка.", "Кривая должна спускаться к оси x всё медленнее, никогда её не пересекая."]},
+      {"id": "sf5", "type": "slope", "question": "dy/dx = 2y. Какая кривая — решение через отмеченную точку?", "function_expression": "2*y", "start_point": [0, 0.5], "correct_answer": "0.5*exp(2*x)", "options": ["0.5*exp(2*x)", "0.5 + x", "0.5*exp(x)", "exp(2*x)/2 + x"], "difficulty": 2, "hints": ["Наклон вдвое больше высоты — рост ещё быстрее, чем у eˣ.", "Проверьте кандидата: производная должна равняться удвоенной функции."]},
+      {"id": "sf6", "type": "slope", "question": "dy/dx = cos x. Какая кривая — решение через отмеченную точку?", "function_expression": "cos(x)", "start_point": [0, 0], "correct_answer": "sin(x)", "options": ["sin(x)", "1 - cos(x)", "x", "sin(2*x)/2"], "difficulty": 3, "hints": ["Наклон меняется волнами и не зависит от y.", "Какая функция, проходящая через (0, 0), имеет производную cos x?"]},
+      {"id": "sf7", "type": "slope", "question": "dy/dx = xy. Какая кривая — решение через отмеченную точку?", "function_expression": "x*y", "start_point": [0, 1], "correct_answer": "exp(x^2/2)", "options": ["exp(x^2/2)", "exp(x)", "1 + x^2/2", "exp(-x^2/2)"], "difficulty": 3, "hints": ["В точке (0, 1) наклон 0, а дальше в обе стороны кривая поднимается.", "Разделите переменные: dy/y = x dx, откуда ln y = x²/2 + C."]},
+      {"id": "sf8", "type": "slope", "question": "dy/dx = y − x. Какая кривая — решение через отмеченную точку?", "function_expression": "y - x", "start_point": [0, 1], "correct_answer": "x + 1", "options": ["x + 1", "exp(x)", "1 + x^2/2", "1 - x"], "difficulty": 3, "hints": ["Проверьте прямую: у прямой наклон постоянный — подходит ли он полю?", "Для y = x + 1 разность y − x всегда равна 1 — как и наклон этой прямой."]},
+      {"id": "sf9", "type": "slope", "question": "dy/dx = x − y. Какая кривая — решение через отмеченную точку?", "function_expression": "x - y", "start_point": [0, 2], "correct_answer": "3*exp(-x) + x - 1", "options": ["3*exp(-x) + x - 1", "2*exp(-x) + x", "x^2/2 + 2", "2 - x"], "difficulty": 4, "hints": ["Через точку (0, 2) проходят несколько кандидатов — одной начальной точки мало, сверьте наклоны.", "Подставьте кандидата: y′ должна совпасть с x − y во всех точках, а не только в начальной."]},
+      {"id": "sf10", "type": "slope", "question": "dy/dx = −x/y. Какая кривая — решение через отмеченную точку?", "function_expression": "-x/y", "start_point": [0, 2], "correct_answer": "sqrt(4 - x^2)", "options": ["sqrt(4 - x^2)", "2 - x^2/4", "2*exp(-x^2/4)", "2 + x"], "difficulty": 5, "hints": ["Штрихи всегда перпендикулярны лучу из начала координат.", "Кривые, перпендикулярные радиусам, — окружности: y dy = −x dx даёт x² + y² = const."]}
+    ]
+  }
+}

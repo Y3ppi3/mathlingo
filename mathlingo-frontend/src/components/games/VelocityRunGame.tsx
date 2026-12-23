@@ -10,6 +10,7 @@
 //
 // Вся математика — в чистом src/games/velocityRun. Компонент не ходит в API.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRulesDialog } from '../../hooks/useRulesDialog';
 import {
     bumpSpeed, createRun, launch, reachableSegments, setSpeed, starsForRun,
     type RunState,
@@ -18,7 +19,7 @@ import {
     checkProfile, pathSeries, MAX_SMOOTH_STEP,
     type Track, type Violation,
 } from '../../games/velocityRun/track';
-import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote, IntroActions } from './GameGuideParts';
 
 export interface VelocityRunResult {
     stars: 1 | 2 | 3;
@@ -72,6 +73,7 @@ const VelocityRunGame = ({
     const [state, setState] = useState<RunState>(() => createRun(track));
     const [selected, setSelected] = useState(0);
     const [showIntro, setShowIntro] = useState(!introSeenThisSession);
+    const rulesRef = useRulesDialog(showIntro, () => dismissIntro(), { modal: false });
     /** Позиция курьера во время анимации заезда (в участках, дробная). */
     const [runner, setRunner] = useState<number | null>(null);
 
@@ -223,7 +225,7 @@ const VelocityRunGame = ({
     // — Вводный экран —
     if (showIntro) {
         return (
-            <div className="card-soft p-6 sm:p-8">
+            <div ref={rulesRef} role="region" aria-label="Как играть" tabIndex={-1} data-rules-root className="card-soft p-6 sm:p-8 focus:outline-none">
                 <div className="brand-icon-badge mb-4">🛵</div>
                 <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white">
                     Скорость на кончиках пальцев
@@ -275,13 +277,15 @@ const VelocityRunGame = ({
 
                 <TeachesNote gameId="velocity_run" />
 
-                <button
-                    type="button"
-                    onClick={dismissIntro}
-                    className="btn-3d mt-6 w-full bg-feather hover:brightness-105 border-feather-shade text-white focus-visible:ring-feather-light"
-                >
-                    Понятно, к маршруту
-                </button>
+                <IntroActions>
+                    <button
+                        type="button"
+                        onClick={dismissIntro}
+                        className="btn-3d w-full bg-feather hover:brightness-105 border-feather-shade text-white focus-visible:ring-feather-light"
+                    >
+                        Понятно, к маршруту
+                    </button>
+                </IntroActions>
             </div>
         );
     }
@@ -318,7 +322,7 @@ const VelocityRunGame = ({
                     onClick={() => setShowIntro(true)}
                     aria-label="Как играть"
                     title="Как играть"
-                    className="w-8 h-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
+                    className="h-11 w-11 sm:h-8 sm:w-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
                 >
                     ?
                 </button>
@@ -521,7 +525,7 @@ const VelocityRunGame = ({
                                         aria-label={`Быстрее на ${i + 1}-й секунде`}
                                         disabled={done || busy}
                                         onClick={() => applyBump(i, 1)}
-                                        className="w-12 rounded-lg py-0.5 text-xs font-bold text-gray-400 hover:text-brand hover:bg-brand/10 disabled:opacity-40 transition-colors"
+                                        className="h-11 w-12 rounded-lg text-xs font-bold text-gray-400 hover:text-brand hover:bg-brand/10 disabled:opacity-40 transition-colors"
                                     >
                                         ▲
                                     </button>
@@ -545,7 +549,7 @@ const VelocityRunGame = ({
                                         aria-label={`Медленнее на ${i + 1}-й секунде`}
                                         disabled={done || busy}
                                         onClick={() => applyBump(i, -1)}
-                                        className="w-12 rounded-lg py-0.5 text-xs font-bold text-gray-400 hover:text-brand hover:bg-brand/10 disabled:opacity-40 transition-colors"
+                                        className="h-11 w-12 rounded-lg text-xs font-bold text-gray-400 hover:text-brand hover:bg-brand/10 disabled:opacity-40 transition-colors"
                                     >
                                         ▼
                                     </button>
@@ -572,7 +576,7 @@ const VelocityRunGame = ({
                                     type="button"
                                     disabled={done || busy}
                                     onClick={() => applySpeed(selected, speed)}
-                                    className={`rounded-xl border-2 px-3 py-1.5 text-sm font-extrabold tabular-nums transition-colors ${
+                                    className={`min-h-11 min-w-11 rounded-xl border-2 px-3 py-1.5 text-sm font-extrabold tabular-nums transition-colors ${
                                         state.profile[selected] === speed
                                             ? 'border-brand bg-brand text-white'
                                             : 'border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-brand'
@@ -589,7 +593,7 @@ const VelocityRunGame = ({
                             type="button"
                             disabled={busy}
                             onClick={handleLaunch}
-                            className="btn-3d mt-5 w-full bg-feather hover:brightness-105 border-feather-shade text-white disabled:opacity-60 focus-visible:ring-feather-light"
+                            className="btn-3d mt-5 h-11 w-full bg-feather hover:brightness-105 border-feather-shade text-white disabled:opacity-60 focus-visible:ring-feather-light"
                         >
                             {busy ? 'Едем…' : 'Запуск ▶'}
                         </button>

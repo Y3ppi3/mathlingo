@@ -13,6 +13,7 @@
 // означает определённый интеграл. Вся математика — в чистом
 // src/games/exposureFrame; сеть — на странице.
 import { useMemo, useRef, useState } from 'react';
+import { RulesFooter, RulesModal } from './RulesModal';
 import { type Frame, exposure2, formatUnits, windowLength } from '../../games/exposureFrame/frame';
 import {
     createRun, currentExposure2, isInBand, moveClose, moveOpen, shoot, starsForRun, windowOf,
@@ -133,24 +134,26 @@ const ExposureFrameGame = ({
                 вести за руку не по чему. */}
             {!showIntro && <FirstMoveHint gameId="exposure_frame" />}
             {showIntro && (
-                <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
-                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как снимать кадр</h3>
-                        <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
-                            <p><span className="font-medium text-gray-900 dark:text-white">📷 Идея:</span> экспозиция кадра — это площадь под кривой яркости между открытием и закрытием затвора. Тот самый определённый интеграл.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> попасть площадью в заданный диапазон. Меньше — недосвет, больше — пересвет.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🏁 Гольф:</span> подходящих окон обычно несколько. Три звезды — за самую <b>короткую</b> выдержку. А короткая выдержка бывает только там, где ярче.</p>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">Края двигаются по минутам. Промахнулись — покажем, где было самое короткое окно.</p>
-                        </div>
-                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                // Правила: текст прокручивается в окне, «Понятно» закреплена внизу;
+                // шапка и поле под окном недоступны (inert) — см. RulesModal.
+                <RulesModal onClose={() => dismissIntro()}>
+                    <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как снимать кадр</h3>
+                    <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
+                        <p><span className="font-medium text-gray-900 dark:text-white">📷 Идея:</span> экспозиция кадра — это площадь под кривой яркости между открытием и закрытием затвора. Тот самый определённый интеграл.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> попасть площадью в заданный диапазон. Меньше — недосвет, больше — пересвет.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🏁 Гольф:</span> подходящих окон обычно несколько. Три звезды — за самую <b>короткую</b> выдержку. А короткая выдержка бывает только там, где ярче.</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Края двигаются по минутам. Промахнулись — покажем, где было самое короткое окно.</p>
+                    </div>
+                    {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
                 кнопкой «?», а не только поймать один раз в подсказке. */}
-                        <div className="mt-4">
-                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
-                            <FirstMoveSteps gameId="exposure_frame" />
-                        </div>
+                    <div className="mt-4">
+                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                        <FirstMoveSteps gameId="exposure_frame" />
+                    </div>
 
-                        <TeachesNote gameId="exposure_frame" />
+                    <TeachesNote gameId="exposure_frame" />
 
+                    <RulesFooter>
                         <button
                             type="button"
                             onClick={dismissIntro}
@@ -158,8 +161,8 @@ const ExposureFrameGame = ({
                         >
                             Понятно, снимаем
                         </button>
-                    </div>
-                </div>
+                    </RulesFooter>
+                </RulesModal>
             )}
 
             <div className="flex items-center justify-between mb-3">
@@ -179,7 +182,7 @@ const ExposureFrameGame = ({
                         type="button"
                         onClick={() => setShowIntro(true)}
                         aria-label="Как играть"
-                        className="w-6 h-6 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
+                        className="h-11 w-11 -my-2.5 sm:my-0 sm:h-6 sm:w-6 shrink-0 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
                     >
                         ?
                     </button>
@@ -288,17 +291,17 @@ const ExposureFrameGame = ({
 
             {/* Края затвора */}
             {!result && (
-                <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3">
                     {(['open', 'close'] as const).map((edge) => {
                         const minute = edge === 'open' ? run.open : run.close;
                         const label = edge === 'open' ? 'Открыть' : 'Закрыть';
                         return (
-                            <div key={edge} className="p-3 rounded-2xl border-2 border-brand/30 bg-brand/5 flex items-center justify-between">
+                            <div key={edge} className="p-1.5 sm:p-3 rounded-2xl border-2 border-brand/30 bg-brand/5 flex items-center justify-between">
                                 <button
                                     type="button"
                                     aria-label={`${label} затвор раньше`}
                                     onClick={() => nudge(edge, -1)}
-                                    className="btn-3d w-10 h-10 bg-white dark:bg-gray-800 border-brand/40 text-brand dark:text-brand-light text-lg focus-visible:ring-brand-light"
+                                    className="btn-3d w-11 h-11 shrink-0 bg-white dark:bg-gray-800 border-brand/40 text-brand dark:text-brand-light text-lg focus-visible:ring-brand-light"
                                 >
                                     ◀
                                 </button>
@@ -310,7 +313,7 @@ const ExposureFrameGame = ({
                                     type="button"
                                     aria-label={`${label} затвор позже`}
                                     onClick={() => nudge(edge, 1)}
-                                    className="btn-3d w-10 h-10 bg-white dark:bg-gray-800 border-brand/40 text-brand dark:text-brand-light text-lg focus-visible:ring-brand-light"
+                                    className="btn-3d w-11 h-11 shrink-0 bg-white dark:bg-gray-800 border-brand/40 text-brand dark:text-brand-light text-lg focus-visible:ring-brand-light"
                                 >
                                     ▶
                                 </button>

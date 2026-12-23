@@ -1,0 +1,70 @@
+{
+  "hero": {
+    "title": "maths through interactive games",
+    "text": "Each game is built around one idea: a limit, a derivative, an integral, the rank of a matrix. A mistake doesn't cost you a life here. The game shows you what went wrong.",
+    "start": "Start for free",
+    "haveAccount": "I have an account",
+    "greeting": "Hi! Shall we solve something?"
+  },
+  "demo": {
+    "title": "Chubzik helps, but doesn't solve it for you",
+    "subtitle": "Try it yourself: type an answer, and if you get stuck, ask for a hint. Chubzik gives you the idea, not the answer.",
+    "task": "Solve the equation 3x + 5 = 20",
+    "check": "Check",
+    "inputLabel": "Your answer: x =",
+    "placeholder": "enter a number",
+    "hintButton": "Hint",
+    "hintProgress": "Hint {{n}} of {{total}}",
+    "noMoreHints": "No more hints — you can take it from here.",
+    "reset": "Start over",
+    "note": "This is a demo: your answer is checked right in the browser, nothing is sent to the server.",
+    "feedback": {
+      "empty": "Type an answer first — even a guess.",
+      "invalid": "Enter a number, such as a fraction or a decimal.",
+      "wrong": "Not quite yet. Put your value in place of x and compare both sides — or take a hint.",
+      "right": "Correct! You solved it yourself — Chubzik is proud of you."
+    },
+    "hints": {
+      "1": "What keeps x from being alone on the left side?",
+      "2": "First remove the term without x: do the same operation to both sides of the equation.",
+      "3": "Now there is a factor in front of x. Which operation, the inverse of multiplication, removes it?"
+    }
+  },
+  "features": {
+    "title": "What's inside",
+    "subtitle": "Three sections that already work",
+    "games": {
+      "title": "25 maths games",
+      "desc": "Equations, the number line, derivatives, integrals, series and linear algebra. The catalogue can be filtered by level: school, university, advanced."
+    },
+    "exam": {
+      "title": "Exam trainer",
+      "desc": "Russian state exam (EGE and OGE) tasks by number, plus a progress map showing which task types you have mastered. Chubzik gives a hint if you get stuck."
+    },
+    "tutors": {
+      "title": "Tutors",
+      "desc": "Find a tutor on the platform. They see your progress, set exercises and schedule lessons."
+    }
+  },
+  "steps": {
+    "title": "How it works",
+    "subtitle": "Three steps",
+    "s1": {
+      "title": "Create an account",
+      "desc": "Sign up and set up your profile for your goals."
+    },
+    "s2": {
+      "title": "Choose your level",
+      "desc": "School, university or advanced: it determines which games you will see."
+    },
+    "s3": {
+      "title": "Play and learn from mistakes",
+      "desc": "After a wrong move, the game shows where the boundary was and why."
+    }
+  },
+  "cta": {
+    "title": "Ready to start?",
+    "text": "Signing up is free, and your progress is saved in your profile",
+    "button": "Sign up"
+  }
+}

@@ -1,5 +1,9 @@
 import os
 
+# Tests always run against the production configuration. Without this the
+# developer's .env (APP_ENV=local) leaked in through load_dotenv and relaxed
+# cookie flags, which made test_auth fail on such machines (QA-001).
+os.environ["APP_ENV"] = "production"
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["SECRET_KEY"] = "test-secret-key-with-at-least-thirty-two-characters"
 
@@ -12,15 +16,24 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.models import Admin, Subject, User
-from app.services import cache
+from app.services import cache, feature_flags, observability
 from main import app
 
 
-engine = create_engine(
-    "sqlite://",
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
+# По умолчанию — SQLite в памяти. TEST_DATABASE_URL=postgresql://… прогоняет те
+# же тесты на настоящем PostgreSQL: SQLite прощает то, на чём Postgres падает
+# (например, DISTINCT по колонке json — у json нет оператора равенства).
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
+IS_SQLITE = not TEST_DATABASE_URL
+
+if IS_SQLITE:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+else:
+    engine = create_engine(TEST_DATABASE_URL)
 
 
 # SQLite не проверяет FK-констрейнты (в т.ч. ON DELETE CASCADE/SET NULL) без
@@ -28,11 +41,14 @@ engine = create_engine(
 # который здесь чинится (R4: DELETE /admin/tasks/{id} падал 500 на
 # Postgres из-за отсутствовавшего ON DELETE, но в тестах на SQLite
 # ничего не отражало проблему).
-@event.listens_for(engine, "connect")
 def _enable_sqlite_foreign_keys(dbapi_connection, _):
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
+
+
+if IS_SQLITE:
+    event.listen(engine, "connect", _enable_sqlite_foreign_keys)
 
 
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -52,6 +68,8 @@ def client():
     # Тесты не поднимают реальный Redis — fakeredis подменяет клиент
     # cache.get_client() так же, как override_get_db подменяет БД.
     cache._client = fakeredis.FakeRedis(decode_responses=True)
+    feature_flags.invalidate()  # кэш флагов на процесс не должен переживать тест
+    observability.reset()  # как и пауза метрик после сбоя Redis
     app.dependency_overrides[get_db] = override_get_db
 
     with TestClient(app) as test_client:
@@ -144,7 +162,6 @@ def subject(db):
 
 
 def authorization_header(admin):
-    from app.auth import create_access_token
+    from app.auth import create_admin_token
 
-    token = create_access_token({"sub": admin.email, "role": "admin"})
-    return {"Authorization": f"Bearer {token}"}
+    return {"Authorization": f"Bearer {create_admin_token(admin)}"}

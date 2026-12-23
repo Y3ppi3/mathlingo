@@ -1,0 +1,113 @@
+{
+  "name": "Chubzik",
+  "regionLabel": "Chubzik assistant",
+  "ask": "Hint",
+  "askMore": "Another hint",
+  "loading": "Chubzik is thinking…",
+  "levelOf": "Hint {{level}} of {{max}}",
+  "noMore": "No more hints. A full worked solution appears after you answer.",
+  "minimize": "Minimise assistant",
+  "expand": "Expand assistant",
+  "proactive": "Offer a hint when I'm stuck",
+  "rateLimited": "That's a lot of hints in a row. Think it over for a couple of minutes and try again.",
+  "error": "Could not get a hint. Please try again.",
+  "offer": {
+    "text": "This one seems stubborn. Would you like a hint?",
+    "yes": "Yes, give me a hint",
+    "no": "No, I'll try myself"
+  },
+  "reactions": {
+    "open": "I'm here. If you need help, press “Hint”.",
+    "incorrect1": "Not quite. Reread the problem and check each step.",
+    "incorrect2": "Not yet. Try again — a mistake helps you see where the boundary is.",
+    "incorrect3": "Still not it. If you like, I can suggest where to start.",
+    "correct": "Well done! You found the correct solution.",
+    "correctAfterHints": "You did it! The hints helped, but you solved it yourself.",
+    "session_one": "Great work! You solved {{count}} exercise this session.",
+    "session_other": "Great work! You solved {{count}} exercises this session."
+  },
+  "hints": {
+    "arithmetic": {
+      "l1_generic": "The expression has both addition and multiplication. Remember the order in which operations are performed.",
+      "l2": "Multiplication comes before addition. Start with the product {{b}} · {{c}}.",
+      "l2_generic": "Multiplication and division are performed before addition and subtraction.",
+      "l3": "Calculate {{b}} · {{c}}, then add the result to {{a}}.",
+      "l3_generic": "First find the product, then do the addition.",
+      "l4_example": "A similar example with different numbers: {{ea}} + {{eb}} · {{ec}}. First {{eb}} · {{ec}} = {{eprod}}, then {{ea}} + {{eprod}} = {{eresult}}. Now try the same with your numbers.",
+      "l4_generic": "Multiplication binds numbers more tightly than addition, so it is done first."
+    },
+    "linear_equation": {
+      "l1_generic": "Think about which operation would help you get x on its own on one side of the equation.",
+      "l2": "{{a}} was subtracted from x. Which operation undoes subtraction?",
+      "l2_generic": "To get rid of the number next to x, apply the inverse operation to both sides of the equation.",
+      "l3": "Add {{a}} to both sides of the equation x − {{a}} = {{b}}: only x will remain on the left.",
+      "l3_generic": "Do the same operation to both sides: the equation stays balanced and x is left on its own.",
+      "l4_example": "A similar example with different numbers: y − {{ea}} = {{eb}}. Add {{ea}} to both sides: y = {{eb}} + {{ea}} = {{eresult}}.",
+      "l4_generic": "An equation is like a balance scale: whatever you do to one side, do to the other."
+    },
+    "percent": {
+      "l1_generic": "A percentage is one hundredth of a number. Try writing the percentage as a fraction or a decimal.",
+      "l2": "{{percent}}% means {{percent}}/100. Find how many roubles the price went down by.",
+      "l2_generic": "First find the size of the discount in roubles, then take it into account in the price.",
+      "l3": "Find {{percent}}% of {{price}}: that is the discount. Then subtract the discount from {{price}}.",
+      "l3_generic": "The price after the discount equals the old price minus the discount.",
+      "l4_example": "A similar example with different numbers: an item costing {{eprice}} roubles is reduced by {{epercent}}%. Discount: {{eprice}} · {{epercent}}/100 = {{epart}}. New price: {{eprice}} − {{epart}} = {{eresult}}.",
+      "l4_generic": "If a price drops by p%, the new price is (100 − p)% of the old one."
+    },
+    "fractions": {
+      "l1_generic": "Can these fractions be added directly, or do they need a common denominator?",
+      "l2": "Compare the denominators {{n}} and {{m}}. If they are equal, you only add the numerators.",
+      "l2_generic": "Fractions are added when they have the same denominator.",
+      "l3": "The denominators are the same: add the numerators {{a}} and {{b}} and keep the denominator {{n}}. Then check whether the fraction can be simplified.",
+      "l3_unlike": "Find a number that both {{n}} and {{m}} divide into, and rewrite both fractions with that denominator.",
+      "l3_generic": "Rewrite the fractions with a common denominator, add the numerators and simplify the result if you can.",
+      "l4_example": "A similar example with different numbers: {{ea}}/{{en}} + {{eb}}/{{en}} = {{esum}}/{{en}}. The denominator stays the same; only the numerators are added.",
+      "l4_generic": "Imagine a pizza cut into equal slices: you can only add slices together if they are the same size."
+    },
+    "rectangle_area": {
+      "l1_generic": "Area tells you how many unit squares fit inside a shape.",
+      "l2": "The area of a rectangle is the product of its sides. Here the sides are {{a}} and {{b}}.",
+      "l2_generic": "The area of a rectangle equals its length times its width.",
+      "l3_generic": "Multiply the lengths of two adjacent sides.",
+      "l4_example": "A similar example with different numbers: a {{ea}} by {{eb}} rectangle is made of {{ea}} rows of {{eb}} squares, {{eresult}} squares in total.",
+      "l4_generic": "Split the rectangle into rows of equal squares and count how many there are in total."
+    },
+    "probability": {
+      "l1_generic": "Probability is the share of favourable outcomes among all equally likely outcomes.",
+      "l2": "Number of tosses: {{n}}. The tosses are independent, so the probabilities of the individual tosses are multiplied.",
+      "l2_generic": "If events are independent, the probability that all of them happen is the product of their probabilities.",
+      "l3": "The probability of heads in one toss is 1/2. Multiply it by itself as many times as there are tosses ({{n}}).",
+      "l3_generic": "Find the probability for a single toss and think about how to combine independent tosses.",
+      "l4_example": "A similar example: a die has {{esides}} faces, so the probability of rolling a six is 1/{{esides}}.",
+      "l4_generic": "List all possible outcomes and count what share of them are favourable."
+    },
+    "derivative": {
+      "l1_generic": "The derivative shows how fast a function changes. Remember how to differentiate a power.",
+      "l2_generic": "Use the rule (xⁿ)′ = n·xⁿ⁻¹ and the fact that the derivative of a sum is the sum of the derivatives.",
+      "l3": "First find the formula for f′(x), then substitute x = {{x0}}.",
+      "l3_generic": "Find f′(x), then substitute the required value of x.",
+      "l4_example": "A similar example with a different function: for f(x) = {{ea}}x³ the derivative is f′(x) = {{eda}}x². At x = {{ex0}} we get {{eda}} · {{ex0}}² = {{eresult}}.",
+      "l4_generic": "The derivative at a point is the slope of the tangent to the graph at that point."
+    },
+    "general": {
+      "l1": "Read the problem again and write down what is given and what you need to find.",
+      "l1_topic": "The topic is “{{topic}}”. Recall the key definition or rule for this topic.",
+      "l2": "Think about which rule or formula connects the known quantities with the unknown one.",
+      "l3": "Try taking the first step and check it on a simple example.",
+      "l4": "If you're stuck, break the problem into smaller parts and solve them one at a time."
+    }
+  },
+  "restricted": {
+    "title": "This is a knowledge check",
+    "text": "Chubzik doesn’t give hints here: the result should show what you know on your own. Hints are back in the trainer."
+  },
+  "cancel": "Stop waiting",
+  "ai": {
+    "label": "Chubzik explains:",
+    "test": "test answer",
+    "limit": "Detailed explanations are used up for today — step hints work as usual.",
+    "unavailable": "A detailed explanation is not available right now — here is a step hint.",
+    "filtered": "The detailed explanation did not pass the check — here is a step hint."
+  },
+  "off": "Hints are turned off right now. Give it a try on your own — you can do it!"
+}

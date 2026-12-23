@@ -1,32 +1,23 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
   <meta charset="UTF-8" />
+  <!-- Чубзик V2 (scripts/export-brand.tsx, scripts/render-icons.cjs).
+       SVG-иконку для вошедшего ученика подменяет DynamicFavicon
+       (features/mascot) — по палитре и стилю из «Мой Чубзик». -->
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#3DD5C7" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="csrf-token" content="{{ csrf_token }}">
-  <title>MathLingo - Лучший в мире способ учить математику</title>
-  <!-- Nunito — округлый дружелюбный шрифт (редизайн в духе Duolingo). -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
-  <script>
-    (function() {
-      var savedTheme = localStorage.getItem('theme');
-      // ИСПРАВЛЕНО: .dark класс = светлая тема (соглашение проекта)
-      if (savedTheme === 'light') {
-        document.documentElement.classList.add('dark');
-      } else if (savedTheme === 'dark') {
-        document.documentElement.classList.remove('dark');
-      } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        // Системная тёмная тема — убираем .dark, чтобы base-стили (тёмные) работали
-        document.documentElement.classList.remove('dark');
-      } else {
-        // Системная светлая тема — добавляем .dark
-        document.documentElement.classList.add('dark');
-      }
-    })();
-  </script>
+  <meta name="description" content="MathLingo — интерактивные игры по математике: от школьных уравнений до пределов, интегралов, рядов и линейной алгебры." />
+  <title>MathLingo — математика в интерактивных играх</title>
+  <!-- Nunito с Google Fonts подключается только после согласия на внешние
+       шрифты (COOKIE_CONSENT.md): consent-init.js — для вернувшихся
+       пользователей, src/features/cookies — после выбора в баннере. -->
+  <script src="/theme-init.js"></script>
+  <script src="/consent-init.js"></script>
 </head>
 <body>
 <div id="root"></div>

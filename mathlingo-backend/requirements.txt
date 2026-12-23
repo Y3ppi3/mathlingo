@@ -11,10 +11,18 @@ alembic==1.19.1
 pydantic==2.13.4
 python-dotenv==1.2.2
 passlib[bcrypt]==1.7.4
-pyjwt==2.13.0
+argon2-cffi==25.1.0
+pyjwt==2.15.1
 bcrypt==4.1.2
 pydantic[email]==2.13.4
-python-jose[cryptography]==3.5.0
 python-multipart==0.0.32
 bleach==6.4.0
 redis==8.1.0
+# AI Gateway (app/ai): HTTP-клиент для провайдеров LLM и шифрование секретов
+# (AES-GCM). certifi — корневые сертификаты для проверки TLS (тянет httpx,
+# закреплён явно, потому что используется напрямую для CA GigaChat).
+httpx==0.29.0
+cryptography==51.0.1
+certifi==2026.11.20
+# MFA сотрудников (docs/ADMIN_MFA.md): TOTP по RFC 6238, MIT, без зависимостей.
+pyotp==2.9.0

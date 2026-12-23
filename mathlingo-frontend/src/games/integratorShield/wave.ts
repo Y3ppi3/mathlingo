@@ -80,6 +80,13 @@ export const hitAt = (wave: WaveSpec, minute: number): Hit | undefined =>
  * теряется), потом удар. Пробой не останавливает волну — щит просто обнуляется,
  * и дальше всё считается честно.
  */
+/**
+ * Порядок внутри минуты — заряд, потом урон (см. simulate). Фраза общая для
+ * вводной, игрового поля и проводки первого хода, чтобы они не расходились.
+ */
+export const CHARGE_RULE =
+    'Заряд минуты удара успевает до урона: удар гасят все плитки до его минуты включительно.';
+
 export const simulate = (wave: WaveSpec, tiles: readonly number[]): WaveOutcome => {
     const chargedAt = [0];
     const storedAt = [0];

@@ -16,6 +16,13 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
+    # Готовность принимать соединения, а не просто запущенный контейнер:
+    # от неё зависит сервис migrate.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mathlingo_user -d mathlingo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   redis:
     image: redis:7-alpine
@@ -31,20 +38,84 @@ services:
     build: .
     container_name: mathlingo-backend
     depends_on:
-      - db
-      - redis
-    environment:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      migrate:
+        condition: service_completed_successfully
+    environment: &backend-env
       DATABASE_URL: postgresql://mathlingo_user:test123@db/mathlingo
       REDIS_URL: redis://redis:6379/0
       # Локальный режим: кука без Secure + CORS для LAN-подсетей, чтобы
       # заходить с телефона по http://<IP>:5173. В production НЕ задавать
       # (по умолчанию APP_ENV=production, кука Secure/strict).
       APP_ENV: local
+      # Письма: сброс пароля и приглашения (docs/ROLES.md). Без SMTP_HOST не отправляются.
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5173}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_SECURITY: ${SMTP_SECURITY:-}
+      # ИИ-провайдеры (docs/AI_GATEWAY.md). Без AI_SECRETS_KEYS ключи в админке не добавить.
+      AI_SECRETS_KEYS: ${AI_SECRETS_KEYS:-}
+      AI_ALLOWED_CUSTOM_HOSTS: ${AI_ALLOWED_CUSTOM_HOSTS:-}
+      AI_GIGACHAT_CA_BUNDLE: ${AI_GIGACHAT_CA_BUNDLE:-}
     ports:
       - "8000:8000"
     volumes:
       - .:/app
     command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  # Миграции — отдельный одноразовый шаг перед backend и worker
+  # (docs/AI_CONTENT_STUDIO.md, «Воркер и миграции»). Раньше схему накатывали
+  # вручную, а воркер стартовал сразу после контейнера БД — с новым кодом на
+  # старой схеме (инцидент «column ai_generation_items.cancel_requested does
+  # not exist»). Повторный запуск безопасен: alembic применяет только недостающее.
+  # После git pull с новыми миграциями, не перезапуская всё:
+  #     docker compose run --rm migrate && docker compose restart worker
+  migrate:
+    build: .
+    environment: *backend-env
+    volumes:
+      - .:/app
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  # Фоновый воркер Content Studio (docs/AI_CONTENT_STUDIO.md). Без портов.
+  # Стартует после успешных миграций; сам дополнительно сверяет ревизию БД с
+  # кодом и не берёт задания, пока схема несовместима (app/worker.py).
+  # Код примонтирован, но перезагрузки нет — после правок воркера:
+  #     docker compose restart worker
+  worker:
+    build: .
+    container_name: mathlingo-worker
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      migrate:
+        condition: service_completed_successfully
+    environment: *backend-env
+    volumes:
+      - .:/app
+    command: ["python", "-m", "app.worker"]
+    # healthy — воркер готов обрабатывать очередь (state=ready в Redis), а не
+    # просто запущен: ожидание БД или миграций даёт unhealthy.
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.worker", "--health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    stop_grace_period: 330s
+    restart: unless-stopped
 
 volumes:
   postgres_data:

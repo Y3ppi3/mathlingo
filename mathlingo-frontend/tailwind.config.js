@@ -10,10 +10,14 @@ export default {
       colors: {
         // Идентичность MathLingo — фирменный indigo/violet-градиент.
         brand: {
-          DEFAULT: '#6366F1', // indigo-500
-          light: '#818CF8',   // indigo-400
-          dark: '#4F46E5',    // indigo-600 (hover)
-          deep: '#4338CA',    // indigo-700 (нижняя «губа» 3D-кнопки)
+          // Чуть темнее indigo-500 (#6366F1): белый текст на нём давал 4.46:1,
+          // ниже порога WCAG AA 4.5:1 для обычного текста (UI-04, a11y).
+          // Акцент — CSS-переменная (src/appearance, docs/APPEARANCE.md); без
+          // data-accent на <html> значения те же, что раньше: #5D5FEF, #4F46E5, #4338CA.
+          DEFAULT: 'rgb(var(--ml-brand, 93 95 239) / <alpha-value>)',
+          light: 'rgb(var(--ml-brand-light, 129 140 248) / <alpha-value>)',   // indigo-400 (#818CF8) — светлый вариант акцента для тёмной схемы
+          dark: 'rgb(var(--ml-brand-dark, 79 70 229) / <alpha-value>)',    // indigo-600 (hover)
+          deep: 'rgb(var(--ml-brand-deep, 67 56 202) / <alpha-value>)',    // indigo-700 (нижняя «губа» 3D-кнопки)
           accent: '#8B5CF6',  // violet-500
         },
         // Палитра в духе Duolingo (тёплая, дружелюбная, «игровая»). Берём

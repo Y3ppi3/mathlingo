@@ -1,6 +1,9 @@
 // Updated adminApi.ts with improved error handling
 import axios, { AxiosError } from "axios";
 import { API_BASE } from "../config/apiBase";
+import { installCsrf } from "./csrf";
+import { clearAdminSession } from "../utils/adminSession";
+import { isMfaEnrollmentRequired, isReauthRequired, requestReauth } from '../features/adminAuth/reauth';
 
 const ACCOUNT_DEACTIVATED_DETAIL = "Аккаунт деактивирован";
 
@@ -16,17 +19,12 @@ export const adminApi = axios.create({
     withCredentials: true,
 });
 
-// Add token to requests
-adminApi.interceptors.request.use((config) => {
-    const token = localStorage.getItem('adminToken');
-    if (token) {
-        config.headers['Authorization'] = `Bearer ${token}`;
-    }
-    return config;
-}, (error) => {
-    console.error("Request error:", error);
-    return Promise.reject(error);
-});
+// Сессия администратора — httpOnly-кука admin_token (выставляет /admin/login).
+// Токен больше не лежит в localStorage и не подставляется в Authorization:
+// любой XSS мог его прочитать и унести (SEC-004). CSRF-заголовок добавляет
+// общий модуль; ставится ДО интерцептора ниже, который превращает ошибки
+// в обычные ответы, — повтор после протухшего CSRF-токена должен увидеть 403.
+installCsrf(adminApi);
 
 // Add response interceptor for better error handling
 adminApi.interceptors.response.use(
@@ -47,8 +45,36 @@ adminApi.interceptors.response.use(
             error.response.data?.detail === ACCOUNT_DEACTIVATED_DETAIL &&
             window.location.pathname !== '/account-deactivated'
         ) {
-            localStorage.removeItem('adminToken');
+            clearAdminSession();
             window.location.href = '/account-deactivated';
+            return Promise.reject(error);
+        }
+
+        // Сессия истекла или отозвана: подсказки UI больше не соответствуют
+        // действительности — на страницу входа.
+        if (
+            error.response?.status === 401 &&
+            window.location.pathname.startsWith('/admin') &&
+            window.location.pathname !== '/admin/login'
+        ) {
+            clearAdminSession();
+            window.location.href = '/admin/login';
+            return Promise.reject(error);
+        }
+
+        // Чувствительное действие, а вход был давно: просим подтвердить вход
+        // (пароль и код MFA) и повторяем запрос один раз (docs/ADMIN_MFA.md).
+        if (error.response?.status === 403 && isReauthRequired(error.response.data) && error.config && !(error.config as { _reauthRetry?: boolean })._reauthRetry) {
+            return requestReauth().then((ok) => {
+                if (!ok) return Promise.resolve(error.response);
+                (error.config as { _reauthRetry?: boolean })._reauthRetry = true;
+                return adminApi.request(error.config);
+            });
+        }
+        // Для роли обязательна MFA, а она не включена — на страницу настройки.
+        if (error.response?.status === 403 && isMfaEnrollmentRequired(error.response.data)
+            && window.location.pathname !== '/admin/security') {
+            window.location.href = '/admin/security';
             return Promise.reject(error);
         }
 
@@ -60,6 +86,32 @@ adminApi.interceptors.response.use(
         return Promise.reject(error);
     }
 );
+
+/**
+ * Ответ 4xx/5xx — ошибка. Перехватчик выше по историческим причинам превращает
+ * ошибки с телом в обычные ответы (на это рассчитывают старые функции этого
+ * файла), поэтому новые API-модули (aiAdminApi, learningAdminApi) разворачивают
+ * ответ через unwrap: так catch и errorText()/errorCode() видят ошибку, а не
+ * принимают тело `{detail}` за данные.
+ */
+export class AdminApiError extends Error {
+    response: { status: number; data: unknown };
+    constructor(status: number, data: unknown) {
+        const detail = (data as { detail?: unknown } | null)?.detail;
+        const msg = typeof detail === 'string' ? detail
+            : detail && typeof detail === 'object' && typeof (detail as { message?: unknown }).message === 'string'
+                ? (detail as { message: string }).message : `HTTP ${status}`;
+        super(msg);
+        this.name = 'AdminApiError';
+        this.response = { status, data };
+    }
+}
+
+export const unwrap = async <T,>(p: Promise<{ data: T; status?: number }>): Promise<T> => {
+    const r = await p;
+    if (typeof r.status === 'number' && r.status >= 400) throw new AdminApiError(r.status, r.data);
+    return r.data;
+};
 
 // Data interfaces
 export type TaskLevel = 'basic' | 'standard' | 'advanced';
@@ -543,8 +595,14 @@ export interface PromptTemplate {
 export interface AIGenerationItem {
     id: number;
     index_in_order: number;
-    status: 'pending' | 'ready' | 'failed_generation' | 'failed_validation' | 'failed_answer_check';
+    status: 'pending' | 'processing' | 'ready' | 'failed_generation' | 'failed_validation' | 'failed_answer_check' | 'failed_duplicate' | 'cancelled';
     failure_reason?: string | null;
+    attempts?: number;
+    cancel_requested?: boolean;
+    started_at?: string | null;
+    finished_at?: string | null;
+    duplicate_check_result?: Record<string, unknown> | null;
+    generation_meta?: { model?: string; provider?: string; input_tokens?: number | null; output_tokens?: number | null; cost?: string | null; currency?: string | null; is_test?: boolean } | null;
     draft_json?: Record<string, unknown> | null;
     validation_result?: Record<string, unknown> | null;
     sanitization_result?: Record<string, unknown> | null;
@@ -562,8 +620,10 @@ export interface AIGenerationOrder {
     count: number;
     prompt_template_id: number;
     model_version: string;
-    status: 'queued' | 'processing' | 'completed' | 'failed';
+    status: 'queued' | 'processing' | 'completed' | 'failed' | 'cancelled';
     created_at: string;
+    provider?: 'mock' | 'gateway';
+    finished_at?: string | null;
 }
 
 export interface AIGenerationOrderDetail extends AIGenerationOrder {
@@ -597,10 +657,28 @@ export const createAiOrder = async (data: {
     task_type: TaskAnswerType;
     count: number;
     prompt_template_id: number;
+    provider?: 'mock' | 'gateway';
+    idempotency_key?: string;
+    instructions?: string;
 }): Promise<AIGenerationOrderDetail> => {
     const response = await adminApi.post('/admin/ai/orders', data);
     return response.data;
 };
+
+export const retryAiItem = async (orderId: number, itemId: number): Promise<AIGenerationOrderDetail> => {
+    const response = await adminApi.post(`/admin/ai/orders/${orderId}/items/${itemId}/retry`);
+    return response.data;
+};
+
+/** Итог отмены: cancelled — снято из очереди сразу; cancel_requested — воркер
+ *  остановится при ближайшей проверке (уже отправленный запрос не прерывается). */
+export interface AICancelResult { cancelled: number; cancel_requested: number; quota_refunded: number }
+
+export const cancelAiItem = async (orderId: number, itemId: number): Promise<AICancelResult> =>
+    (await adminApi.post(`/admin/ai/orders/${orderId}/items/${itemId}/cancel`)).data;
+
+export const cancelAiOrder = async (orderId: number): Promise<AICancelResult> =>
+    (await adminApi.post(`/admin/ai/orders/${orderId}/cancel`)).data;
 
 // Квоты (R2 task 6)
 export interface AIQuota {

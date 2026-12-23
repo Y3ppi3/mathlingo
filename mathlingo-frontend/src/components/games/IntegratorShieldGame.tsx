@@ -10,12 +10,13 @@
 //
 // Вся математика — в чистом src/games/integratorShield. Компонент не ходит в API.
 import { useEffect, useRef, useState } from 'react';
-import { hitAt, type Wave } from '../../games/integratorShield/wave';
+import { useRulesDialog } from '../../hooks/useRulesDialog';
+import { CHARGE_RULE, hitAt, type Wave } from '../../games/integratorShield/wave';
 import {
     createRun, outcomeOf, reveal, starsForRun, survivedUntil, tilesUsed, toggleCell,
     type ShieldRun,
 } from '../../games/integratorShield/engine';
-import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote, IntroActions } from './GameGuideParts';
 
 export interface ShieldRunResult {
     stars: 1 | 2 | 3;
@@ -55,6 +56,7 @@ const IntegratorShieldGame = ({
 }: IntegratorShieldGameProps) => {
     const [run, setRun] = useState<ShieldRun>(() => createRun(level));
     const [showIntro, setShowIntro] = useState(!introSeenThisSession);
+    const rulesRef = useRulesDialog(showIntro, () => dismissIntro(), { modal: false });
     const [playhead, setPlayhead] = useState<number | null>(null);
 
     const startRef = useRef<number>(Date.now());
@@ -133,7 +135,7 @@ const IntegratorShieldGame = ({
     // — Вводный экран —
     if (showIntro) {
         return (
-            <div className="card-soft p-6 sm:p-8">
+            <div ref={rulesRef} role="region" aria-label="Как играть" tabIndex={-1} data-rules-root className="card-soft p-6 sm:p-8 focus:outline-none">
                 <div className="brand-icon-badge mb-4">🛡️</div>
                 <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white">Щит интегратора</h2>
                 <p className="mt-2 text-gray-600 dark:text-gray-300">
@@ -147,8 +149,11 @@ const IntegratorShieldGame = ({
                         Всё правило целиком
                     </div>
                     <p className="mt-1 font-bold text-gray-800 dark:text-gray-100">
-                        Запас к минуте — это все плитки слева от неё минус уже поглощённый
-                        урон.
+                        Запас к минуте — это все плитки до неё включительно минус уже
+                        поглощённый урон.
+                    </p>
+                    <p className="mt-1 text-sm font-bold text-gray-800 dark:text-gray-100">
+                        ⚡ {CHARGE_RULE}
                     </p>
                     <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
                         Площадь под графиком зарядки и есть накопленная энергия: важно не
@@ -190,13 +195,15 @@ const IntegratorShieldGame = ({
 
                 <TeachesNote gameId="integrator_shield" />
 
-                <button
-                    type="button"
-                    onClick={dismissIntro}
-                    className="btn-3d mt-6 w-full bg-macaw hover:brightness-105 border-macaw-shade text-white focus-visible:ring-macaw-light"
-                >
-                    Понятно, к щиту
-                </button>
+                <IntroActions>
+                    <button
+                        type="button"
+                        onClick={dismissIntro}
+                        className="btn-3d h-11 w-full bg-macaw hover:brightness-105 border-macaw-shade text-white focus-visible:ring-macaw-light"
+                    >
+                        Понятно, к щиту
+                    </button>
+                </IntroActions>
             </div>
         );
     }
@@ -204,7 +211,7 @@ const IntegratorShieldGame = ({
     // Ширина колонки фиксированная, а не 1fr: иначе на короткой волне клетки
     // растягиваются в широкие полосы и перестают читаться как плитки.
     const columns = {
-        gridTemplateColumns: `repeat(${level.minutes}, 2.5rem)`,
+        gridTemplateColumns: `repeat(${level.minutes}, 2.75rem)`,
         justifyContent: 'center' as const,
     };
     const rows = Array.from({ length: level.perMinute }, (_, i) => level.perMinute - i);
@@ -223,7 +230,7 @@ const IntegratorShieldGame = ({
                     onClick={() => setShowIntro(true)}
                     aria-label="Как играть"
                     title="Как играть"
-                    className="w-8 h-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
+                    className="h-11 w-11 sm:h-8 sm:w-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
                 >
                     ?
                 </button>
@@ -263,7 +270,7 @@ const IntegratorShieldGame = ({
                                         aria-pressed={filled}
                                         aria-label={`Минута ${minute}: поставить ${cellLevel}`}
                                         onClick={() => handleCell(minute, cellLevel)}
-                                        className={`h-9 rounded-lg border-2 transition-colors disabled:cursor-default ${
+                                        className={`h-11 rounded-lg border-2 transition-colors disabled:cursor-default ${
                                             filled
                                                 ? 'border-macaw-shade bg-macaw'
                                                 : 'border-gray-200 dark:border-gray-700 bg-transparent'
@@ -330,9 +337,14 @@ const IntegratorShieldGame = ({
                         })}
                     </div>
                     <div className="mt-1 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
-                        запас в накопителе по минутам
+                        запас в накопителе по минутам · под ударом: с зарядом минуты → после удара
                     </div>
                 </div>
+                {/* Та же фраза, что во вводной: порядок «заряд → урон» внутри минуты
+                    иначе неочевиден — по сетке кажется, что успевают только плитки левее. */}
+                <p data-testid="shield-charge-rule" className="mt-2 text-xs font-bold text-gray-600 dark:text-gray-300">
+                    ⚡ {CHARGE_RULE}
+                </p>
 
                 {/* — Счётчики — */}
                 <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t-2 border-gray-100 dark:border-gray-700 pt-3">
@@ -359,7 +371,7 @@ const IntegratorShieldGame = ({
                 <button
                     type="button"
                     onClick={handleLaunch}
-                    className="btn-3d w-full bg-macaw hover:brightness-105 border-macaw-shade text-white focus-visible:ring-macaw-light"
+                    className="btn-3d h-11 w-full bg-macaw hover:brightness-105 border-macaw-shade text-white focus-visible:ring-macaw-light"
                 >
                     Пустить волну ▶
                 </button>

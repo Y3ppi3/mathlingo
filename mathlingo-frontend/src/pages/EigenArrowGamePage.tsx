@@ -23,12 +23,14 @@ import EigenFateGame from '../components/games/EigenFateGame';
 import { EIGEN_ARROW_LEVELS } from '../games/eigenArrow/levels';
 import { EIGEN_FATE_LEVELS } from '../games/eigenArrow/fateLevels';
 import { useGameLevels } from '../hooks/useGameLevels';
+import { goToCatalog } from '../utils/catalogReturn';
 
 // Сквозной список: индекс активного уровня один на оба режима, поэтому
 // «следующий уровень» перетекает из «Прицела» в «Приговор» без развилок.
 // Хук работает с ним как с обычным списком — ему нужен только level_id.
 const AIM_COUNT = EIGEN_ARROW_LEVELS.length;
 const ALL_LEVELS = [...EIGEN_ARROW_LEVELS, ...EIGEN_FATE_LEVELS];
+const AIM_IDS = new Set(EIGEN_ARROW_LEVELS.map((l) => l.level_id));
 
 const EigenArrowGamePage = () => {
     const navigate = useNavigate();
@@ -37,8 +39,12 @@ const EigenArrowGamePage = () => {
     // всех внутренних игр, см. hooks/useGameLevels.
     const {
         progress, activeIndex, hasNextLevel,
-        startLevel, finishLevel, exitLevel, nextLevel, track,
-    } = useGameLevels('eigen_arrow', ALL_LEVELS);
+        startLevel, beginLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('eigen_arrow', ALL_LEVELS, {
+        // Перед «Осью роста» — пробное умножение: заход открывается на поле.
+        // Режим «Судьба» примера не имеет и стартует как раньше.
+        deferStart: (level) => AIM_IDS.has(level.level_id),
+    });
 
     const handleTick = () => track('move_made', { op: 'tick' });
 
@@ -72,6 +78,7 @@ const EigenArrowGamePage = () => {
             <div className="max-w-3xl mx-auto px-4 py-10 mt-16">
                 {aimLevel ? (
                     <EigenArrowGame
+                        onBoardReady={beginLevel}
                         key={aimLevel.level_id}
                         level={aimLevel}
                         bestStars={progress[aimLevel.level_id]?.best_stars}
@@ -97,7 +104,7 @@ const EigenArrowGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => navigate('/games')}
+                            onClick={() => goToCatalog(navigate)}
                             className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
                         >
                             ← Ко всем играм

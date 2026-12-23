@@ -1,14 +1,24 @@
 import json
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from datetime import datetime
-from typing import Any, Dict, List, Literal, Optional
+from typing import Annotated, Any, Dict, List, Literal, Optional, Union
 
 # Каталог игр — источник допустимых game_id (см. GameId ниже). Модуль ничего
 # не импортирует, поэтому цикла здесь нет.
 from app.services.game_catalog import catalog_ids
 
 AdminRole = Literal["superadmin", "content_manager", "teacher"]
+
+# Password bounds (SEC-008). The maximum only stops multi-megabyte inputs from
+# being hashed; Argon2id does not truncate, so long passphrases work in full.
+PASSWORD_MIN = 8
+PASSWORD_MAX = 1024
+NewPassword = Annotated[str, Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)]
+# Login accepts whatever was set earlier (old accounts may predate the minimum)
+# but still bounds the size of what gets hashed.
+LoginPassword = Annotated[str, Field(min_length=1, max_length=PASSWORD_MAX)]
+Username = Annotated[str, Field(min_length=2, max_length=50, pattern=r"^[^\x00-\x1f<>]+$")]
 
 
 # Схемы для администратора
@@ -17,16 +27,22 @@ class AdminBase(BaseModel):
     email: EmailStr
 
 
-class AdminCreate(AdminBase):
-    password: str
+class AdminCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: Username
+    email: EmailStr
+    password: NewPassword
     # Игнорируется при бутстрапе первого админа (тот всегда становится
     # superadmin). После бутстрапа обязателен — см. register_admin().
     role: Optional[AdminRole] = None
 
 
 class AdminLogin(BaseModel):
-    email: str
-    password: str
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(max_length=320)
+    password: LoginPassword
 
 
 class AdminResponse(AdminBase):
@@ -34,7 +50,6 @@ class AdminResponse(AdminBase):
     role: AdminRole
     is_active: bool
     created_at: datetime
-    token: str
 
     class Config:
         from_attributes = True
@@ -47,6 +62,7 @@ class AdminAccountResponse(AdminBase):
     role: AdminRole
     is_active: bool
     created_at: datetime
+    appearance: Optional[dict] = None
 
     class Config:
         from_attributes = True
@@ -75,8 +91,10 @@ class UserBase(BaseModel):
 
 
 class UserLogin(BaseModel):
-    email: str
-    password: str
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(max_length=320)
+    password: LoginPassword
     # "Запомнить меня" (R4) — влияет на срок жизни cookie/JWT, см.
     # app/routes/users.py login_user.
     remember_me: bool = False
@@ -90,8 +108,15 @@ class UserLoginResponse(BaseModel):
 
 
 # Схема для создания пользователя (входные данные)
-class UserCreate(UserBase):
-    password: str
+class UserCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: Username
+    email: EmailStr
+    password: NewPassword
+    # Самостоятельно можно выбрать только эти две роли; представителя вуза
+    # назначает сотрудник.
+    role: Literal["student", "teacher"] = "student"
 
 
 # Схема для ответа пользователю (без пароля)
@@ -120,8 +145,9 @@ class PasswordResetRequest(BaseModel):
 
 
 class PasswordResetConfirm(BaseModel):
-    token: str
-    new_password: str
+    token: str = Field(min_length=1, max_length=256)
+    # Length is checked in the route to keep its specific error message.
+    new_password: str = Field(max_length=PASSWORD_MAX)
 
 
 class UserRegisterResponse(UserResponse):
@@ -330,8 +356,9 @@ class LevelOverrideRequest(BaseModel):
 
 # Схемы AI-конвейера (R2 task 5)
 TaskType = Literal["single_answer", "multiple_choice"]
-AIOrderStatus = Literal["queued", "processing", "completed", "failed"]
-AIItemStatus = Literal["pending", "ready", "failed_generation", "failed_validation", "failed_answer_check"]
+AIOrderStatus = Literal["queued", "processing", "completed", "failed", "cancelled"]
+AIItemStatus = Literal["pending", "processing", "ready", "failed_generation", "failed_validation",
+                       "failed_answer_check", "failed_duplicate", "cancelled"]
 
 
 class PromptTemplateCreate(BaseModel):
@@ -361,6 +388,11 @@ class AIGenerationOrderCreate(BaseModel):
     count: int
     constraints: Optional[Dict[str, Any]] = None
     prompt_template_id: int
+    # Content Studio: "gateway" — через AI-шлюз в фоновой очереди; "mock" —
+    # прежний синхронный тестовый генератор.
+    provider: Literal["mock", "gateway"] = "mock"
+    idempotency_key: Optional[str] = Field(None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9\-_]+$")
+    instructions: Optional[str] = Field(None, max_length=1000)
 
 
 class AIGenerationItemResponse(BaseModel):
@@ -373,6 +405,12 @@ class AIGenerationItemResponse(BaseModel):
     sanitization_result: Optional[Dict[str, Any]] = None
     deterministic_check_result: Optional[Dict[str, Any]] = None
     ai_critic_result: Optional[Dict[str, Any]] = None
+    duplicate_check_result: Optional[Dict[str, Any]] = None
+    generation_meta: Optional[Dict[str, Any]] = None
+    attempts: int = 0
+    cancel_requested: bool = False
+    started_at: Optional[datetime] = None
+    finished_at: Optional[datetime] = None
     task_id: Optional[int] = None
 
     class Config:
@@ -392,6 +430,8 @@ class AIGenerationOrderResponse(BaseModel):
     requested_by_admin_id: Optional[int] = None
     status: AIOrderStatus
     created_at: datetime
+    provider: str = "mock"
+    finished_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
@@ -515,6 +555,8 @@ class GameScenarioResponse(BaseModel):
     published_at: Optional[datetime] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
+    # Встроенный сценарий (контент по умолчанию), см. app/services/builtin_scenarios.py.
+    builtin_key: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -542,10 +584,13 @@ class GameAttemptSubmissionRequest(BaseModel):
     score: int
     max_score: int
     time_spent_ms: Optional[int] = None
+    assignment_id: Optional[int] = Field(default=None, ge=1)
+    stage_key: Optional[str] = Field(default=None, max_length=64)
 
 
 class GameAttemptSubmissionResponse(BaseModel):
     is_correct: bool
+    assignment: Optional[dict] = None
 
 
 # Финальный dashboard (R3 task 7) — см. app/services/dashboard.py.
@@ -858,6 +903,10 @@ class GameProgressUpsertRequest(BaseModel):
     # Ходы (игра A) / итерации (игра B), меньше = лучше. None допустимо, если
     # уровень «пройден», но метрика неприменима.
     metric: Optional[int] = Field(default=None, ge=0)
+    # Игра открыта из назначения (docs/LEARNING_ARCHITECTURE.md): результат
+    # засчитывается в это назначение. Без него — самостоятельная практика.
+    assignment_id: Optional[int] = Field(default=None, ge=1)
+    stage_key: Optional[str] = Field(default=None, max_length=64)
 
 
 class GameProgressResponse(BaseModel):
@@ -866,6 +915,8 @@ class GameProgressResponse(BaseModel):
     best_stars: int
     best_metric: Optional[int] = None
     completed_at: Optional[datetime] = None
+    # Итог записи в назначение (если assignment_id передан): {"recorded": bool, ...}.
+    assignment: Optional[dict] = None
 
     class Config:
         from_attributes = True
@@ -1124,6 +1175,59 @@ class ExamAttemptRequest(BaseModel):
     task_id: int
     answer: str
     time_spent_ms: Optional[int] = Field(default=None, ge=0)
+    # Сколько подсказок Чубзика ученик открыл до ответа (Attempt.hints_used).
+    # Только статистика качества контента; на результат и очки не влияет.
+    hints_used: int = Field(default=0, ge=0, le=20)
+
+
+class ExamHintRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    level: int = Field(ge=1, le=4)
+    # Чубзик 3.0: контекст для AI-пояснения. Свободного текста ученика нет —
+    # только последний ответ (фильтруется до цифр/знаков, ≤60 символов).
+    # Поля AI-контекста не должны ломать основную подсказку: неверные значения
+    # приводятся к допустимым, а не отклоняются (422 лишил бы ученика подсказки).
+    attempts: int = 0
+    last_answer: Optional[str] = None
+    locale: str = "ru"
+
+    @field_validator("attempts", mode="before")
+    @classmethod
+    def _clamp_attempts(cls, v):
+        try:
+            return max(0, min(100, int(v)))
+        except (TypeError, ValueError):
+            return 0
+
+    @field_validator("last_answer", mode="before")
+    @classmethod
+    def _cut_answer(cls, v):
+        return str(v)[:120] if v is not None else None
+
+    @field_validator("locale", mode="before")
+    @classmethod
+    def _known_locale(cls, v):
+        return v if v in ("ru", "en", "de", "zh-Hans") else "ru"
+
+
+class ExamHintResponse(BaseModel):
+    """Подсказка без ответа: ключ перевода и числа из условия."""
+    task_id: int
+    level: int
+    max_level: int
+    category: str
+    key: str
+    params: Dict[str, Union[int, str]] = {}
+    animation: str
+    has_more: bool
+    # AI-пояснение (если включено). Детерминированная подсказка выше — всегда
+    # есть и остаётся запасным вариантом. ai_status: ok | disabled | off |
+    # unavailable | limit | filtered.
+    mode: str = "deterministic"
+    ai_status: str = "disabled"
+    ai_text: Optional[str] = None
+    ai_is_test: bool = False
 
 
 class ExamAttemptResult(BaseModel):

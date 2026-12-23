@@ -1,6 +1,7 @@
 // src/components/adventure/AdventureMap.tsx
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { API_BASE } from '../../config/apiBase';
 
 interface TaskGroup {
@@ -73,6 +74,9 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
     const [locations, setLocations]               = useState<Location[]>([]);
     const [loading, setLoading]                   = useState(true);
     const [error, setError]                       = useState<string | null>(null);
+    // Карты у предмета нет — это не сбой: игры по теме доступны в каталоге.
+    const [noMaps, setNoMaps]                     = useState(false);
+    const { t } = useTranslation('learning');
     const [selectedLocation, setSelectedLocation] = useState<Location | null>(null);
     const [mapName, setMapName]                   = useState('');
     const [mapSubjectType, setMapSubjectType]     = useState('');
@@ -84,11 +88,12 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
             try {
                 setLoading(true);
                 setError(null);
+                setNoMaps(false);
 
                 const mapsData: RawMapSummary[] = await fetchWithErrorHandling(`${API_URL}/gamification/maps/${subjectId}`);
 
                 if (!mapsData?.length) {
-                    setError('Карты для этого предмета не найдены');
+                    setNoMaps(true);
                     return;
                 }
 
@@ -136,7 +141,7 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
     };
 
     const launchGameDirectly = (group: TaskGroup) => {
-        let gameType = 'deriv-fall';
+        let gameType: string;
         if (mapSubjectType === 'integrals') {
             gameType = group.difficulty > 3 ? 'math-lab-integrals' : 'integral-builder';
         } else {
@@ -151,6 +156,16 @@ const AdventureMap = ({ subjectId }: AdventureMapProps) => {
                 <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin" />
                 Загрузка карты...
             </div>
+        </div>
+    );
+
+    if (noMaps) return (
+        <div className="card-soft mx-auto max-w-md p-6 text-center space-y-3" data-testid="adventure-no-map">
+            <p className="font-bold text-gray-900 dark:text-white">{t('map.noMaps')}</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">{t('map.noMapsHint')}</p>
+            <Link to="/games" className="btn-3d inline-block bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm px-4 py-2">
+                {t('map.toGames')}
+            </Link>
         </div>
     );
 

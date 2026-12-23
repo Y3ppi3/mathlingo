@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import GaussJordanGame, { type RowOpType } from '../components/games/GaussJordanGame';
 import { GAUSS_JORDAN_LEVELS } from '../games/gaussJordan/levels';
 import { useGameLevels } from '../hooks/useGameLevels';
+import { goToCatalog } from '../utils/catalogReturn';
 
 const GaussJordanGamePage = () => {
     const navigate = useNavigate();
@@ -58,7 +59,7 @@ const GaussJordanGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => navigate('/games')}
+                            onClick={() => goToCatalog(navigate)}
                             className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
                         >
                             ← Ко всем играм

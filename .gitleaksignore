@@ -1,0 +1,15 @@
+# Подтверждённые ложные срабатывания gitleaks (generic-api-key): синтетические
+# учётки локального E2E-стенда mathlingo-frontend/tests/e2e/local_stand.py —
+# root@example.com (суперадмин стенда), alice@example.com (ученик стенда) и
+# newbie<tag>@example.com (регистрируется тестом games-smoke через API стенда).
+# Домен example.com зарезервирован (RFC 2606); значения нигде вне tests/e2e не
+# используются. Исключены только эти отпечатки (коммит:файл:правило:строка);
+# любые новые находки, в том числе в тех же файлах, по-прежнему валят проверку.
+# Сверено 21.12.2026, gitleaks 8.30.1, диапазон origin/main..fda78b4.
+005ac67c8a7f3a4e1718dd08f427f121f90ce991:mathlingo-frontend/tests/e2e/games-smoke.cjs:generic-api-key:33
+005ac67c8a7f3a4e1718dd08f427f121f90ce991:mathlingo-frontend/tests/e2e/learning-flow.cjs:generic-api-key:17
+08876db462fb1c33aae126679a8bbe71fc085898:mathlingo-frontend/tests/e2e/appearance.cjs:generic-api-key:14
+45795d3da1b38ed24e0d1a3f809334f44b0e5fa5:mathlingo-frontend/tests/e2e/ai-platform.cjs:generic-api-key:13
+c94d5ed7e40b130f1c51733606d5755313a2279c:mathlingo-frontend/tests/e2e/admin-security.cjs:generic-api-key:14
+dc83e7047d3ca1af785c4b0d8769a0f265308b58:mathlingo-frontend/tests/e2e/lib.cjs:generic-api-key:33
+dc83e7047d3ca1af785c4b0d8769a0f265308b58:mathlingo-frontend/tests/e2e/local_stand.py:generic-api-key:60

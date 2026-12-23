@@ -43,6 +43,18 @@ def _student_header(user):
     return {"Authorization": f"Bearer {token}"}
 
 
+def _assert_builtin_served(response, excluded=None):
+    """Сценарий администратора исключён (черновик/архив/вне окна) — ученик
+    получает встроенный контент, а не 404 (docs/LEARNING_ARCHITECTURE.md).
+    До встроенных сценариев здесь проверялся 404: это и был дефект — игра
+    без опубликованного сценария становилась недоступной."""
+    assert response.status_code == 200, response.text
+    body = response.json()
+    if excluded is not None:
+        assert body["id"] != excluded.id
+    return body
+
+
 def test_requires_authentication(client):
     response = client.get("/gamification/game-scenarios/active/derivfall")
     assert response.status_code == 401
@@ -53,9 +65,31 @@ def test_unknown_template_key_rejected(client, user):
     assert response.status_code == 400
 
 
-def test_returns_404_when_no_published_scenario(client, user):
+def test_no_published_scenario_serves_builtin(client, db, user):
+    response = client.get("/gamification/game-scenarios/active/derivfall", headers=_student_header(user))
+    body = _assert_builtin_served(response)
+    row = db.query(GameScenario).filter(GameScenario.id == body["id"]).one()
+    assert row.builtin_key == "derivfall" and row.status == "published"
+    # Повторный запрос не плодит строки.
+    client.get("/gamification/game-scenarios/active/derivfall", headers=_student_header(user))
+    assert db.query(GameScenario).filter(GameScenario.builtin_key == "derivfall").count() == 1
+
+
+def test_archived_builtin_is_explicit_restriction(client, db, user):
+    _make_scenario(db, builtin_key="derivfall", status="archived")
     response = client.get("/gamification/game-scenarios/active/derivfall", headers=_student_header(user))
     assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "scenario_withdrawn"
+
+
+def test_archived_game_is_unavailable_even_with_published_scenario(client, db, user):
+    from app.models import GameSetting
+    _make_scenario(db)
+    db.add(GameSetting(game_id="deriv-fall", status="archived"))
+    db.commit()
+    response = client.get("/gamification/game-scenarios/active/derivfall", headers=_student_header(user))
+    assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "game_archived"
 
 
 def test_returns_published_scenario_config(client, db, user):
@@ -71,27 +105,27 @@ def test_returns_published_scenario_config(client, db, user):
 
 
 def test_draft_scenario_not_returned(client, db, user):
-    _make_scenario(db, status="draft", published_at=None)
+    excluded = _make_scenario(db, status="draft", published_at=None)
     response = client.get("/gamification/game-scenarios/active/derivfall", headers=_student_header(user))
-    assert response.status_code == 404
+    _assert_builtin_served(response, excluded)
 
 
 def test_archived_scenario_not_returned(client, db, user):
-    _make_scenario(db, status="archived")
+    excluded = _make_scenario(db, status="archived")
     response = client.get("/gamification/game-scenarios/active/derivfall", headers=_student_header(user))
-    assert response.status_code == 404
+    _assert_builtin_served(response, excluded)
 
 
 def test_not_yet_available_scenario_excluded(client, db, user):
-    _make_scenario(db, availability_from=datetime.utcnow() + timedelta(days=1))
+    excluded = _make_scenario(db, availability_from=datetime.utcnow() + timedelta(days=1))
     response = client.get("/gamification/game-scenarios/active/derivfall", headers=_student_header(user))
-    assert response.status_code == 404
+    _assert_builtin_served(response, excluded)
 
 
 def test_expired_scenario_excluded(client, db, user):
-    _make_scenario(db, availability_to=datetime.utcnow() - timedelta(days=1))
+    excluded = _make_scenario(db, availability_to=datetime.utcnow() - timedelta(days=1))
     response = client.get("/gamification/game-scenarios/active/derivfall", headers=_student_header(user))
-    assert response.status_code == 404
+    _assert_builtin_served(response, excluded)
 
 
 def test_currently_available_scenario_included(client, db, user):
@@ -118,7 +152,8 @@ def test_other_template_key_not_matched(client, db, user):
         "problems": [{"id": "i1", "question": "x", "solution_pieces": ["y"], "difficulty": "easy"}],
     })
     response = client.get("/gamification/game-scenarios/active/derivfall", headers=_student_header(user))
-    assert response.status_code == 404
+    assert response.json()["config"]["template_key"] == "derivfall"
+    _assert_builtin_served(response)
 
 
 # --- ?mode= фильтр (R3 task 4, только mathlab) ---
@@ -136,9 +171,19 @@ def test_mode_filter_selects_matching_scenario(client, db, user):
 
 
 def test_mode_filter_404_when_no_scenario_for_that_mode(client, db, user):
+    # У режима integrals (снят с каталога в R4) встроенного сценария нет — 404.
     _make_scenario(db, template_key="mathlab", config=dict(MATHLAB_CONFIG, mode="derivatives"))
     response = client.get("/gamification/game-scenarios/active/mathlab?mode=integrals", headers=_student_header(user))
     assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "scenario_missing"
+
+
+def test_mode_with_builtin_serves_builtin(client, db, user):
+    for mode in ("limits", "series", "slopefield"):
+        response = client.get(f"/gamification/game-scenarios/active/mathlab?mode={mode}", headers=_student_header(user))
+        body = _assert_builtin_served(response)
+        assert body["config"]["mode"] == mode
+        assert len(body["config"]["tasks"]) >= 8
 
 
 def test_without_mode_filter_returns_most_recent_regardless_of_mode(client, db, user):

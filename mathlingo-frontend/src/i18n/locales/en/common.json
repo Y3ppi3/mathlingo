@@ -1,0 +1,66 @@
+{
+  "appName": "MathLingo",
+  "loading": "Loading…",
+  "back": "Back",
+  "next": "Next",
+  "save": "Save",
+  "saving": "Saving…",
+  "cancel": "Cancel",
+  "close": "Close",
+  "tryAgain": "Try again",
+  "backHome": "Back to home",
+  "language": "Language",
+  "languageCurrent": "Language: {{language}}",
+  "theme": "Theme",
+  "themeToDark": "Switch to dark theme",
+  "themeToLight": "Switch to light theme",
+  "footer": {
+    "tagline": "Learn maths for free, at your own pace",
+    "cookieSettings": "Cookie settings",
+    "language": "Interface language"
+  },
+  "nativeApp": {
+    "offline": "No internet connection. Check your network — we'll continue as soon as it's back.",
+    "unreachable": "The MathLingo server is unavailable right now. Check your connection and try again.",
+    "backAgainToExit": "Press Back again to exit the app",
+    "backAgainToLeave": "Press Back again to leave the exercise"
+  },
+  "appearance": {
+    "scheme": "Color scheme",
+    "schemes": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "title": "Appearance",
+    "style": "Style",
+    "styles": {
+      "classic": "Classic",
+      "glass": "Liquid Glass",
+      "soft": "Soft UI",
+      "minimal": "Minimal"
+    },
+    "styleDesc": {
+      "classic": "The familiar MathLingo look",
+      "glass": "Translucent panels",
+      "soft": "Soft raised shadows",
+      "minimal": "No shadows or gradients"
+    },
+    "experimental": "Experimental",
+    "accent": "Accent color",
+    "accents": {
+      "indigo": "Indigo",
+      "violet": "Violet",
+      "teal": "Teal",
+      "rose": "Rose"
+    },
+    "reduceMotion": "Reduce motion",
+    "reduceMotionDesc": "Turns off interface animations and transitions. When off, follows the system.",
+    "reduceTransparency": "Reduce transparency",
+    "reduceTransparencyDesc": "Solid panels instead of translucent ones. When off, follows the system.",
+    "reset": "Reset appearance",
+    "savedAccount": "Saved to your account and applied on your other devices.",
+    "savedDevice": "Saved on this device only. Your account settings apply after you sign in.",
+    "open": "Appearance"
+  }
+}

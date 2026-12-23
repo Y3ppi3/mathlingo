@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import BrakeLineGame from '../components/games/BrakeLineGame';
 import { BRAKE_TRACKS } from '../games/brakeLine/levels';
 import { useGameLevels } from '../hooks/useGameLevels';
+import { goToCatalog } from '../utils/catalogReturn';
 
 const BrakeLineGamePage = () => {
     const navigate = useNavigate();
@@ -19,8 +20,11 @@ const BrakeLineGamePage = () => {
     // всех внутренних игр, см. hooks/useGameLevels.
     const {
         progress, activeIndex, activeLevel, hasNextLevel,
-        startLevel, finishLevel, exitLevel, nextLevel, track,
-    } = useGameLevels('brake_line', BRAKE_TRACKS);
+        startLevel, beginLevel, finishLevel, exitLevel, nextLevel, track,
+    } = useGameLevels('brake_line', BRAKE_TRACKS, {
+        // Перед «Одной шпилькой» — пробный пример: заход открывается на поле.
+        deferStart: () => true,
+    });
 
     const handleMove = () => {
         if (activeIndex === null) return;
@@ -51,6 +55,7 @@ const BrakeLineGamePage = () => {
             <div className="max-w-3xl mx-auto px-4 py-10 mt-16">
                 {activeLevel ? (
                     <BrakeLineGame
+                        onBoardReady={beginLevel}
                         key={activeLevel.level_id}
                         level={activeLevel}
                         bestMetric={bestScore}
@@ -65,7 +70,7 @@ const BrakeLineGamePage = () => {
                     <>
                         <button
                             type="button"
-                            onClick={() => navigate('/games')}
+                            onClick={() => goToCatalog(navigate)}
                             className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
                         >
                             ← Ко всем играм

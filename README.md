@@ -74,6 +74,10 @@
 | 🏆 **Лидерборд** | Рейтинг по звёздам, отдельная вкладка на каждую игру |
 | 📊 **Аналитика** | Вовлечённость по играм и связь «наигранное → усвоенное» |
 | 🛠 **Админ-панель** | Роли и права, статусы контента, аудит, AI-конвейер генерации задач |
+| 🤖 **AI Gateway** | 14 провайдеров (облачные и локальные) + тестовый адаптер, шифрование ключей, маршруты с fallback, лимиты, журнал; по умолчанию выключен — обучение работает без AI |
+| 🐱 **Чубзик 3.0** | Подсказки по правилам + (по флагу) пояснения модели без раскрытия ответа |
+| 🚦 **Флаги и «Система»** | Флаги функций с журналом, режим обслуживания, health/readiness, request id |
+| 💬 **Обратная связь** | Сообщения об ошибках от учеников, входящие для команды, уведомления |
 | 🌗 **Две темы** | Светлая и тёмная |
 
 ---
@@ -145,7 +149,7 @@
 - **PostgreSQL + SQLAlchemy + Alembic** — данные и миграции
 - **Redis** — кеш горячих эндпоинтов и хранилище CSRF-токенов
 - **Pydantic** — валидация схем
-- **JWT в httponly-cookie + CSRF** (double-submit) — аутентификация
+- **JWT в httponly-cookie + CSRF** (synchronizer-токен в Redis) — аутентификация; у админки своя кука `admin_token`
 - **bleach** — санитизация пользовательского и AI-контента
 - **Docker Compose** — локальный запуск всего стека
 
@@ -158,6 +162,12 @@
 - **Recharts** — графики в аналитике
 - **KaTeX + MathJS** — формулы и вычисления
 - **Vitest** — тесты игровых движков
+
+### Android-клиент
+
+- **Tauri 2** — оболочка: тот же React-фронтенд внутри APK, отдаётся локально
+- **Rust + Kotlin** — тонкий нативный слой (навигация, отступы, жизненный цикл)
+- Подробно — [docs/ANDROID_CLIENT.md](docs/ANDROID_CLIENT.md)
 
 ---
 
@@ -187,6 +197,23 @@ npm run dev                   # http://localhost:5173
 
 Для сборки продакшн-версии — `npm run build`.
 
+### Android (фаза 1, отладочный APK)
+
+Нужны Android Studio (SDK 37, NDK 28.2), JDK 21 и Rust с целями
+`aarch64-linux-android`, `x86_64-linux-android`; переменные `JAVA_HOME`,
+`ANDROID_HOME`, `NDK_HOME` — в [docs/ANDROID_CLIENT.md](docs/ANDROID_CLIENT.md).
+
+```bash
+cd mathlingo-frontend
+npm run android:dev           # разработка на телефоне/эмуляторе
+npm run android:build:debug   # APK: src-tauri/gen/android/app/build/outputs/apk/universal/debug/
+adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+```
+
+Приложение отдаётся с `https://app.mathlingo.space` (тот же сайт, что и API),
+поэтому сессионная кука и CSRF работают как в вебе; бэкенду нужен
+`CORS_ORIGINS=https://app.mathlingo.space`.
+
 > **Доступ с телефона в той же сети.** Поднимите фронт как
 > `npm run dev -- --host 0.0.0.0` и задайте `APP_ENV=local` бэкенду: это
 > ослабляет флаги куки и CORS под HTTP в локальной сети. Адрес API фронт
@@ -197,10 +224,20 @@ npm run dev                   # http://localhost:5173
 ## ✅ Тесты
 
 ```bash
-cd mathlingo-backend  && pytest -q        # 454 теста
-cd mathlingo-frontend && npm test         # 1052 теста
+cd mathlingo-backend  && pytest -q        # бэкенд (SQLite по умолчанию)
+TEST_DATABASE_URL=postgresql://… pytest -q  # тот же набор на PostgreSQL
+cd mathlingo-frontend && npm test         # фронтенд
 cd mathlingo-frontend && npx tsc -b       # проверка типов
 ```
+
+Текущие числа и браузерные сценарии — в [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
+
+### AI (необязательно)
+
+AI выключен, пока его не настроят. Чтобы включить: `AI_SECRETS_KEYS` в окружении,
+миграции, подключение и модель в админке («Искусственный интеллект»), маршрут и флаг.
+Подробно: [docs/AI_GATEWAY.md](docs/AI_GATEWAY.md), [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md).
+Фоновая генерация контента — отдельный процесс `python -m app.worker`.
 
 Игровые движки вынесены в чистые модули без DOM и покрыты тестами отдельно от
 UI: эталонное решение каждого уровня **вычисляется**, а тест сверяет его с
@@ -332,6 +369,10 @@ React; `src/components/games/` — экран; `src/pages/` — сеть и те
 4. Отправьте ветку и создайте Pull Request
 
 Перед отправкой прогоните `pytest -q`, `npm test` и `npx tsc -b`.
+
+Результаты аудита безопасности, доступности и готовности к продакшену — в
+[`docs/audit/`](docs/audit/); переменные окружения и блокеры релиза — в
+[`PRODUCTION_READINESS.md`](docs/audit/PRODUCTION_READINESS.md).
 
 ---
 

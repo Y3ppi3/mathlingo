@@ -13,6 +13,8 @@
 // Математика — та, которой в проекте не было: точки, где касательной нет. Бит
 // в узле может оказаться и настоящим изломом, и ложным углом.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { RulesFooter, RulesModal } from './RulesModal';
+import { useBoardReady, useTrialPause } from '../../hooks/useBoardReady';
 import {
     LANES, LANE_ICON, LANE_TITLE, beatX, formatSlope, missesPhrase, slopeAt,
     type Chart, type Lane,
@@ -23,8 +25,14 @@ import {
     type BeatRun,
 } from '../../games/tangentBeat/engine';
 import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { GRAPH_H, GRAPH_PAD_V, GRAPH_W, graphScale } from '../../games/tangentBeat/graph';
+import { TRIAL_CHART_ID } from '../../games/tangentBeat/trial';
+import { tangentBeatSession } from '../../games/tangentBeat/session';
+import TangentBeatTrial from './TangentBeatTrial';
 
 interface TangentBeatGameProps {
+    /** Игрок впервые на обычном поле (после примера или сразу, если его нет). */
+    onBoardReady?: () => void;
     level: Chart;
     bestMetric?: number | null; // рекорд: сколько битов промахнулись
     bestStars?: number;
@@ -40,11 +48,9 @@ interface TangentBeatGameProps {
 // Вводный экран — один раз за сессию, а не на каждый уровень.
 let introSeenThisSession = false;
 
-const W = 640;
-const H = 190;
-const PAD_L = 34;
-const PAD_R = 16;
-const PAD_V = 22;
+const W = GRAPH_W;
+const H = GRAPH_H;
+const PAD_V = GRAPH_PAD_V;
 
 /** Короткий клик метронома. Молча ничего не делает, если звук недоступен. */
 const playClick = (ctx: AudioContext | null, accent: boolean) => {
@@ -66,21 +72,23 @@ const playClick = (ctx: AudioContext | null, accent: boolean) => {
 };
 
 const TangentBeatGame = ({
-    level, bestMetric, bestStars, hasNextLevel, onMove, onComplete, onExit, onNextLevel,
+    onBoardReady, level, bestMetric, bestStars, hasNextLevel, onMove, onComplete, onExit, onNextLevel,
 }: TangentBeatGameProps) => {
     const [run, setRun] = useState<BeatRun>(() => createRun(level));
     const [active, setActive] = useState(0);
     const [sound, setSound] = useState(true);
     const [result, setResult] = useState<{ stars: 0 | 1 | 2 | 3; hits: number } | null>(null);
     const [showIntro, setShowIntro] = useState(!introSeenThisSession);
+    // Пробный бит — только перед «Первым чартом», один раз за сессию.
+    const isTrialChart = level.level_id === TRIAL_CHART_ID;
+    const [showTrial, setShowTrial] = useState(isTrialChart && !tangentBeatSession.trialSeen);
+    useBoardReady(!showTrial, onBoardReady);
     const startedAt = useRef<number>(Date.now());
+    useTrialPause(showTrial && !showIntro, startedAt); // часы стоят, только пока пример на экране
     const audioRef = useRef<AudioContext | null>(null);
     const reported = useRef(false);
 
-    const lo = Math.min(...level.profile);
-    const hi = Math.max(...level.profile);
-    const x = (pos: number) => PAD_L + (pos / level.segments) * (W - PAD_L - PAD_R);
-    const y = (value: number) => H - PAD_V - ((value - lo) / Math.max(1, hi - lo)) * (H - 2 * PAD_V);
+    const { x, y } = graphScale(level.profile, level.segments);
 
     // Прогон метронома: по одному биту в такт, со щелчком.
     useEffect(() => {
@@ -105,6 +113,17 @@ const TangentBeatGame = ({
         introSeenThisSession = true;
         setShowIntro(false);
         startedAt.current = Date.now();
+    };
+
+    const openTrial = () => {
+        introSeenThisSession = true;
+        setShowIntro(false);
+        setShowTrial(true);
+    };
+
+    const closeTrial = () => {
+        tangentBeatSession.trialSeen = true;
+        setShowTrial(false);
     };
 
     const put = (lane: Lane) => {
@@ -136,6 +155,11 @@ const TangentBeatGame = ({
         startedAt.current = Date.now();
     };
 
+    // Пробный бит вместо поля чарта; разметка чарта при этом сохраняется.
+    if (showTrial && !showIntro) {
+        return <TangentBeatTrial onDone={closeTrial} onSkip={closeTrial} />;
+    }
+
     // Во время прогона подсвечен проигранный бит, при разметке — выбранный.
     const spotlight = run.status === 'marking' ? active : Math.max(0, run.played - 1);
 
@@ -145,33 +169,45 @@ const TangentBeatGame = ({
                 вести за руку не по чему. */}
             {!showIntro && <FirstMoveHint gameId="tangent_beat" />}
             {showIntro && (
-                <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
-                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как размечать</h3>
-                        <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
-                            <p><span className="font-medium text-gray-900 dark:text-white">🎵 Идея:</span> на каждый бит приходится своя точка графика. Скажите, какой там наклон — и метроном проиграет вашу разметку.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">✕ Излом:</span> если бит стоит в узле, где слева и справа наклоны разные, касательной там нет вовсе. Но узел бывает и ровным — тогда наклон обычный.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🕹 Порядок:</span> сначала размечаете весь чарт, потом запускаете. Успевать за битом не нужно — он только показывает результат.</p>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">Звук — синтезированный щелчок, его можно выключить.</p>
-                        </div>
-                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                // Правила: текст прокручивается в окне, «Понятно» закреплена внизу;
+                // шапка и поле под окном недоступны (inert) — см. RulesModal.
+                <RulesModal onClose={() => dismissIntro()}>
+                    <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как размечать</h3>
+                    <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
+                        <p><span className="font-medium text-gray-900 dark:text-white">🎵 Идея:</span> на каждый бит приходится своя точка графика. Скажите, какой там наклон — и метроном проиграет вашу разметку.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">✕ Излом:</span> если бит стоит в узле, где слева и справа наклоны разные, касательной там нет вовсе. Но узел бывает и ровным — тогда наклон обычный.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🕹 Порядок:</span> сначала размечаете весь чарт, потом запускаете. Успевать за битом не нужно — он только показывает результат.</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Звук — синтезированный щелчок, его можно выключить.</p>
+                    </div>
+                    {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
                 кнопкой «?», а не только поймать один раз в подсказке. */}
-                        <div className="mt-4">
-                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
-                            <FirstMoveSteps gameId="tangent_beat" />
-                        </div>
+                    <div className="mt-4">
+                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                        <FirstMoveSteps gameId="tangent_beat" />
+                    </div>
 
-                        <TeachesNote gameId="tangent_beat" />
+                    <TeachesNote gameId="tangent_beat" />
 
+                    <RulesFooter>
                         <button
                             type="button"
                             onClick={dismissIntro}
                             className="btn-3d mt-5 w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-sm py-2.5 focus-visible:ring-brand-light"
                         >
-                            Понятно, размечаем
+                            {showTrial ? 'Понятно, к пробному биту' : 'Понятно, размечаем'}
                         </button>
-                    </div>
-                </div>
+                        {isTrialChart && !showTrial && run.status === 'marking' && (
+                            <button
+                                type="button"
+                                onClick={openTrial}
+                                data-testid="beat-trial-replay"
+                                className="mt-3 w-full text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand transition-colors"
+                            >
+                                Пройти пробный бит ещё раз
+                            </button>
+                        )}
+                    </RulesFooter>
+                </RulesModal>
             )}
 
             <div className="flex items-center justify-between mb-3">
@@ -193,7 +229,7 @@ const TangentBeatGame = ({
                         type="button"
                         onClick={() => setShowIntro(true)}
                         aria-label="Как играть"
-                        className="w-6 h-6 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
+                        className="h-11 w-11 -my-2.5 sm:my-0 sm:h-6 sm:w-6 shrink-0 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
                     >
                         ?
                     </button>

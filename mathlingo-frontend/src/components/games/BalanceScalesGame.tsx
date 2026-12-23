@@ -16,6 +16,7 @@
 // Вся математика — в чистом движке src/games/balanceScales. Компонент не ходит
 // в API сам: телеметрию/прогресс дёргает страница через onMove/onComplete.
 import { useMemo, useRef, useState } from 'react';
+import { RulesFooter, RulesModal } from './RulesModal';
 import { type EqState, type Op, applyOp, formatSide, isSolved, opKey, opLabel, solvedValue } from '../../games/balanceScales/engine';
 import { candidateOps, hintOp, isProgress, starsForSolve } from '../../games/balanceScales/solver';
 import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
@@ -142,29 +143,31 @@ const BalanceScalesGame = ({
                 вести за руку не по чему. */}
             {!showIntro && <FirstMoveHint gameId="balance-scales" />}
             {showIntro && (
-                <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
-                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как играть</h3>
-                        <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
-                            <p><span className="font-medium text-gray-900 dark:text-white">⚖️ Идея:</span> уравнение — это весы в равновесии. Что делаешь с одной чашей, то же делай и с другой — тогда равенство сохраняется.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> оставить слева голый <b>x</b>, а справа — число. Это и есть ответ.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🕹 Ход игры:</span></p>
-                            <ul className="list-disc pl-5 space-y-1">
-                                <li>Жми операцию — она применится <b>сразу к обеим чашам</b></li>
-                                <li>Сначала убирай лишние числа, потом дели на коэффициент</li>
-                                <li>Ход мимо не ломает весы — они качнутся, и ход откатится</li>
-                            </ul>
-                            <p className="text-gray-500 dark:text-gray-400">Три звезды — пройти без промахов и подсказок.</p>
-                        </div>
-                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                // Правила: текст прокручивается в окне, «Понятно» закреплена внизу;
+                // шапка и поле под окном недоступны (inert) — см. RulesModal.
+                <RulesModal onClose={() => closeIntro()}>
+                    <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как играть</h3>
+                    <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
+                        <p><span className="font-medium text-gray-900 dark:text-white">⚖️ Идея:</span> уравнение — это весы в равновесии. Что делаешь с одной чашей, то же делай и с другой — тогда равенство сохраняется.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> оставить слева голый <b>x</b>, а справа — число. Это и есть ответ.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🕹 Ход игры:</span></p>
+                        <ul className="list-disc pl-5 space-y-1">
+                            <li>Жми операцию — она применится <b>сразу к обеим чашам</b></li>
+                            <li>Сначала убирай лишние числа, потом дели на коэффициент</li>
+                            <li>Ход мимо не ломает весы — они качнутся, и ход откатится</li>
+                        </ul>
+                        <p className="text-gray-500 dark:text-gray-400">Три звезды — пройти без промахов и подсказок.</p>
+                    </div>
+                    {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
                 кнопкой «?», а не только поймать один раз в подсказке. */}
-                        <div className="mt-4">
-                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
-                            <FirstMoveSteps gameId="balance-scales" />
-                        </div>
+                    <div className="mt-4">
+                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                        <FirstMoveSteps gameId="balance-scales" />
+                    </div>
 
-                        <TeachesNote gameId="balance-scales" />
+                    <TeachesNote gameId="balance-scales" />
 
+                    <RulesFooter>
                         <button
                             type="button"
                             onClick={closeIntro}
@@ -172,8 +175,8 @@ const BalanceScalesGame = ({
                         >
                             Понятно
                         </button>
-                    </div>
-                </div>
+                    </RulesFooter>
+                </RulesModal>
             )}
 
             {/* Верхняя панель */}
@@ -197,7 +200,7 @@ const BalanceScalesGame = ({
                         type="button"
                         onClick={() => setShowIntro(true)}
                         aria-label="Как играть"
-                        className="w-6 h-6 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
+                        className="h-11 w-11 -my-2.5 sm:my-0 sm:h-6 sm:w-6 shrink-0 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
                     >
                         ?
                     </button>

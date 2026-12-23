@@ -23,7 +23,7 @@ from app.schemas import (
     GameScenarioChecklistItemResponse, GameScenarioCreate, GameScenarioResponse, GameScenarioUpdate,
 )
 from app.auth import get_admin_current_user, get_current_user, require_role
-from app.services import cache, game_attempts, game_config
+from app.services import builtin_scenarios, cache, game_attempts, game_config, game_registry, learning
 
 router = APIRouter(prefix="/admin/game-scenarios", tags=["game_scenarios"])
 student_router = APIRouter(prefix="/gamification/game-scenarios", tags=["game_scenarios"])
@@ -327,6 +327,11 @@ def get_active_game_scenario(
     JSON-фильтрация в SQL отличалась бы между SQLite (тесты) и Postgres
     (dev/prod) без practической пользы.
     """
+    return _resolve_active(db, template_key, mode)
+
+
+def _resolve_active(db: Session, template_key: str, mode: Optional[str]):
+    """Общая выборка активного сценария — для ученика и для предпросмотра в админке."""
     if template_key not in GameScenario.TEMPLATE_KEYS:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Неизвестный template_key: {template_key}")
 
@@ -350,8 +355,24 @@ def get_active_game_scenario(
     if mode is not None:
         scenarios = [s for s in scenarios if s.config.get("mode") == mode]
 
+    # Игра снята с публикации администратором — явное ограничение, никакой
+    # подмены встроенным контентом (docs/LEARNING_ARCHITECTURE.md).
+    game_id = game_registry.game_for_template(template_key, mode)
+    if game_id is not None and not game_registry.is_available(db, game_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail={"code": "game_archived", "message": "Игра снята с публикации"})
+
     if not scenarios:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Для этого шаблона нет доступного опубликованного сценария")
+        # Нет опубликованного сценария — это отсутствие настройки, а не запрет:
+        # играем во встроенный. Встроенный в архиве — явное решение, 404.
+        key = builtin_scenarios.key_for(template_key, mode)
+        builtin = builtin_scenarios.ensure(db, key) if key else None
+        if builtin is None or not _is_scenario_active(builtin, now):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail={
+                "code": "scenario_withdrawn" if builtin is not None else "scenario_missing",
+                "message": "Для этого шаблона нет доступного опубликованного сценария",
+            })
+        scenarios = [builtin]
 
     result = ActiveGameScenarioResponse.model_validate(scenarios[0], from_attributes=True)
     result_dict = result.model_dump(mode="json")
@@ -388,8 +409,29 @@ def submit_game_attempt(
     if not _is_scenario_active(scenario, datetime.utcnow()):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Сценарий недоступен для игры")
 
+    game_id = game_registry.game_for_template(scenario.template_key, (scenario.config or {}).get("mode"))
+    if game_id is not None and not game_registry.is_available(db, game_id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail={"code": "game_archived", "message": "Игра снята с публикации"})
+
     attempt = game_attempts.record_attempt(
         db, current_user.id, scenario,
         score=body.score, max_score=body.max_score, time_spent_ms=body.time_spent_ms,
     )
-    return GameAttemptSubmissionResponse(is_correct=attempt.is_correct)
+    assignment = None
+    if body.assignment_id is not None and game_id is not None:
+        assignment = (learning.record_evidence(db, current_user, body.assignment_id, game_id, body.stage_key,
+                                               {"scenario_id": scenario.id, "score": body.score, "max_score": body.max_score})
+                      if attempt.is_correct else {"recorded": False, "reason": "not_passed"})
+    return GameAttemptSubmissionResponse(is_correct=attempt.is_correct, assignment=assignment)
+
+
+@router.get("/preview-active/{template_key}", response_model=ActiveGameScenarioResponse)
+def preview_active_game_scenario(
+        template_key: str,
+        mode: Optional[str] = None,
+        db: Session = Depends(get_db),
+        current_admin: Admin = Depends(CAN_ACCESS_SCENARIOS),
+):
+    """Тот же сценарий, что получит ученик, — для предпросмотра игры в админке."""
+    return _resolve_active(db, template_key, mode)

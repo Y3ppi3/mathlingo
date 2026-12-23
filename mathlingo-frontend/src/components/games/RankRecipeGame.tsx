@@ -12,13 +12,18 @@
 // Вся математика — в чистом движке src/games/rankRecipe и общем
 // src/games/matrix. Компонент не ходит в API сам.
 import { useMemo, useRef, useState } from 'react';
-import { axesFor, type FlavorAxis } from '../../games/rankRecipe/flavors';
+import { useRulesDialog } from '../../hooks/useRulesDialog';
+import { useBoardReady, useTrialPause } from '../../hooks/useBoardReady';
+import { axesFor } from '../../games/rankRecipe/flavors';
 import type { Ingredient, RankLevel } from '../../games/rankRecipe/generator';
 import {
     addIngredient, createCauldron, isUsed, removeLast, starsForBrew,
     type CauldronState,
 } from '../../games/rankRecipe/engine';
-import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote, IntroActions } from './GameGuideParts';
+import { FlavorProfile as FlavorBars, RankMeter } from './rankRecipeParts';
+import RankRecipeTrial from './RankRecipeTrial';
+import { rankRecipeSession } from '../../games/rankRecipe/session';
 
 export interface RecipeRunResult {
     stars: 1 | 2 | 3;
@@ -28,6 +33,8 @@ export interface RecipeRunResult {
 }
 
 interface RankRecipeGameProps {
+    /** Игрок впервые на обычном поле (после примера или сразу, если его нет). */
+    onBoardReady?: () => void;
     level: RankLevel;
     bestStars?: number;
     hasNextLevel?: boolean;
@@ -38,27 +45,23 @@ interface RankRecipeGameProps {
     onRestart?: () => void;
 }
 
-// Вводный экран показываем один раз за сессию, а не на каждый уровень.
-let introSeenThisSession = false;
-
-// Полные имена классов, а не `bg-${tone}`: Tailwind собирает CSS сканированием
-// исходников и динамически склеенное имя в сборку не попадёт.
-const TONE_BAR: Record<FlavorAxis['tone'], string> = {
-    brand: 'bg-brand',
-    feather: 'bg-feather',
-    macaw: 'bg-macaw',
-    bee: 'bg-bee',
-};
+// Вводный экран и пробный раунд показываем один раз за сессию, а не на каждый
+// уровень (games/rankRecipe/session.ts). Пробный раунд — решён или пропущен;
+// повторно — с экрана «Как играть». На звёзды, прогресс и телеметрию он не влияет.
 
 const starRow = (stars: number) => `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`;
 
 const RankRecipeGame = ({
-    level, bestStars, hasNextLevel, onPick, onComplete, onExit, onNextLevel, onRestart,
+    onBoardReady, level, bestStars, hasNextLevel, onPick, onComplete, onExit, onNextLevel, onRestart,
 }: RankRecipeGameProps) => {
     const [state, setState] = useState<CauldronState>(() => createCauldron(level));
     const [showNumbers, setShowNumbers] = useState(false);
-    const [showIntro, setShowIntro] = useState(!introSeenThisSession);
+    const [showIntro, setShowIntro] = useState(!rankRecipeSession.introSeen);
+    const rulesRef = useRulesDialog(showIntro, () => dismissIntro(), { modal: false });
+    const [showTrial, setShowTrial] = useState(!rankRecipeSession.trialSeen);
+    useBoardReady(!showTrial, onBoardReady);
     const startRef = useRef<number>(Date.now());
+    useTrialPause(showTrial && !showIntro, startRef); // часы стоят, только пока пример на экране
     const reportedRef = useRef(false);
     // Рекорд на момент входа: сохранение результата обновляет bestStars ещё до
     // отрисовки итога, и сравнение с живым значением всегда было бы ложным.
@@ -103,37 +106,31 @@ const RankRecipeGame = ({
     };
 
     const dismissIntro = () => {
-        introSeenThisSession = true;
+        rankRecipeSession.introSeen = true;
         setShowIntro(false);
         startRef.current = Date.now(); // не штрафуем время за чтение правил
     };
 
+    const openTrial = () => {
+        rankRecipeSession.introSeen = true;
+        setShowIntro(false);
+        setShowTrial(true);
+    };
+
+    const closeTrial = () => {
+        rankRecipeSession.trialSeen = true;
+        setShowTrial(false);
+    };
+
     /** Вкусовой профиль ингредиента: подпись оси + полоска, плюс числа по тумблеру. */
     const FlavorProfile = ({ vector, compact = false }: { vector: number[]; compact?: boolean }) => (
-        <div className={compact ? 'space-y-0.5' : 'space-y-1'}>
-            {showNumbers && (
-                <div className="font-mono text-xs font-bold text-gray-500 dark:text-gray-400 tabular-nums">
-                    ({vector.join(', ')})
-                </div>
-            )}
-            {axes.map((axis, i) => (
-                <div key={axis.key} className="flex items-center gap-2">
-                    <span className="w-16 shrink-0 text-[11px] text-gray-400 dark:text-gray-500">{axis.label}</span>
-                    <span className="relative h-2 flex-1 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
-                        <span
-                            className={`absolute inset-y-0 left-0 rounded-full ${TONE_BAR[axis.tone]}`}
-                            style={{ width: `${(vector[i] / scale) * 100}%` }}
-                        />
-                    </span>
-                </div>
-            ))}
-        </div>
+        <FlavorBars vector={vector} axes={axes} scale={scale} showNumbers={showNumbers} compact={compact} />
     );
 
     // — Вводный экран —
     if (showIntro) {
         return (
-            <div className="card-soft p-6 sm:p-8">
+            <div ref={rulesRef} role="region" aria-label="Как играть" tabIndex={-1} data-rules-root className="card-soft p-6 sm:p-8 focus:outline-none">
                 <div className="brand-icon-badge mb-4">⚗️</div>
                 <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white">Рецепт ранга</h2>
                 <p className="mt-2 text-gray-600 dark:text-gray-300">
@@ -183,15 +180,32 @@ const RankRecipeGame = ({
 
                 <TeachesNote gameId="rank_recipe" />
 
-                <button
-                    type="button"
-                    onClick={dismissIntro}
-                    className="btn-3d mt-6 w-full bg-feather hover:brightness-105 border-feather-shade text-white focus-visible:ring-feather-light"
-                >
-                    Понятно, к котлу
-                </button>
+                <IntroActions>
+                    <button
+                        type="button"
+                        onClick={dismissIntro}
+                        className="btn-3d w-full bg-feather hover:brightness-105 border-feather-shade text-white focus-visible:ring-feather-light"
+                    >
+                        {showTrial ? 'Понятно, к примеру' : 'Понятно, к котлу'}
+                    </button>
+                </IntroActions>
+                {!showTrial && (
+                    <button
+                        type="button"
+                        onClick={openTrial}
+                        data-testid="rank-trial-replay"
+                        className="mt-3 w-full text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand transition-colors"
+                    >
+                        Пройти пробный раунд ещё раз
+                    </button>
+                )}
             </div>
         );
+    }
+
+    // — Пробный раунд: перед первым уровнем сессии или по запросу из «Как играть» —
+    if (showTrial) {
+        return <RankRecipeTrial onDone={closeTrial} onSkip={closeTrial} />;
     }
 
     return (
@@ -205,7 +219,7 @@ const RankRecipeGame = ({
                     onClick={() => setShowIntro(true)}
                     aria-label="Как играть"
                     title="Как играть"
-                    className="w-8 h-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
+                    className="h-11 w-11 sm:h-8 sm:w-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
                 >
                     ?
                 </button>
@@ -242,26 +256,7 @@ const RankRecipeGame = ({
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
-                    <div className="min-w-[12rem] flex-1">
-                        <div className="flex items-baseline justify-between">
-                            <span className="text-xs font-bold text-gray-500 dark:text-gray-400">ПОЛНОТА ВКУСА</span>
-                            <span className="text-sm font-extrabold text-gray-700 dark:text-gray-200">
-                                {state.rank} из {level.dimension}
-                            </span>
-                        </div>
-                        <div className="mt-1.5 flex gap-1.5">
-                            {Array.from({ length: level.dimension }, (_, i) => (
-                                <span
-                                    key={i}
-                                    className={`h-3 flex-1 rounded-full border-2 transition-colors ${
-                                        i < state.rank
-                                            ? 'bg-feather border-feather-shade'
-                                            : 'bg-gray-100 dark:bg-gray-700 border-gray-200 dark:border-gray-600'
-                                    }`}
-                                />
-                            ))}
-                        </div>
-                    </div>
+                    <RankMeter rank={state.rank} dimension={level.dimension} />
 
                     <div className="text-right">
                         <div className="text-xs font-bold text-gray-500 dark:text-gray-400">ОСЕЧКИ</div>

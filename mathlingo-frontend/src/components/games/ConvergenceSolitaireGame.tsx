@@ -13,6 +13,7 @@
 //
 // Вся математика — в чистом src/games/convergenceSolitaire. Компонент не ходит в API.
 import { useRef, useState } from 'react';
+import { useRulesDialog } from '../../hooks/useRulesDialog';
 import { format, toNumber } from '../../games/convergenceSolitaire/fraction';
 import { sampleOf, termOf } from '../../games/convergenceSolitaire/decks';
 import type { Deal, SolitaireLevel } from '../../games/convergenceSolitaire/levels';
@@ -21,7 +22,7 @@ import {
     partialSums, starsForRun, totalDeviation, wasGuess,
     type SolitaireRun,
 } from '../../games/convergenceSolitaire/engine';
-import { FirstMoveHint, FirstMoveSteps, TeachesNote } from './GameGuideParts';
+import { FirstMoveHint, FirstMoveSteps, TeachesNote, IntroActions } from './GameGuideParts';
 
 export interface SolitaireRunResult {
     stars: 1 | 2 | 3;
@@ -71,6 +72,7 @@ const ConvergenceSolitaireGame = ({
 }: ConvergenceSolitaireGameProps) => {
     const [run, setRun] = useState<SolitaireRun>(() => createRun(level));
     const [showIntro, setShowIntro] = useState(!introSeenThisSession);
+    const rulesRef = useRulesDialog(showIntro, () => dismissIntro(), { modal: false });
 
     const startRef = useRef<number>(Date.now());
     const reportedRef = useRef(false);
@@ -121,7 +123,7 @@ const ConvergenceSolitaireGame = ({
     // — Вводный экран —
     if (showIntro) {
         return (
-            <div className="card-soft p-6 sm:p-8">
+            <div ref={rulesRef} role="region" aria-label="Как играть" tabIndex={-1} data-rules-root className="card-soft p-6 sm:p-8 focus:outline-none">
                 <div className="brand-icon-badge mb-4">🃏</div>
                 <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white">Раскладка сходимости</h2>
                 <p className="mt-2 text-gray-600 dark:text-gray-300">
@@ -169,13 +171,15 @@ const ConvergenceSolitaireGame = ({
 
                 <TeachesNote gameId="convergence_solitaire" />
 
-                <button
-                    type="button"
-                    onClick={dismissIntro}
-                    className="btn-3d mt-6 w-full bg-macaw hover:brightness-105 border-macaw-shade text-white focus-visible:ring-macaw-light"
-                >
-                    Понятно, к картам
-                </button>
+                <IntroActions>
+                    <button
+                        type="button"
+                        onClick={dismissIntro}
+                        className="btn-3d w-full bg-macaw hover:brightness-105 border-macaw-shade text-white focus-visible:ring-macaw-light"
+                    >
+                        Понятно, к картам
+                    </button>
+                </IntroActions>
             </div>
         );
     }
@@ -208,7 +212,7 @@ const ConvergenceSolitaireGame = ({
                         return (
                             <div
                                 key={i}
-                                className={`h-14 w-16 rounded-xl border-2 flex items-center justify-center font-extrabold tabular-nums ${
+                                className={`h-14 w-[3.25rem] sm:w-16 rounded-xl border-2 flex items-center justify-center font-extrabold tabular-nums ${
                                     open
                                         ? 'border-macaw bg-macaw/10 text-gray-900 dark:text-white'
                                         : 'border-dashed border-gray-200 dark:border-gray-700 text-gray-300 dark:text-gray-600'
@@ -227,7 +231,7 @@ const ConvergenceSolitaireGame = ({
                     </div>
                     <div className="mt-1 flex flex-wrap gap-2">
                         {sums.map((sum, i) => (
-                            <div key={i} className="w-16">
+                            <div key={i} className="w-[3.25rem] sm:w-16">
                                 <div className="h-8 flex items-end">
                                     <div
                                         className="w-full rounded-t bg-feather/60"
@@ -246,7 +250,7 @@ const ConvergenceSolitaireGame = ({
                 {level.showRatio && (
                     <div className="mt-2 flex flex-wrap gap-2">
                         {cards.map((card, i) => (
-                            <div key={i} className="w-16 text-center text-[11px] font-bold tabular-nums text-macaw">
+                            <div key={i} className="w-[3.25rem] sm:w-16 text-center text-[11px] font-bold tabular-nums text-macaw">
                                 {i === 0 ? '—' : dec(toNumber(card) / toNumber(cards[i - 1]))}
                             </div>
                         ))}
@@ -256,33 +260,15 @@ const ConvergenceSolitaireGame = ({
                     </div>
                 )}
 
-                {/* подсказка определённости — только на первом тире */}
-                {level.showAmbiguityHint && !answered && (
-                    <div className={`mt-3 rounded-2xl border-2 p-3 text-sm ${
-                        state.opened < deal.par
-                            ? 'border-fox bg-fox/10 text-gray-700 dark:text-gray-200'
-                            : 'border-feather bg-feather/10 text-gray-700 dark:text-gray-200'
-                    }`}>
-                        {state.opened < deal.par
-                            ? (
-                                <>
-                                    Ещё не ясно: так же начинается <b>{deal.twin.deck.label}</b>
-                                    {' '}({sampleOf(deal.twin.deck)}), а ответ у неё другой.
-                                </>
-                            )
-                            : <>Теперь ответ определён — других вариантов не осталось.</>}
-                    </div>
-                )}
-
                 {/* решение */}
                 {!answered ? (
-                    <div className="mt-4 flex flex-wrap gap-2">
+                    <div className="mt-4 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
                         <button
                             type="button"
                             disabled={state.opened >= deal.cards}
                             aria-label={`Раздача ${index + 1}: открыть ещё`}
                             onClick={() => handleOpen(index)}
-                            className="btn-3d bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-sm disabled:opacity-40 focus-visible:ring-gray-400"
+                            className="btn-3d h-11 px-1 sm:px-3 text-xs sm:text-sm bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 disabled:opacity-40 focus-visible:ring-gray-400"
                         >
                             Открыть ещё
                         </button>
@@ -290,7 +276,7 @@ const ConvergenceSolitaireGame = ({
                             type="button"
                             aria-label={`Раздача ${index + 1}: сходится`}
                             onClick={() => handleAnswer(index, 'converges')}
-                            className="btn-3d bg-feather hover:brightness-105 border-feather-shade text-white text-sm focus-visible:ring-feather-light"
+                            className="btn-3d h-11 px-1 sm:px-3 text-xs sm:text-sm bg-feather hover:brightness-105 border-feather-shade text-white focus-visible:ring-feather-light"
                         >
                             Сходится
                         </button>
@@ -298,7 +284,7 @@ const ConvergenceSolitaireGame = ({
                             type="button"
                             aria-label={`Раздача ${index + 1}: расходится`}
                             onClick={() => handleAnswer(index, 'diverges')}
-                            className="btn-3d bg-fox hover:brightness-105 border-fox-shade text-white text-sm focus-visible:ring-bee"
+                            className="btn-3d h-11 px-1 sm:px-3 text-xs sm:text-sm bg-fox hover:brightness-105 border-fox-shade text-white focus-visible:ring-bee"
                         >
                             Расходится
                         </button>
@@ -351,30 +337,33 @@ const ConvergenceSolitaireGame = ({
                         )}
                     </div>
                 )}
+
+                {/* подсказка определённости — только на первом тире */}
+                {level.showAmbiguityHint && !answered && (
+                    <div className={`mt-3 rounded-2xl border-2 p-3 text-sm ${
+                        state.opened < deal.par
+                            ? 'border-fox bg-fox/10 text-gray-700 dark:text-gray-200'
+                            : 'border-feather bg-feather/10 text-gray-700 dark:text-gray-200'
+                    }`}>
+                        {state.opened < deal.par
+                            ? (
+                                <>
+                                    Ещё не ясно: так же начинается <b>{deal.twin.deck.label}</b>
+                                    {' '}({sampleOf(deal.twin.deck)}), а ответ у неё другой.
+                                </>
+                            )
+                            : <>Теперь ответ определён — других вариантов не осталось.</>}
+                    </div>
+                )}
             </div>
         );
     };
 
     return (
-        <div className="space-y-5">
-            {/* «?» возвращает правила. Интро у этой игры — отдельный экран, а не
-                модалка поверх поля, поэтому без кнопки прочитать его второй раз
-                было негде: закрыл — и всё. */}
-            <div className="flex justify-end -mb-2">
-                <button
-                    type="button"
-                    onClick={() => setShowIntro(true)}
-                    aria-label="Как играть"
-                    title="Как играть"
-                    className="w-8 h-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
-                >
-                    ?
-                </button>
-            </div>
-            <FirstMoveHint gameId="convergence_solitaire" />
+        <div className="space-y-3 sm:space-y-5">
             {/* — Шапка — */}
-            <div className="card-soft p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="card-soft p-4 sm:p-5">
+                <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                         <div className="text-xs font-bold uppercase tracking-wider text-brand">
                             Тир {level.tier} · раздач {level.deals.length}
@@ -382,13 +371,29 @@ const ConvergenceSolitaireGame = ({
                         <h2 className="text-xl font-extrabold text-gray-900 dark:text-white">{level.title}</h2>
                         <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{level.story}</p>
                     </div>
-                    {bestAtStart.current > 0 && (
-                        <span className="text-sm font-bold text-bee shrink-0" title="Ваш лучший результат">
-                            рекорд {starRow(bestAtStart.current)}
-                        </span>
-                    )}
+                    {/* «?» возвращает правила: интро здесь — отдельный экран, без кнопки его не перечитать. */}
+                    <div className="ml-auto flex shrink-0 items-center gap-2">
+                        {bestAtStart.current > 0 && (
+                            <span className="text-sm font-bold text-bee" title="Ваш лучший результат">
+                                рекорд {starRow(bestAtStart.current)}
+                            </span>
+                        )}
+                        <button
+                            type="button"
+                            onClick={() => setShowIntro(true)}
+                            aria-label="Как играть"
+                            title="Как играть"
+                            className="h-11 w-11 sm:h-8 sm:w-8 rounded-full border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 dark:text-gray-400 hover:text-brand hover:border-brand transition-colors"
+                        >
+                            ?
+                        </button>
+                    </div>
                 </div>
             </div>
+
+            {/* Первая раздача и действие — до справки: на телефоне они должны быть на первом экране. */}
+            <DealCard key={level.deals[0].deck.id} deal={level.deals[0]} index={0} />
+            <FirstMoveHint gameId="convergence_solitaire" />
 
             {/* — Справка по семействам: без неё задача не имела бы решения — */}
             <div className="card-soft p-4">
@@ -402,8 +407,8 @@ const ConvergenceSolitaireGame = ({
                 </ul>
             </div>
 
-            {level.deals.map((deal, index) => (
-                <DealCard key={deal.deck.id} deal={deal} index={index} />
+            {level.deals.slice(1).map((deal, i) => (
+                <DealCard key={deal.deck.id} deal={deal} index={i + 1} />
             ))}
 
             {/* — Итог — */}

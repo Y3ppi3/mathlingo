@@ -1,0 +1,66 @@
+{
+  "welcome": "Welcome back",
+  "loadError": "Error: {{message}}",
+  "subjectsFailed": "Could not load subjects",
+  "stats": {
+    "gameLevels": "Game levels",
+    "stars": "Stars collected",
+    "attempts": "Exercises solved",
+    "accuracy": "Correct answers",
+    "streak": "Day streak",
+    "time": "Study time"
+  },
+  "days_one": "{{count}} day",
+  "days_other": "{{count}} days",
+  "minutes": "{{count}} min",
+  "seconds": "{{count}} s",
+  "hoursMinutes": "{{hours}} h {{minutes}} min",
+  "hours": "{{hours}} h",
+  "recent": {
+    "title": "Recent activity",
+    "empty": "Nothing here yet.",
+    "emptyLink": "Start with any game",
+    "emptyTail": "or choose a subject below.",
+    "colActivity": "Activity",
+    "colTopic": "Topic",
+    "colResult": "Result",
+    "colTime": "Time",
+    "colDate": "Date",
+    "correct": "Correct",
+    "incorrect": "Incorrect",
+    "starsOf": "{{stars}} of {{max}}"
+  },
+  "gamesProgress": {
+    "title": "Stars in games",
+    "empty": "You haven't played any levels yet.",
+    "emptyLink": "Choose a game",
+    "games_one": "{{count}} game",
+    "games_other": "{{count}} games",
+    "levels_one": "{{count}} level",
+    "levels_other": "{{count}} levels"
+  },
+  "topics": {
+    "title": "Progress by topic",
+    "empty": "No data yet — take a diagnostic test or solve a few exercises on a topic.",
+    "done_one": "{{count}} exercise completed",
+    "done_other": "{{count}} exercises completed",
+    "level": {
+      "basic": "Basic",
+      "standard": "Standard",
+      "advanced": "Advanced"
+    }
+  },
+  "subjects": {
+    "title": "Available subjects",
+    "fallbackDesc": "Exercises and an adventure map for this subject.",
+    "regular": "Standard",
+    "adventure": "Adventure",
+    "empty": "No subjects found"
+  },
+  "quick": {
+    "tasks": "Go to exercises",
+    "tasksDesc": "Continue where you left off",
+    "adventure": "Start an adventure",
+    "adventureDesc": "Learn maths in a playful way"
+  }
+}

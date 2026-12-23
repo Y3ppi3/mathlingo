@@ -12,6 +12,7 @@
 //
 // Вся математика — в чистом src/games/infiniteDescent; сеть — на странице.
 import { useMemo, useRef, useState } from 'react';
+import { RulesFooter, RulesModal } from './RulesModal';
 import {
     MAX_FLOORS, formatAmount, termLabel, type Descent,
 } from '../../games/infiniteDescent/series';
@@ -116,31 +117,32 @@ const InfiniteDescentGame = ({
 
     const revealed = run.floor;
     const rows = Array.from({ length: MAX_FLOORS }, (_, i) => i + 1);
+    // Открытые этажи, а в разборе — ещё и самый глубокий безопасный.
+    const shownFloors = Math.min(MAX_FLOORS, result ? Math.max(revealed, level.safeDepth) : revealed);
 
     return (
         <div className="max-w-2xl mx-auto">
-            {/* Проводка появляется только после интро: пока правила на экране,
-                вести за руку не по чему. */}
-            {!showIntro && <FirstMoveHint gameId="infinite_descent" />}
             {showIntro && (
-                <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 px-4">
-                    <div className="max-w-sm w-full p-6 card-soft animate-pop-in">
-                        <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как спускаться</h3>
-                        <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
-                            <p><span className="font-medium text-gray-900 dark:text-white">🪢 Идея:</span> на каждом этаже добавляется очередной член ряда. Верёвка держит известный вес — если накопленная сумма его перейдёт, она рвётся, и добыча остаётся внизу.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> уйти с самого глубокого этажа, на котором верёвка ещё цела.</p>
-                            <p><span className="font-medium text-gray-900 dark:text-white">🧮 Здесь нет удачи.</span> Обрыв не бросок кубика, а строгое неравенство: он полностью предсказуем, если оценить, сколько ряд ещё может добавить.</p>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">Следующий этаж закрыт до того, как вы на него шагнёте. Шпаргалка по семействам рядов висит на экране всегда.</p>
-                        </div>
-                        {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
+                // Правила: текст прокручивается в окне, «Понятно» закреплена внизу;
+                // шапка и поле под окном недоступны (inert) — см. RulesModal.
+                <RulesModal onClose={() => dismissIntro()}>
+                    <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">Как спускаться</h3>
+                    <div className="mt-3 space-y-3 text-sm text-gray-600 dark:text-gray-300">
+                        <p><span className="font-medium text-gray-900 dark:text-white">🪢 Идея:</span> на каждом этаже добавляется очередной член ряда. Верёвка держит известный вес — если накопленная сумма его перейдёт, она рвётся, и добыча остаётся внизу.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🎯 Цель:</span> уйти с самого глубокого этажа, на котором верёвка ещё цела.</p>
+                        <p><span className="font-medium text-gray-900 dark:text-white">🧮 Здесь нет удачи.</span> Обрыв не бросок кубика, а строгое неравенство: он полностью предсказуем, если оценить, сколько ряд ещё может добавить.</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Следующий этаж закрыт до того, как вы на него шагнёте. Шпаргалка по семействам рядов висит на экране всегда.</p>
+                    </div>
+                    {/* Шаги первого хода — здесь же, чтобы их можно было перечитать
                 кнопкой «?», а не только поймать один раз в подсказке. */}
-                        <div className="mt-4">
-                            <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
-                            <FirstMoveSteps gameId="infinite_descent" />
-                        </div>
+                    <div className="mt-4">
+                        <p className="mb-2 text-sm font-bold text-gray-900 dark:text-white">Первый ход</p>
+                        <FirstMoveSteps gameId="infinite_descent" />
+                    </div>
 
-                        <TeachesNote gameId="infinite_descent" />
+                    <TeachesNote gameId="infinite_descent" />
 
+                    <RulesFooter>
                         <button
                             type="button"
                             onClick={dismissIntro}
@@ -148,8 +150,8 @@ const InfiniteDescentGame = ({
                         >
                             Понятно, вниз
                         </button>
-                    </div>
-                </div>
+                    </RulesFooter>
+                </RulesModal>
             )}
 
             <div className="flex items-center justify-between mb-3">
@@ -171,7 +173,7 @@ const InfiniteDescentGame = ({
                         type="button"
                         onClick={() => setShowIntro(true)}
                         aria-label="Как играть"
-                        className="w-6 h-6 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
+                        className="h-11 w-11 -my-2.5 sm:my-0 sm:h-6 sm:w-6 shrink-0 rounded-full border-2 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-brand hover:text-brand transition-colors"
                     >
                         ?
                     </button>
@@ -208,41 +210,6 @@ const InfiniteDescentGame = ({
                 </div>
             </div>
 
-            {/* Шахта */}
-            <div className="mt-3 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                {rows.map((floor) => {
-                    const seen = floor <= revealed;
-                    const snappedHere = result?.snapped && floor === result.floor;
-                    const optimum = result && floor === level.safeDepth;
-                    return (
-                        <div
-                            key={floor}
-                            className={`flex items-center gap-3 px-4 py-2 text-sm border-b last:border-b-0 border-gray-100 dark:border-gray-800 ${
-                                snappedHere ? 'bg-cardinal/10'
-                                    : optimum ? 'bg-bee/15'
-                                        : seen ? 'bg-white dark:bg-gray-800/40' : 'bg-gray-50 dark:bg-gray-900/30'
-                            }`}
-                        >
-                            <span className="w-16 shrink-0 text-gray-400 dark:text-gray-500">этаж {floor}</span>
-                            {seen ? (
-                                <>
-                                    <span className="w-20 shrink-0 font-mono text-gray-600 dark:text-gray-300">
-                                        {termLabel(level.series, floor)}
-                                    </span>
-                                    <span className="font-mono text-gray-900 dark:text-white">
-                                        S = {formatAmount(level.sums[floor - 1])}
-                                    </span>
-                                    {snappedHere && <span className="ml-auto text-cardinal font-bold">верёвка лопнула</span>}
-                                    {optimum && !snappedHere && <span className="ml-auto text-bee font-bold">глубже нельзя</span>}
-                                </>
-                            ) : (
-                                <span className="text-gray-300 dark:text-gray-600">— закрыто —</span>
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
-
             {/* Действия */}
             {!result && (
                 <div className="mt-3 grid grid-cols-2 gap-2">
@@ -264,24 +231,9 @@ const InfiniteDescentGame = ({
                 </div>
             )}
 
-            {/* Шпаргалка — всегда на виду */}
-            <div className="mt-4 p-3 rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40">
-                <div className="text-xs font-bold uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-2">
-                    Сколько ряд ещё может добавить
-                </div>
-                <ul className="space-y-1.5">
-                    {FAMILIES.map((f) => (
-                        <li key={f.name} className="text-xs text-gray-600 dark:text-gray-300">
-                            <span aria-hidden="true">{f.icon}</span>{' '}
-                            <span className="font-medium text-gray-900 dark:text-white">{f.name}</span> — {f.tail}
-                        </li>
-                    ))}
-                </ul>
-            </div>
-
             {/* Разбор */}
             {result && (
-                <div className={`mt-6 p-6 rounded-3xl border-2 text-center animate-pop-in ${
+                <div className={`mt-3 p-6 rounded-3xl border-2 text-center animate-pop-in ${
                     result.stars > 0 ? 'border-feather/40 bg-feather/5' : 'border-macaw/40 bg-macaw/5'
                 }`}>
                     <div className={`text-3xl mb-2 ${result.stars > 0 ? 'text-bee' : 'text-gray-300 dark:text-gray-600'}`}>
@@ -340,6 +292,67 @@ const InfiniteDescentGame = ({
                     </div>
                 </div>
             )}
+
+            {/* Шахта */}
+            <div className="mt-3 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+                {rows.slice(0, shownFloors).map((floor) => {
+                    const seen = floor <= revealed;
+                    const snappedHere = result?.snapped && floor === result.floor;
+                    const optimum = result && floor === level.safeDepth;
+                    return (
+                        <div
+                            key={floor}
+                            className={`flex items-center gap-3 px-4 py-2 text-sm border-b last:border-b-0 border-gray-100 dark:border-gray-800 ${
+                                snappedHere ? 'bg-cardinal/10'
+                                    : optimum ? 'bg-bee/15'
+                                        : seen ? 'bg-white dark:bg-gray-800/40' : 'bg-gray-50 dark:bg-gray-900/30'
+                            }`}
+                        >
+                            <span className="w-16 shrink-0 text-gray-400 dark:text-gray-500">этаж {floor}</span>
+                            {seen ? (
+                                <>
+                                    <span className="w-20 shrink-0 font-mono text-gray-600 dark:text-gray-300">
+                                        {termLabel(level.series, floor)}
+                                    </span>
+                                    <span className="font-mono text-gray-900 dark:text-white">
+                                        S = {formatAmount(level.sums[floor - 1])}
+                                    </span>
+                                    {snappedHere && <span className="ml-auto text-cardinal font-bold">верёвка лопнула</span>}
+                                    {optimum && !snappedHere && <span className="ml-auto text-bee font-bold">глубже нельзя</span>}
+                                </>
+                            ) : (
+                                <span className="text-gray-300 dark:text-gray-600">— закрыто —</span>
+                            )}
+                        </div>
+                    );
+                })}
+                {/* Закрытые этажи одной строкой: список из них отодвигал поле и действия за экран. */}
+                {shownFloors < MAX_FLOORS && (
+                    <div className="px-4 py-2 text-sm bg-gray-50 dark:bg-gray-900/30 text-gray-400 dark:text-gray-500">
+                        {shownFloors === 0 ? `этажи 1–${MAX_FLOORS}` : `этажи ${shownFloors + 1}–${MAX_FLOORS}`} — закрыты
+                    </div>
+                )}
+            </div>
+
+            {/* Проводка появляется только после интро: пока правила на экране,
+                вести за руку не по чему. Стоит под действиями, чтобы не уводить их с экрана. */}
+            {!showIntro && <div className="mt-3"><FirstMoveHint gameId="infinite_descent" /></div>}
+
+            {/* Шпаргалка — всегда на виду */}
+            <div className="mt-4 p-3 rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40">
+                <div className="text-xs font-bold uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-2">
+                    Сколько ряд ещё может добавить
+                </div>
+                <ul className="space-y-1.5">
+                    {FAMILIES.map((f) => (
+                        <li key={f.name} className="text-xs text-gray-600 dark:text-gray-300">
+                            <span aria-hidden="true">{f.icon}</span>{' '}
+                            <span className="font-medium text-gray-900 dark:text-white">{f.name}</span> — {f.tail}
+                        </li>
+                    ))}
+                </ul>
+            </div>
+
         </div>
     );
 };

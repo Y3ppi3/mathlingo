@@ -2,14 +2,19 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
+import { useTranslation } from 'react-i18next';
+import { assignmentContext } from '../games/learningContext';
 import { LogOut, AlertTriangle } from 'lucide-react';
 import Button from '../components/ui/Button';
 import RewardPopup from '../components/adventure/RewardPopup';
+import TransferCheck from '../components/learning/TransferCheck';
+import { TRANSFER_TASKS } from '../games/transferTasks';
 import { mockGameData } from '../utils/gameMockData';
 import {
     fetchActiveGameScenario,
     getGameCatalog,
     submitGameAttempt,
+    type AssignmentRecordResult,
     DerivFallGameConfig,
     IntegralBuilderGameConfig,
     MathLabGameConfig,
@@ -18,6 +23,7 @@ import {
     mapSeriesTasks,
     mapSlopeFieldTasks,
 } from '../api/studentApi';
+import { goToCatalog } from '../utils/catalogReturn';
 
 // Игры грузятся по требованию, а не все пять сразу. Статический импорт тянул
 // на страницу и mathjs, и recharts (SlopeField с зависимостями — около 1,4 МБ),
@@ -42,6 +48,10 @@ const GamePage = () => {
     const { subjectId, gameId } = useParams<{ subjectId: string; gameId: string }>();
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
+    const { t } = useTranslation('learning');
+    // Результат записи в назначение (если игра открыта из него).
+    const [assignmentResult, setAssignmentResult] = useState<AssignmentRecordResult | null>(null);
+    const inAssignment = assignmentContext() !== null;
 
     const customDifficulty = searchParams.get('difficulty') ? parseInt(searchParams.get('difficulty')!, 10) : undefined;
     const customReward     = searchParams.get('reward')     ? parseInt(searchParams.get('reward')!,     10) : undefined;
@@ -49,6 +59,8 @@ const GamePage = () => {
     const [loading, setLoading]             = useState(true);
     const [error, setError]                 = useState<string | null>(null);
     const [gameCompleted, setGameCompleted] = useState(false);
+    // Самостоятельная задача после раундов («Приближение», «Наполнение»).
+    const [showTransfer, setShowTransfer] = useState(false);
     const [score, setScore]                 = useState(0);
     const [maxScore, setMaxScore]           = useState(0);
     const [gameInfo, setGameInfo]           = useState<{
@@ -124,17 +136,22 @@ const GamePage = () => {
                 }
                 sessionStartRef.current = Date.now();
             } catch (err) {
-                if (axios.isAxiosError(err) && err.response?.status === 404) {
-                    setError('Игра временно недоступна — сценарий не опубликован');
+                // Различаем: игру сняли с публикации, сценарий отозван,
+                // заданий нет вовсе — или это сбой сервера/сети.
+                const code = axios.isAxiosError(err) ? (err.response?.data as { detail?: { code?: string } } | undefined)?.detail?.code : undefined;
+                if (code === 'game_archived' || code === 'scenario_withdrawn' || code === 'scenario_missing') {
+                    setError(t(`game.unavailable.${code}`));
+                } else if (axios.isAxiosError(err) && err.response?.status === 404) {
+                    setError(t('game.unavailable.scenario_missing'));
                 } else {
-                    setError('Не удалось загрузить данные об игре');
+                    setError(t('game.loadFailed'));
                 }
             } finally {
                 setLoading(false);
             }
         };
         loadGameInfo();
-    }, [gameId, customDifficulty, customReward]);
+    }, [gameId, customDifficulty, customReward, t]);
 
     const handleGameComplete = (finalScore: number, finalMaxScore: number) => {
         setScore(finalScore);
@@ -146,13 +163,18 @@ const GamePage = () => {
         if (activeScenarioIdRef.current !== null) {
             const timeSpentMs = sessionStartRef.current !== null ? Date.now() - sessionStartRef.current : undefined;
             submitGameAttempt(activeScenarioIdRef.current, finalScore, finalMaxScore, timeSpentMs)
+                .then(res => { if (res.assignment) setAssignmentResult(res.assignment); })
                 .catch(err => console.error('Не удалось записать попытку игры:', err));
         }
     };
 
-    const handleReturnToMap = () => navigate(`/subject/${subjectId}/map`);
+    // Открыта с /games/{id} (каталог, маршрут, задание) — назад в каталог;
+    // со старого адреса предмета — на его карту, как раньше.
+    const handleReturnToMap = () => (subjectId ? navigate(`/subject/${subjectId}/map`) : goToCatalog(navigate));
     const handleExitClick   = () => setShowExitConfirm(true);
     const handleCancelExit  = () => setShowExitConfirm(false);
+
+    const transferTask = gameId === 'limits-approach' || gameId === 'series-filling' ? TRANSFER_TASKS[gameId] : null;
 
     const renderGame = () => {
         const game = renderGameComponent();
@@ -216,12 +238,14 @@ const GamePage = () => {
                 return (
                     <div className="card-soft p-8 text-center">
                         <p className="text-gray-500 dark:text-gray-400 mb-4">Игра не найдена.</p>
-                        <Button onClick={handleReturnToMap}>Вернуться к карте</Button>
+                        <Button onClick={handleReturnToMap}>{subjectId ? 'Вернуться к карте' : t('game.backToGames')}</Button>
                     </div>
                 );
         }
     };
 
+    // z-30: слой игры выше подвала сайта (иначе его логотип с position: relative
+    // ложился поверх поля и подсказок), но ниже навбара (z-50) и баннера техработ (z-40).
     const pageStyle = {
         paddingTop: NAVBAR_HEIGHT,
         height: '100dvh', // dvh учитывает мобильный браузер
@@ -230,7 +254,7 @@ const GamePage = () => {
     // — Loading —
     if (loading) {
         return (
-            <div className="fixed inset-0 bg-white dark:bg-gray-900 overflow-hidden select-none transition-colors flex flex-col" style={pageStyle}>
+            <div className="fixed inset-0 z-30 bg-white dark:bg-gray-900 overflow-hidden select-none transition-colors flex flex-col" style={pageStyle}>
                 <div className="flex-1 flex items-center justify-center">
                     <div className="flex items-center gap-3 text-gray-400 dark:text-gray-500">
                         <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin" />
@@ -244,7 +268,7 @@ const GamePage = () => {
     // — Error —
     if (error) {
         return (
-            <div className="fixed inset-0 bg-white dark:bg-gray-900 overflow-hidden select-none transition-colors" style={pageStyle}>
+            <div className="fixed inset-0 z-30 bg-white dark:bg-gray-900 overflow-hidden select-none transition-colors" style={pageStyle}>
                 <div className="flex items-center justify-center h-full px-4">
                     <div className="card-soft p-8 text-center max-w-sm w-full animate-pop-in">
                         <p className="text-cardinal text-lg font-bold mb-4">{error}</p>
@@ -257,7 +281,7 @@ const GamePage = () => {
 
     return (
         <div
-            className="fixed inset-0 bg-white dark:bg-gray-900 overflow-hidden select-none transition-colors flex flex-col"
+            className="fixed inset-0 z-30 bg-white dark:bg-gray-900 overflow-hidden select-none transition-colors flex flex-col"
             style={{ paddingTop: NAVBAR_HEIGHT }}
         >
             {/* Контент строго под Navbar — занимает оставшееся место */}
@@ -272,7 +296,7 @@ const GamePage = () => {
                             <button
                                 style={{ padding: '0.375rem' }}
                                 onClick={handleExitClick}
-                                className="flex items-center justify-center w-8 h-8 rounded-xl text-gray-400 dark:text-gray-500 hover:text-cardinal dark:hover:text-cardinal hover:bg-cardinal/10 border-2 border-transparent hover:border-cardinal/30 transition-all"
+                                className="flex items-center justify-center w-11 h-11 -my-1.5 sm:my-0 sm:w-8 sm:h-8 rounded-xl text-gray-400 dark:text-gray-500 hover:text-cardinal dark:hover:text-cardinal hover:bg-cardinal/10 border-2 border-transparent hover:border-cardinal/30 transition-all"
                                 aria-label="Выйти из игры"
                                 title="Выйти из игры"
                             >
@@ -286,13 +310,28 @@ const GamePage = () => {
                         </div>
                     </>
                 ) : (
-                    <div className="flex-1 flex items-center justify-center">
+                    <div className="flex-1 flex flex-col items-center justify-center gap-3">
+                        {inAssignment && (
+                            <p role="status" data-assignment-result={assignmentResult ? (assignmentResult.recorded ? (assignmentResult.completed ? 'completed' : 'recorded') : assignmentResult.reason) : 'pending'}
+                               className="max-w-sm text-center text-sm font-bold rounded-2xl px-4 py-2 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-800 dark:text-indigo-200">
+                                {!assignmentResult ? t('game.assignment.pending')
+                                    : assignmentResult.recorded ? t(assignmentResult.completed ? 'game.assignment.completed' : 'game.assignment.recorded')
+                                    : t(`game.assignment.reason.${assignmentResult.reason ?? 'other'}` as 'game.assignment.reason.other', { defaultValue: t('game.assignment.reason.other') })}
+                            </p>
+                        )}
+                        {transferTask && showTransfer ? (
+                            <div className="flex-1 min-h-0 w-full flex overflow-y-auto overscroll-contain">
+                                <TransferCheck task={transferTask} onClose={handleReturnToMap} />
+                            </div>
+                        ) : (
                         <RewardPopup
                             score={score}
                             maxScore={maxScore || 10}
                             rewardPoints={gameInfo?.rewardPoints || 0}
                             onClose={handleReturnToMap}
+                            onTransfer={transferTask ? () => setShowTransfer(true) : undefined}
                         />
+                        )}
                     </div>
                 )}
             </div>

@@ -4,8 +4,7 @@
 import { useEffect, useMemo, useState, FormEvent, JSX } from 'react';
 import { Plus, Trash2, Check, Clock, GraduationCap, Gamepad2, ClipboardList, BookOpen, X } from 'lucide-react';
 import { getGameCatalog, GameCatalogEntry } from '../../api/studentApi';
-import { api } from '../../api/studentApi';
-import { buildGameLink, SubjectLite } from '../../utils/gameLink';
+import { buildGameLink } from '../../utils/gameLink';
 import {
     Assignment, AssignmentKind, TutorContentItem,
     getStudentAssignments, createAssignment, deleteAssignment, getMyContent,
@@ -35,7 +34,6 @@ const StudentAssignments = ({ studentId }: { studentId: number }) => {
 
     // Справочники для пикеров (грузим лениво при первом открытии композера).
     const [catalog, setCatalog] = useState<GameCatalogEntry[]>([]);
-    const [subjects, setSubjects] = useState<SubjectLite[]>([]);
     const [content, setContent] = useState<TutorContentItem[]>([]);
     const [refsLoaded, setRefsLoaded] = useState(false);
 
@@ -62,11 +60,9 @@ const StudentAssignments = ({ studentId }: { studentId: number }) => {
         setRefsLoaded(true);
         Promise.all([
             getGameCatalog().catch(() => [] as GameCatalogEntry[]),
-            api.get('/api/subjects').then((r) => r.data).catch(() => []),
             getMyContent().catch(() => [] as TutorContentItem[]),
-        ]).then(([cat, subs, cont]) => {
+        ]).then(([cat, cont]) => {
             setCatalog(cat);
-            setSubjects(Array.isArray(subs) ? subs : []);
             setContent(cont);
             if (cat.length && !gameId) setGameId(cat[0].id);
             if (cont.length && contentId === '') setContentId(cont[0].id);
@@ -108,7 +104,7 @@ const StudentAssignments = ({ studentId }: { studentId: number }) => {
             } else if (kind === 'game') {
                 const entry = catalog.find((g) => g.id === gameId);
                 if (entry) {
-                    link = buildGameLink(entry, subjects);
+                    link = buildGameLink(entry);
                     finalTitle = finalTitle || `Игра: ${entry.title}`;
                 }
             } else if (kind === 'material') {

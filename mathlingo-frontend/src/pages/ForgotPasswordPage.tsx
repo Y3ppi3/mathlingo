@@ -2,11 +2,13 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Sigma, ArrowLeft } from "lucide-react";
 import { requestPasswordReset } from "../api/studentApi";
+import { useTranslation } from "react-i18next";
 
 const ForgotPasswordPage = () => {
     const [email, setEmail] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const [submitted, setSubmitted] = useState(false);
+    const { t } = useTranslation('auth');
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -37,17 +39,16 @@ const ForgotPasswordPage = () => {
                             <Sigma className="w-7 h-7 text-white" />
                         </div>
                         <h1 className="text-2xl font-extrabold text-gray-900 dark:text-white transition-colors">
-                            Восстановление пароля
+                            {t("forgot.title")}
                         </h1>
                         <p className="text-gray-500 dark:text-slate-400 text-sm mt-1 transition-colors">
-                            Укажите email — пришлём ссылку для сброса пароля
+                            {t("forgot.subtitle")}
                         </p>
                     </div>
 
                     {submitted ? (
                         <p className="text-center text-sm text-gray-600 dark:text-slate-300 bg-gray-50 dark:bg-slate-900/50 border-2 border-gray-100 dark:border-slate-700 px-4 py-4 rounded-2xl transition-colors">
-                            Если такой email зарегистрирован, на него отправлена ссылка для сброса пароля.
-                            Ссылка действует 30 минут.
+                            {t("forgot.done")}
                         </p>
                     ) : (
                         <form onSubmit={handleSubmit} className="space-y-4">
@@ -56,13 +57,13 @@ const ForgotPasswordPage = () => {
                                     htmlFor="forgot-email"
                                     className="block text-sm font-bold text-gray-600 dark:text-slate-300 mb-1.5 transition-colors"
                                 >
-                                    Email
+                                    {t("email")}
                                 </label>
                                 <input
                                     type="email"
                                     id="forgot-email"
                                     autoComplete="email"
-                                    placeholder="student@university.ru"
+                                    placeholder={t("emailPlaceholder")}
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
                                     required
@@ -75,7 +76,7 @@ const ForgotPasswordPage = () => {
                                 disabled={isLoading}
                                 className="btn-3d w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-base py-3 disabled:opacity-60 focus-visible:ring-brand-light"
                             >
-                                {isLoading ? "Отправка..." : "Отправить ссылку"}
+                                {isLoading ? t("forgot.submitting") : t("forgot.submit")}
                             </button>
                         </form>
                     )}
@@ -85,7 +86,7 @@ const ForgotPasswordPage = () => {
                             to="/login"
                             className="inline-flex items-center gap-1.5 font-bold text-brand dark:text-brand-light hover:underline transition-colors"
                         >
-                            <ArrowLeft className="w-3.5 h-3.5" /> Вернуться ко входу
+                            <ArrowLeft className="w-3.5 h-3.5" /> {t("backToLogin")}
                         </Link>
                     </p>
                 </div>

@@ -1,0 +1,486 @@
+{
+ "subject": {
+  "code": "integrals",
+  "name": "Интегралы",
+  "order": 15,
+  "description": "Первообразная и определённый интеграл."
+ },
+ "skills": [
+  {
+   "code": "antiderivative_power",
+   "name": "Первообразная степенной функции",
+   "order": 10,
+   "requires": [
+    "derivatives/power_rule"
+   ],
+   "meta": {
+    "prerequisites": [
+     "действия с дробями и степенями"
+    ],
+    "criterion": "все задания повторной проверки верны с первого ответа",
+    "min_correct": 3,
+    "minutes": 15
+   },
+   "tasks": [
+    {
+     "set": "diagnostic",
+     "subtype": "mono",
+     "title": "Диагностика · первообразная x³",
+     "content": "Какая функция — общая первообразная для f(x) = x³?",
+     "answer_type": "multiple_choice",
+     "options": [
+      "3x² + C",
+      "x⁴ + C",
+      "x⁴/4 + C",
+      "x⁴/3 + C"
+     ],
+     "correct_answer": "2",
+     "level": "basic",
+     "seconds": 90,
+     "check": {
+      "ask": "antiderivative",
+      "f": [
+       [
+        1,
+        3
+       ]
+      ]
+     }
+    },
+    {
+     "set": "diagnostic",
+     "subtype": "poly",
+     "title": "Диагностика · первообразная 3x² + 2x",
+     "content": "Какая функция — общая первообразная для f(x) = 3x² + 2x?",
+     "answer_type": "multiple_choice",
+     "options": [
+      "6x + 2 + C",
+      "3x³ + 2x² + C",
+      "3x³/2 + 2x² + C",
+      "x³ + x² + C"
+     ],
+     "correct_answer": "3",
+     "level": "basic",
+     "seconds": 90,
+     "check": {
+      "ask": "antiderivative",
+      "f": [
+       [
+        3,
+        2
+       ],
+       [
+        2,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "set": "diagnostic",
+     "subtype": "value",
+     "title": "Диагностика · значение первообразной, x = 3",
+     "content": "F′(x) = 2x и F(0) = 1. Найдите F(3).",
+     "answer_type": "single_answer",
+     "correct_answer": "10",
+     "level": "basic",
+     "seconds": 120,
+     "check": {
+      "ask": "antiderivative_value",
+      "f": [
+       [
+        2,
+        1
+       ]
+      ],
+      "c": 1,
+      "x1": 3
+     }
+    },
+    {
+     "set": "practice",
+     "subtype": "mono",
+     "title": "Практика · первообразная x⁴",
+     "content": "Какая функция — общая первообразная для f(x) = x⁴?",
+     "answer_type": "multiple_choice",
+     "options": [
+      "x⁵/5 + C",
+      "4x³ + C",
+      "x⁵ + C",
+      "x⁵/4 + C"
+     ],
+     "correct_answer": "0",
+     "level": "standard",
+     "seconds": 90,
+     "explanation": "Показатель увеличивается на 1, и на новый показатель делят: F(x) = x⁵/5 + C.",
+     "check": {
+      "ask": "antiderivative",
+      "f": [
+       [
+        1,
+        4
+       ]
+      ]
+     }
+    },
+    {
+     "set": "practice",
+     "subtype": "poly",
+     "title": "Практика · первообразная 4x³ + 1",
+     "content": "Какая функция — общая первообразная для f(x) = 4x³ + 1?",
+     "answer_type": "multiple_choice",
+     "options": [
+      "12x² + C",
+      "x⁴ + x + C",
+      "4x⁴ + x + C",
+      "4x⁴/3 + x + C"
+     ],
+     "correct_answer": "1",
+     "level": "standard",
+     "seconds": 90,
+     "explanation": "Показатель увеличивается на 1, и на новый показатель делят: F(x) = x⁴ + x + C.",
+     "check": {
+      "ask": "antiderivative",
+      "f": [
+       [
+        4,
+        3
+       ],
+       [
+        1,
+        0
+       ]
+      ]
+     }
+    },
+    {
+     "set": "practice",
+     "subtype": "value",
+     "title": "Практика · значение первообразной, x = 2",
+     "content": "F′(x) = 3x² и F(0) = 2. Найдите F(2).",
+     "answer_type": "single_answer",
+     "correct_answer": "10",
+     "level": "standard",
+     "seconds": 120,
+     "explanation": "F(x) = x³ + C, из F(0) = 2 получаем C = 2. F(2) = 10.",
+     "check": {
+      "ask": "antiderivative_value",
+      "f": [
+       [
+        3,
+        2
+       ]
+      ],
+      "c": 2,
+      "x1": 2
+     }
+    },
+    {
+     "set": "recheck",
+     "subtype": "mono",
+     "title": "Проверка · первообразная x⁶",
+     "content": "Какая функция — общая первообразная для f(x) = x⁶?",
+     "answer_type": "multiple_choice",
+     "options": [
+      "6x⁵ + C",
+      "x⁷ + C",
+      "x⁷/7 + C",
+      "x⁷/6 + C"
+     ],
+     "correct_answer": "2",
+     "level": "standard",
+     "seconds": 90,
+     "check": {
+      "ask": "antiderivative",
+      "f": [
+       [
+        1,
+        6
+       ]
+      ]
+     }
+    },
+    {
+     "set": "recheck",
+     "subtype": "poly",
+     "title": "Проверка · первообразная 5x⁴ + 4x",
+     "content": "Какая функция — общая первообразная для f(x) = 5x⁴ + 4x?",
+     "answer_type": "multiple_choice",
+     "options": [
+      "20x³ + 4 + C",
+      "5x⁵ + 4x² + C",
+      "5x⁵/4 + 4x² + C",
+      "x⁵ + 2x² + C"
+     ],
+     "correct_answer": "3",
+     "level": "standard",
+     "seconds": 90,
+     "check": {
+      "ask": "antiderivative",
+      "f": [
+       [
+        5,
+        4
+       ],
+       [
+        4,
+        1
+       ]
+      ]
+     }
+    },
+    {
+     "set": "recheck",
+     "subtype": "value",
+     "title": "Проверка · значение первообразной, x = 2",
+     "content": "F′(x) = 4x³ и F(0) = 5. Найдите F(2).",
+     "answer_type": "single_answer",
+     "correct_answer": "21",
+     "level": "standard",
+     "seconds": 120,
+     "check": {
+      "ask": "antiderivative_value",
+      "f": [
+       [
+        4,
+        3
+       ]
+      ],
+      "c": 5,
+      "x1": 2
+     }
+    }
+   ]
+  },
+  {
+   "code": "definite_integral",
+   "name": "Определённый интеграл",
+   "order": 20,
+   "requires": [
+    "integrals/antiderivative_power"
+   ],
+   "meta": {
+    "prerequisites": [
+     "подстановка пределов"
+    ],
+    "criterion": "все задания повторной проверки верны с первого ответа",
+    "min_correct": 3,
+    "minutes": 15
+   },
+   "tasks": [
+    {
+     "set": "diagnostic",
+     "subtype": "mono",
+     "title": "Диагностика · интеграл 2x от 0 до 3",
+     "content": "Вычислите определённый интеграл функции f(x) = 2x на отрезке [0; 3].",
+     "answer_type": "single_answer",
+     "correct_answer": "9",
+     "level": "basic",
+     "seconds": 150,
+     "check": {
+      "ask": "integral",
+      "f": [
+       [
+        2,
+        1
+       ]
+      ],
+      "a": 0,
+      "b": 3
+     }
+    },
+    {
+     "set": "diagnostic",
+     "subtype": "poly",
+     "title": "Диагностика · интеграл 3x² + 2x от 0 до 2",
+     "content": "Вычислите определённый интеграл функции f(x) = 3x² + 2x на отрезке [0; 2].",
+     "answer_type": "single_answer",
+     "correct_answer": "12",
+     "level": "basic",
+     "seconds": 150,
+     "check": {
+      "ask": "integral",
+      "f": [
+       [
+        3,
+        2
+       ],
+       [
+        2,
+        1
+       ]
+      ],
+      "a": 0,
+      "b": 2
+     }
+    },
+    {
+     "set": "diagnostic",
+     "subtype": "shifted",
+     "title": "Диагностика · интеграл 3x² от 1 до 2",
+     "content": "Вычислите определённый интеграл функции f(x) = 3x² на отрезке [1; 2].",
+     "answer_type": "single_answer",
+     "correct_answer": "7",
+     "level": "basic",
+     "seconds": 150,
+     "check": {
+      "ask": "integral",
+      "f": [
+       [
+        3,
+        2
+       ]
+      ],
+      "a": 1,
+      "b": 2
+     }
+    },
+    {
+     "set": "practice",
+     "subtype": "mono",
+     "title": "Практика · интеграл 4x³ от 0 до 2",
+     "content": "Вычислите определённый интеграл функции f(x) = 4x³ на отрезке [0; 2].",
+     "answer_type": "single_answer",
+     "correct_answer": "16",
+     "level": "standard",
+     "seconds": 150,
+     "explanation": "F(x) = x⁴. По формуле Ньютона — Лейбница F(2) − F(0) = 16.",
+     "check": {
+      "ask": "integral",
+      "f": [
+       [
+        4,
+        3
+       ]
+      ],
+      "a": 0,
+      "b": 2
+     }
+    },
+    {
+     "set": "practice",
+     "subtype": "poly",
+     "title": "Практика · интеграл 2x + 3 от 0 до 4",
+     "content": "Вычислите определённый интеграл функции f(x) = 2x + 3 на отрезке [0; 4].",
+     "answer_type": "single_answer",
+     "correct_answer": "28",
+     "level": "standard",
+     "seconds": 150,
+     "explanation": "F(x) = x² + 3x. По формуле Ньютона — Лейбница F(4) − F(0) = 28.",
+     "check": {
+      "ask": "integral",
+      "f": [
+       [
+        2,
+        1
+       ],
+       [
+        3,
+        0
+       ]
+      ],
+      "a": 0,
+      "b": 4
+     }
+    },
+    {
+     "set": "practice",
+     "subtype": "shifted",
+     "title": "Практика · интеграл 2x + 1 от 1 до 3",
+     "content": "Вычислите определённый интеграл функции f(x) = 2x + 1 на отрезке [1; 3].",
+     "answer_type": "single_answer",
+     "correct_answer": "10",
+     "level": "standard",
+     "seconds": 150,
+     "explanation": "F(x) = x² + x. По формуле Ньютона — Лейбница F(3) − F(1) = 10.",
+     "check": {
+      "ask": "integral",
+      "f": [
+       [
+        2,
+        1
+       ],
+       [
+        1,
+        0
+       ]
+      ],
+      "a": 1,
+      "b": 3
+     }
+    },
+    {
+     "set": "recheck",
+     "subtype": "mono",
+     "title": "Проверка · интеграл 5x⁴ от 0 до 2",
+     "content": "Вычислите определённый интеграл функции f(x) = 5x⁴ на отрезке [0; 2].",
+     "answer_type": "single_answer",
+     "correct_answer": "32",
+     "level": "standard",
+     "seconds": 150,
+     "check": {
+      "ask": "integral",
+      "f": [
+       [
+        5,
+        4
+       ]
+      ],
+      "a": 0,
+      "b": 2
+     }
+    },
+    {
+     "set": "recheck",
+     "subtype": "poly",
+     "title": "Проверка · интеграл 4x³ + 2x от 0 до 3",
+     "content": "Вычислите определённый интеграл функции f(x) = 4x³ + 2x на отрезке [0; 3].",
+     "answer_type": "single_answer",
+     "correct_answer": "90",
+     "level": "standard",
+     "seconds": 150,
+     "check": {
+      "ask": "integral",
+      "f": [
+       [
+        4,
+        3
+       ],
+       [
+        2,
+        1
+       ]
+      ],
+      "a": 0,
+      "b": 3
+     }
+    },
+    {
+     "set": "recheck",
+     "subtype": "shifted",
+     "title": "Проверка · интеграл 3x² + 4x от 1 до 3",
+     "content": "Вычислите определённый интеграл функции f(x) = 3x² + 4x на отрезке [1; 3].",
+     "answer_type": "single_answer",
+     "correct_answer": "42",
+     "level": "standard",
+     "seconds": 150,
+     "check": {
+      "ask": "integral",
+      "f": [
+       [
+        3,
+        2
+       ],
+       [
+        4,
+        1
+       ]
+      ],
+      "a": 1,
+      "b": 3
+     }
+    }
+   ]
+  }
+ ]
+}

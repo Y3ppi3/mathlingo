@@ -1,0 +1,167 @@
+{
+  "practice": {
+    "hintTitle": "Nicht ganz. Tipp:",
+    "firstTry": "Richtig! +{{points}}",
+    "afterHint": "Im zweiten Versuch richtig: +{{points}}",
+    "revealed": "Richtige Antwort: {{answer}}",
+    "fallback": {
+      "limits": "Betrachte die Werte auf beiden Seiten des Punktes, nicht im Punkt selbst.",
+      "series": "Sieh dir die Glieder an: Gehen sie gegen null, und wie schnell?",
+      "slope": "Vergleiche die Kurve mit den Feldstrichen nicht nur im markierten Punkt, sondern auch weiter weg."
+    }
+  },
+  "route": {
+    "title": "Mein Lernpfad",
+    "source": {
+      "individual": "Dir zugewiesene Karte",
+      "group": "Karte deiner Gruppe",
+      "default": "Empfohlene Karte",
+      "auto": "Passend zu deinem Niveau",
+      "catalog": "Alle Spiele"
+    },
+    "autoNote": "Es ist keine Lernkarte zugewiesen – hier sind Spiele für dein Niveau. Dein Fortschritt wird trotzdem gespeichert.",
+    "progress": "{{done}} von {{total}} erledigt",
+    "requires": "Zuerst: {{stages}}",
+    "status": {
+      "done": "Erledigt",
+      "available": "Kann losgehen",
+      "locked": "Noch gesperrt",
+      "unavailable": "Vorübergehend nicht verfügbar"
+    },
+    "empty": "Für den Lernpfad gibt es noch keine Spiele – schau in den Katalog unten.",
+    "error": "Der Lernpfad konnte gerade nicht geladen werden. Die Spiele im Katalog unten funktionieren, der Fortschritt wird gespeichert.",
+    "showAll": "Ganzen Lernpfad zeigen ({{count}})",
+    "collapse": "Einklappen",
+    "warning": {
+      "assigned_map_missing": "Die zugewiesene Karte existiert nicht mehr – vorerst wird ein Ersatzpfad gezeigt.",
+      "assigned_map_archived": "Die zugewiesene Karte wurde archiviert – vorerst wird ein Ersatzpfad gezeigt. Deine Lehrkraft sieht das.",
+      "assigned_map_version_missing": "Die Version der zugewiesenen Karte ist nicht verfügbar – vorerst wird ein Ersatzpfad gezeigt."
+    }
+  },
+  "assignments": {
+    "title": "Aufgaben",
+    "due": "fällig {{date}}",
+    "progress": "{{done}} von {{total}}",
+    "status": {
+      "active": "In Arbeit",
+      "completed": "Erledigt",
+      "unavailable": "Problem",
+      "withdrawn": "Zurückgezogen"
+    },
+    "problem": {
+      "content_missing": "Das Spiel dieser Aufgabe ist nicht mehr im Katalog. Deine Lehrkraft sieht das und korrigiert es.",
+      "content_archived": "Ein Teil der Aufgabe ist vorübergehend nicht verfügbar. Den Rest kannst du erledigen – er zählt.",
+      "version_missing": "Die Kartenversion dieser Aufgabe ist nicht verfügbar. Deine Lehrkraft sieht das.",
+      "map_archived": "Die Karte dieser Aufgabe wurde archiviert. Deine Lehrkraft sieht das.",
+      "unsupported_content": "Diese Aufgabe enthält etwas, das die App noch nicht anzeigen kann.",
+      "topic_unavailable": "Das Thema ist vorübergehend nicht verfügbar. Die Lehrkraft sieht das."
+    },
+    "topicsTitle": "Zugewiesene Themen",
+    "teacher": "Zugewiesen von {{name}}",
+    "byStaff": "Von MathLingo zugewiesen",
+    "overdue": "überfällig",
+    "failed": "Prüfung nicht bestanden – wiederhole die Übungen."
+  },
+  "game": {
+    "unavailable": {
+      "game_archived": "Dieses Spiel ist vorübergehend nicht veröffentlicht. Wähle ein anderes im Katalog.",
+      "scenario_withdrawn": "Die Aufgaben dieses Spiels wurden zurückgezogen. Wähle ein anderes Spiel.",
+      "scenario_missing": "Für diesen Spielmodus gibt es noch keine Aufgaben."
+    },
+    "loadFailed": "Das Spiel konnte nicht geladen werden. Prüfe die Verbindung und versuche es erneut.",
+    "backToGames": "Zu den Spielen",
+    "assignment": {
+      "pending": "Ergebnis für die Aufgabe wird gespeichert…",
+      "recorded": "Dieser Schritt zählt für die Aufgabe.",
+      "completed": "Aufgabe erledigt!",
+      "reason": {
+        "not_passed": "Für die Aufgabe musst du das Spiel bestehen – versuch es noch einmal.",
+        "stage_locked": "Dieser Schritt der Aufgabe ist noch gesperrt – erledige zuerst die vorherigen.",
+        "assignment_inactive": "Die Aufgabe wurde zurückgezogen; das Ergebnis zählt als normale Übung.",
+        "not_assigned": "Diese Aufgabe ist nicht deine; das Ergebnis zählt als normale Übung.",
+        "stage_mismatch": "Dieses Spiel gehört nicht zur Aufgabe; das Ergebnis zählt als normale Übung.",
+        "content_archived": "Das Spiel ist nicht mehr veröffentlicht und zählt nicht für die Aufgabe.",
+        "other": "Das Ergebnis ist gespeichert, zählt aber nicht für die Aufgabe."
+      }
+    }
+  },
+  "hub": {
+    "catalogFailed": "Der Spielekatalog konnte nicht geladen werden. Das ist ein Verbindungsproblem, kein leerer Katalog.",
+    "retry": "Erneut versuchen"
+  },
+  "map": {
+    "noMaps": "Für dieses Fach gibt es noch keine Abenteuerkarte.",
+    "noMapsHint": "Spiele zu diesem Thema sind bereits im Katalog, und dein Fortschritt wird gespeichert.",
+    "toGames": "Spiele öffnen"
+  },
+  "pilot": {
+    "title": "Pilot: drei Schritte je Thema",
+    "subtitle": "Drei Schritte der Reihe nach: Diagnose, Übung mit Lösungsweg, dann eine Nachprüfung mit neuen Aufgaben.",
+    "teacherFirst": "Zuerst die Aufgabe deiner Lehrkraft: „{{title}}“.",
+    "openAssignment": "Öffnen",
+    "step": {
+      "diagnostic": "Diagnose",
+      "practice": "Übung",
+      "recheck": "Nachprüfung"
+    },
+    "start": "Starten",
+    "continue": "Fortsetzen",
+    "done": "Erledigt",
+    "score": "{{correct}} von {{total}}",
+    "locked": "Nach dem vorherigen Schritt",
+    "loading": "Wird geladen…",
+    "loadError": "Die Pilotaufgaben konnten nicht geladen werden. Lade die Seite neu.",
+    "missing": "Dieser Satz ist gerade nicht verfügbar.",
+    "firstDo": "Schließe zuerst den Schritt „{{step}}“ ab.",
+    "question": "Aufgabe {{current}} von {{total}}",
+    "choose": "Wähle eine Antwort",
+    "answerLabel": "Deine Antwort",
+    "answer": "Antworten",
+    "sending": "Wird gesendet…",
+    "sendError": "Die Antwort wurde nicht gesendet. Versuche es noch einmal.",
+    "correct": "Richtig",
+    "wrong": "Falsch",
+    "retry": "Noch einmal lösen",
+    "repeatNote": "Der Lösungsweg wurde schon gezeigt, daher zählt ein weiterer Versuch nicht für den Lernstand.",
+    "next": "Weiter",
+    "finish": "Abschließen",
+    "finished": {
+      "practice": "Übung abgeschlossen",
+      "recheck": "Nachprüfung abgeschlossen"
+    },
+    "firstTry": "Beim ersten Versuch richtig: {{correct}} von {{total}}",
+    "toRecheck": "Zur Nachprüfung",
+    "toDashboard": "Zum Dashboard",
+    "about": "Zur Fertigkeit · etwa {{minutes}} Min.",
+    "prerequisites": "Vorkenntnisse",
+    "criterion": "Die Fertigkeit zählt, wenn",
+    "course": "Kursabschnitt",
+    "openSource": "Quelle öffnen",
+    "passed": "✓ Neues Beispiel selbstständig gelöst",
+    "notPassed": "Kriterium noch nicht erfüllt",
+    "explore": "Erkundung anzeigen",
+    "toTask": "Zur Aufgabe →",
+    "skipExplore": "Erkundung überspringen",
+    "game": "Spiel zum Thema",
+    "criterionCount": "mindestens {{n}} von {{total}} Aufgaben der Wiederholungsprüfung beim ersten Versuch richtig sind",
+    "showAll": "Alle Themen anzeigen ({{n}})",
+    "showLess": "Weniger anzeigen",
+    "again": "erneut",
+    "retryPractice": "Übung wiederholen",
+    "retryCheck": "Prüfung wiederholen",
+    "retryHint": "Damit das Thema zählt, wiederhole die Übung und die Prüfung. Die Aufgaben sind dieselben.",
+    "passedRetry": "✓ Prüfung im Wiederholungsversuch bestanden"
+  },
+  "assistant": {
+    "hint": "Tipp von Chubzik",
+    "mistake": "Warum falsch? Chubzik fragen",
+    "thinking": "Chubzik überlegt…",
+    "stop": "Nicht warten",
+    "again": "Erneut fragen",
+    "label": "Chubzik · KI-Antwort, kann falsch sein",
+    "test": "Testantwort",
+    "limit": "Vorerst keine Anfragen an Chubzik mehr. Du kannst ohne ihn weitermachen.",
+    "unavailable": "Chubzik ist gerade nicht erreichbar. Du kannst ohne ihn weitermachen.",
+    "filtered": "Chubzik konnte nicht helfen, ohne die Lösung zu verraten."
+  }
+}

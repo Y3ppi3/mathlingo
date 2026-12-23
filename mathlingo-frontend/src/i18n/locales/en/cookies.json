@@ -1,0 +1,30 @@
+{
+  "banner": {
+    "title": "We use cookies",
+    "text": "Necessary cookies keep you logged in and protect against forged requests. The Nunito font is loaded from Google's servers only with your consent.",
+    "acceptAll": "Accept all",
+    "rejectOptional": "Necessary only",
+    "settings": "Customise",
+    "label": "Cookie consent"
+  },
+  "modal": {
+    "title": "Cookie settings",
+    "intro": "Choose what may be used. You can change your decision at any time via “Cookie settings” at the bottom of the page.",
+    "save": "Save my choice",
+    "rejectAll": "Reject optional",
+    "acceptAll": "Accept all",
+    "alwaysOn": "Always on",
+    "noPolicy": "The MathLingo privacy policy has not been published yet. Everything the site stores in your browser is listed here."
+  },
+  "categories": {
+    "necessary": {
+      "title": "Necessary",
+      "description": "The session cookie (token) after you log in, and settings you chose yourself: theme, language and this consent decision. Logging in and account protection do not work without them."
+    },
+    "externalFonts": {
+      "title": "External fonts",
+      "description": "The Nunito font is loaded from Google Fonts. Google receives your IP address and browser details. Without consent, a system font is used."
+    }
+  },
+  "saved": "Cookie settings saved"
+}

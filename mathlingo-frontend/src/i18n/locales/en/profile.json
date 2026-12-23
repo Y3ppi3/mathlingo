@@ -1,0 +1,80 @@
+{
+  "loading": "Loading profile…",
+  "loadFailed": "Could not load your profile",
+  "title": "Profile",
+  "subtitle": "Your personal page",
+  "settings": "Settings",
+  "level": {
+    "school": "School curriculum",
+    "student": "University student",
+    "advanced": "Advanced"
+  },
+  "stats": {
+    "stars": "Stars in games",
+    "levels": "Levels completed",
+    "attempts": "Exercises solved",
+    "accuracy": "Accuracy"
+  },
+  "points_one": "{{count}} point",
+  "points_other": "{{count}} points",
+  "streak_one": "{{count}}-day streak",
+  "streak_other": "{{count}}-day streak",
+  "achievements": {
+    "title": "Achievements",
+    "empty": "You don't have any achievements yet.",
+    "emptyLink": "Keep learning",
+    "emptyTail": " to earn some!"
+  },
+  "settingsPage": {
+    "title": "Profile settings",
+    "subtitle": "Manage your account and preferences",
+    "backToProfile": "Back to profile",
+    "basic": "Basic information",
+    "username": "Username",
+    "avatar": "Avatar",
+    "avatarHint": "Choose an avatar from the gallery. It will appear in your profile and menu.",
+    "emailLocked": "Your email cannot be changed after registration.",
+    "noChanges": "No changes to save.",
+    "saved": "Profile updated!",
+    "saveFailed": "Could not save: {{message}}",
+    "password": "Change password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm",
+    "changePassword": "Change password",
+    "notifications": "Notifications",
+    "toggle": "Toggle: {{label}}",
+    "notif": {
+      "email": {
+        "label": "Email notifications",
+        "desc": "Receive notifications by email"
+      },
+      "browser": {
+        "label": "Browser notifications",
+        "desc": "Push notifications in the browser"
+      },
+      "weekly": {
+        "label": "Weekly report",
+        "desc": "A summary of your progress for the week"
+      },
+      "achievements": {
+        "label": "Achievements",
+        "desc": "Notifications about new achievements"
+      }
+    },
+    "danger": "Danger zone",
+    "dangerText": "Deleting your account cannot be undone. All data will be destroyed.",
+    "delete": "Delete account",
+    "assistant": "Chubzik assistant",
+    "assistantProactive": "Offer a hint when I'm stuck",
+    "assistantProactiveDesc": "Chubzik offers a hint after several incorrect answers. Hints on request are always available."
+  },
+  "avatarSelector": {
+    "title": "Choose an avatar",
+    "option": "Avatar {{id}}",
+    "selected": "Selected avatar",
+    "none": "None",
+    "change": "Change avatar",
+    "choose": "Choose avatar"
+  }
+}

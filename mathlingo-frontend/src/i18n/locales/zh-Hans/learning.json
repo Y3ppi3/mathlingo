@@ -1,0 +1,167 @@
+{
+  "practice": {
+    "hintTitle": "还差一点。提示：",
+    "firstTry": "正确！+{{points}}",
+    "afterHint": "第二次答对：+{{points}}",
+    "revealed": "正确答案：{{answer}}",
+    "fallback": {
+      "limits": "看看该点两侧的取值，而不是该点本身。",
+      "series": "观察各项本身：它们是否趋于零？趋于零的速度如何？",
+      "slope": "不仅在标记点处，也在远离它的地方，把曲线与方向场的短线对照。"
+    }
+  },
+  "route": {
+    "title": "我的学习路线",
+    "source": {
+      "individual": "为你分配的地图",
+      "group": "你所在小组的地图",
+      "default": "推荐地图",
+      "auto": "根据你的水平挑选",
+      "catalog": "全部游戏"
+    },
+    "autoNote": "尚未分配学习地图——这里是适合你水平的游戏。你的进度都会被保存。",
+    "progress": "已完成 {{done}}/{{total}}",
+    "requires": "需先完成：{{stages}}",
+    "status": {
+      "done": "已完成",
+      "available": "可以开始",
+      "locked": "暂未解锁",
+      "unavailable": "暂时不可用"
+    },
+    "empty": "路线中暂无游戏——请查看下方目录。",
+    "error": "路线暂时无法加载。下方目录中的游戏仍可使用，进度会被保存。",
+    "showAll": "显示完整路线（{{count}}）",
+    "collapse": "收起",
+    "warning": {
+      "assigned_map_missing": "分配的地图已不存在——暂时显示备用路线。",
+      "assigned_map_archived": "分配的地图已归档——暂时显示备用路线。老师可以看到这一情况。",
+      "assigned_map_version_missing": "分配的地图版本不可用——暂时显示备用路线。"
+    }
+  },
+  "assignments": {
+    "title": "作业",
+    "due": "截止 {{date}}",
+    "progress": "{{done}}/{{total}}",
+    "status": {
+      "active": "进行中",
+      "completed": "已完成",
+      "unavailable": "存在问题",
+      "withdrawn": "已撤回"
+    },
+    "problem": {
+      "content_missing": "作业中的游戏已不在目录中。老师可以看到并会修正。",
+      "content_archived": "作业的一部分暂时不可用。其余部分仍可完成并计入。",
+      "version_missing": "作业对应的地图版本不可用。老师可以看到这一情况。",
+      "map_archived": "作业对应的地图已归档。老师可以看到这一情况。",
+      "unsupported_content": "作业中包含应用暂时无法显示的内容。",
+      "topic_unavailable": "该主题暂时不可用，老师可以看到这一情况。"
+    },
+    "topicsTitle": "指定主题",
+    "teacher": "布置人：{{name}}",
+    "byStaff": "由 MathLingo 布置",
+    "overdue": "已逾期",
+    "failed": "检测未通过，请重新练习。"
+  },
+  "game": {
+    "unavailable": {
+      "game_archived": "该游戏已暂时下架。请在目录中选择其他游戏。",
+      "scenario_withdrawn": "该游戏的题目已被管理员撤回。请选择其他游戏。",
+      "scenario_missing": "该游戏模式暂无题目。"
+    },
+    "loadFailed": "游戏加载失败——请检查网络后重试。",
+    "backToGames": "返回游戏",
+    "assignment": {
+      "pending": "正在为作业保存结果……",
+      "recorded": "该步骤已计入作业。",
+      "completed": "作业已完成！",
+      "reason": {
+        "not_passed": "作业要求通关该游戏——再试一次吧。",
+        "stage_locked": "该作业步骤尚未解锁——请先完成前面的步骤。",
+        "assignment_inactive": "作业已撤回——结果按普通练习保存。",
+        "not_assigned": "这不是你的作业——结果按普通练习保存。",
+        "stage_mismatch": "该游戏不属于此作业——结果按普通练习保存。",
+        "content_archived": "该游戏已下架——未计入作业。",
+        "other": "结果已保存，但未计入作业。"
+      }
+    }
+  },
+  "hub": {
+    "catalogFailed": "游戏目录加载失败。这是连接问题，并非目录为空。",
+    "retry": "重试"
+  },
+  "map": {
+    "noMaps": "该科目暂无冒险地图。",
+    "noMapsHint": "该主题的游戏已在目录中，进度会被保存。",
+    "toGames": "打开游戏"
+  },
+  "pilot": {
+    "title": "试点：每个主题三步",
+    "subtitle": "按顺序完成三步：诊断、带解析的练习、用新题目复测。",
+    "teacherFirst": "请先完成老师布置的作业：“{{title}}”。",
+    "openAssignment": "打开",
+    "step": {
+      "diagnostic": "诊断",
+      "practice": "练习",
+      "recheck": "复测"
+    },
+    "start": "开始",
+    "continue": "继续",
+    "done": "已完成",
+    "score": "{{correct}} / {{total}}",
+    "locked": "完成上一步后开放",
+    "loading": "加载中…",
+    "loadError": "无法加载试点题目，请刷新页面。",
+    "missing": "该题组暂时不可用。",
+    "firstDo": "请先完成“{{step}}”这一步。",
+    "question": "第 {{current}} 题，共 {{total}} 题",
+    "choose": "请选择答案",
+    "answerLabel": "你的答案",
+    "answer": "提交答案",
+    "sending": "提交中…",
+    "sendError": "答案未能提交，请重试。",
+    "correct": "正确",
+    "wrong": "错误",
+    "retry": "再做一次",
+    "repeatNote": "解析已经显示，因此再次作答不计入掌握度。",
+    "next": "下一题",
+    "finish": "完成",
+    "finished": {
+      "practice": "练习已完成",
+      "recheck": "复测已完成"
+    },
+    "firstTry": "首次作答正确：{{correct}} / {{total}}",
+    "toRecheck": "进入复测",
+    "toDashboard": "返回主页",
+    "about": "技能说明 · 约 {{minutes}} 分钟",
+    "prerequisites": "需要先掌握",
+    "criterion": "达标条件",
+    "course": "课程章节",
+    "openSource": "打开来源",
+    "passed": "✓ 已独立解出新例题",
+    "notPassed": "尚未达到达标条件",
+    "explore": "显示探究",
+    "toTask": "开始做题 →",
+    "skipExplore": "跳过探究",
+    "game": "相关游戏",
+    "criterionCount": "复测题中至少有 {{n}}/{{total}} 道首次作答正确",
+    "showAll": "显示全部主题（{{n}}）",
+    "showLess": "收起",
+    "again": "重做",
+    "retryPractice": "重新练习",
+    "retryCheck": "重新测验",
+    "retryHint": "要计入该主题，请重新练习并重新测验。题目相同。",
+    "passedRetry": "✓ 重测通过"
+  },
+  "assistant": {
+    "hint": "向 Chubzik 要提示",
+    "mistake": "为什么错了？问问 Chubzik",
+    "thinking": "Chubzik 正在思考…",
+    "stop": "不等了",
+    "again": "再问一次",
+    "label": "Chubzik · AI 回答，可能有误",
+    "test": "测试回复",
+    "limit": "暂时无法继续向 Chubzik 提问。你可以不依靠它继续学习。",
+    "unavailable": "Chubzik 暂时无法使用。你可以不依靠它继续学习。",
+    "filtered": "Chubzik 无法在不透露答案的情况下提供帮助。"
+  }
+}

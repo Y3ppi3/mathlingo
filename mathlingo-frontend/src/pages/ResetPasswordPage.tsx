@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Sigma, Eye, EyeOff, CheckCircle2 } from "lucide-react";
 import { confirmPasswordReset } from "../api/studentApi";
+import { useTranslation } from "react-i18next";
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -16,21 +17,22 @@ const ResetPasswordPage = () => {
     const [error, setError] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const [success, setSuccess] = useState(false);
+    const { t } = useTranslation('auth');
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError("");
 
         if (password.length < MIN_PASSWORD_LENGTH) {
-            setError(`Пароль должен быть не короче ${MIN_PASSWORD_LENGTH} символов`);
+            setError(t("reset.tooShort", { count: MIN_PASSWORD_LENGTH }));
             return;
         }
         if (password !== confirmPassword) {
-            setError("Пароли не совпадают");
+            setError(t("reset.mismatch"));
             return;
         }
         if (!token) {
-            setError("Ссылка недействительна — запросите сброс пароля заново");
+            setError(t("reset.noToken"));
             return;
         }
 
@@ -41,7 +43,7 @@ const ResetPasswordPage = () => {
         } catch (err: unknown) {
             const message =
                 (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-                "Ссылка недействительна или истекла — запросите сброс пароля заново";
+                t("reset.expired");
             setError(message);
         } finally {
             setIsLoading(false);
@@ -62,7 +64,7 @@ const ResetPasswordPage = () => {
                             <Sigma className="w-7 h-7 text-white" />
                         </div>
                         <h1 className="text-2xl font-extrabold text-gray-900 dark:text-white transition-colors">
-                            Новый пароль
+                            {t("reset.title")}
                         </h1>
                     </div>
 
@@ -70,14 +72,14 @@ const ResetPasswordPage = () => {
                         <div className="text-center">
                             <CheckCircle2 className="w-12 h-12 text-feather mx-auto mb-3 animate-pop-in" />
                             <p className="text-sm text-gray-600 dark:text-slate-300 mb-6">
-                                Пароль изменён. Теперь можно войти с новым паролем.
+                                {t("reset.success")}
                             </p>
                             <button
                                 type="button"
                                 onClick={() => navigate("/login")}
                                 className="btn-3d w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-base py-3 focus-visible:ring-brand-light"
                             >
-                                Войти
+                                {t("reset.toLogin")}
                             </button>
                         </div>
                     ) : (
@@ -93,7 +95,7 @@ const ResetPasswordPage = () => {
                                     htmlFor="new-password"
                                     className="block text-sm font-bold text-gray-600 dark:text-slate-300 mb-1.5 transition-colors"
                                 >
-                                    Новый пароль
+                                    {t("reset.newPassword")}
                                 </label>
                                 <div className="relative">
                                     <input
@@ -111,7 +113,7 @@ const ResetPasswordPage = () => {
                                         onClick={() => setShowPass(!showPass)}
                                         style={{ padding: 0 }}
                                         className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center text-gray-400 dark:text-slate-400 hover:text-gray-700 dark:hover:text-white transition-colors"
-                                        aria-label={showPass ? "Скрыть пароль" : "Показать пароль"}
+                                        aria-label={showPass ? t("hidePassword") : t("showPassword")}
                                     >
                                         {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                                     </button>
@@ -123,7 +125,7 @@ const ResetPasswordPage = () => {
                                     htmlFor="confirm-password"
                                     className="block text-sm font-bold text-gray-600 dark:text-slate-300 mb-1.5 transition-colors"
                                 >
-                                    Повторите пароль
+                                    {t("reset.confirm")}
                                 </label>
                                 <input
                                     type={showPass ? "text" : "password"}
@@ -142,7 +144,7 @@ const ResetPasswordPage = () => {
                                 disabled={isLoading}
                                 className="btn-3d w-full bg-brand hover:bg-brand-dark border-brand-deep text-white text-base py-3 disabled:opacity-60 focus-visible:ring-brand-light"
                             >
-                                {isLoading ? "Сохранение..." : "Сохранить пароль"}
+                                {isLoading ? t("reset.submitting") : t("reset.submit")}
                             </button>
                         </form>
                     )}
@@ -153,7 +155,7 @@ const ResetPasswordPage = () => {
                                 to="/login"
                                 className="font-bold text-brand dark:text-brand-light hover:underline transition-colors"
                             >
-                                Вернуться ко входу
+                                {t("backToLogin")}
                             </Link>
                         </p>
                     )}

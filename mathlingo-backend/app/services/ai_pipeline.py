@@ -86,6 +86,40 @@ def _ai_critic(draft: Dict[str, Any]) -> Dict[str, Any]:
     return {"verdict": "ok", "note": None}
 
 
+def _check_math(draft: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """
+    Математическая проверка кодом (Content Studio): если модель дала
+    check_expression (арифметика без переменных), его значение должно совпасть
+    с correct_answer. Нет выражения — None (не проверялось), а не «прошло».
+    """
+    expr = draft.get("check_expression")
+    if not expr or draft.get("answer_type") != "single_answer":
+        return None
+    from app.ai.math_suite import safe_eval
+    try:
+        expected = safe_eval(str(expr))
+        given = safe_eval(str(draft.get("correct_answer", "")).replace(",", "."))
+    except Exception:
+        return {"passed": False, "detail": "check_expression или ответ не разбираются"}
+    if abs(expected - given) > 1e-6 * max(1.0, abs(expected)):
+        return {"passed": False, "detail": f"ответ не совпадает с вычисленным значением ({expected:g})"}
+    return {"passed": True, "detail": None}
+
+
+def _normalize(text: str) -> str:
+    import re
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text or "")).strip().lower()
+
+
+def _check_duplicate(db: Session, order: AIGenerationOrder, item: AIGenerationItem, draft: Dict[str, Any]) -> Dict[str, Any]:
+    """Точный дубль после нормализации: среди заданий темы и уже готовых элементов заказа."""
+    norm = _normalize(draft.get("content", ""))
+    for t in db.query(Task.id, Task.content).filter(Task.skill_id == order.skill_id).limit(5000):
+        if t.id != item.task_id and _normalize(t.content) == norm:
+            return {"duplicate": True, "of_task_id": t.id}
+    return {"duplicate": False, "of_task_id": None}
+
+
 def process_item(
     db: Session,
     order: AIGenerationOrder,
@@ -97,8 +131,17 @@ def process_item(
     try:
         draft = provider.generate(prompt_text, order.task_type, order.level)
     except Exception as e:
+        from app.ai.redact import redact
         item.status = "failed_generation"
-        item.failure_reason = str(e)
+        item.failure_reason = redact(str(e))[:500]
+        item.generation_meta = getattr(provider, "last_meta", None) or None
+        db.commit()
+        return
+    item.generation_meta = getattr(provider, "last_meta", None) or None
+    # Отмена, запрошенная, пока модель отвечала: ответ не нужен — черновик не создаём.
+    cancel_check = getattr(provider, "cancel_requested", None)
+    if callable(cancel_check) and cancel_check():
+        item.status, item.failure_reason = "cancelled", "Отменено администратором"
         db.commit()
         return
 
@@ -129,7 +172,32 @@ def process_item(
         db.commit()
         return
 
+    math_check = _check_math(draft)
+    if math_check is not None:
+        item.deterministic_check_result = {**answer_check, "math": math_check}
+        if not math_check["passed"]:
+            item.status = "failed_answer_check"
+            item.failure_reason = math_check["detail"]
+            db.commit()
+            return
+
+    # Только для шлюза: тестовый генератор (mock) намеренно даёт однотипные
+    # задачи, проверка дублей для него сделала бы старые тесты случайными.
+    dup = _check_duplicate(db, order, item, draft) if order.provider == "gateway" else None
+    item.duplicate_check_result = dup
+    if dup and dup["duplicate"]:
+        item.status = "failed_duplicate"
+        item.failure_reason = f"Совпадает с заданием #{dup['of_task_id']}"
+        db.commit()
+        return
+
     item.ai_critic_result = _ai_critic(draft)
+
+    # Защита от повторного создания черновика (повтор воркера после сбоя).
+    if item.task_id is not None:
+        item.status = "ready"
+        db.commit()
+        return
 
     task = Task(
         title=draft["title"],
@@ -164,12 +232,24 @@ def process_order(db: Session, order: AIGenerationOrder, provider: Optional[AIPr
     order.status = "processing"
     db.commit()
 
-    for i in range(order.count):
-        item = AIGenerationItem(order_id=order.id, index_in_order=i, status="pending")
-        db.add(item)
+    try:
+        for i in range(order.count):
+            item = AIGenerationItem(order_id=order.id, index_in_order=i, status="pending")
+            db.add(item)
+            db.commit()
+            db.refresh(item)
+            process_item(db, order, item, provider)
+    except Exception as e:  # D3: заказ не должен навсегда остаться в processing
+        import logging
+        from app.ai.redact import redact
+        db.rollback()
+        logging.getLogger("mathlingo.ai").exception("ai_order_failed order=%s", order.id)
+        for item in db.query(AIGenerationItem).filter_by(order_id=order.id, status="pending").all():
+            item.status, item.failure_reason = "failed_generation", redact(type(e).__name__)
+        order.status = "failed"
         db.commit()
-        db.refresh(item)
-        process_item(db, order, item, provider)
+        db.refresh(order)
+        return order
 
     order.status = "completed"
     order.created_at = order.created_at or datetime.utcnow()

@@ -11,19 +11,42 @@ tests/conftest.py подменяет _client на fakeredis перед кажд�
 """
 import json
 import os
-from typing import Any, Optional
+from functools import partial
+from typing import Any, Callable, Optional, TypeVar
 
 import redis
+from anyio import CapacityLimiter, to_thread
 
 _client: Optional[redis.Redis] = None
+DEFAULT_TIMEOUT_S = 2.0
+# Свой лимит, а не общий пул потоков: тот равен числу соединений к БД, и при
+# зависшем Redis его занимают обработчики, ждущие ответа.
+_off_loop_limiter = CapacityLimiter(20)
+T = TypeVar("T")
+
+
+def _timeout_s() -> float:
+    try:
+        value = float(os.getenv("REDIS_TIMEOUT_S", ""))
+    except ValueError:
+        return DEFAULT_TIMEOUT_S
+    return value if value > 0 else DEFAULT_TIMEOUT_S
 
 
 def get_client() -> redis.Redis:
     global _client
     if _client is None:
         redis_url = os.getenv("REDIS_URL", "redis://localhost:6379/0")
-        _client = redis.from_url(redis_url, decode_responses=True)
+        timeout = _timeout_s()
+        _client = redis.from_url(redis_url, decode_responses=True,
+                                 socket_timeout=timeout, socket_connect_timeout=timeout)
     return _client
+
+
+async def run_off_loop(func: Callable[..., T], *args: Any, limiter: Optional[CapacityLimiter] = None) -> T:
+    """Синхронное обращение к Redis из async-кода — в потоке. Вызов прямо на
+    цикле событий при зависшем Redis останавливает все запросы процесса."""
+    return await to_thread.run_sync(partial(func, *args), limiter=limiter or _off_loop_limiter)
 
 
 def get_json(key: str) -> Optional[Any]:
