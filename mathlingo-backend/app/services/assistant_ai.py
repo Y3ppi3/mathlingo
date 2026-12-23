@@ -124,7 +124,8 @@ def ai_hint(db: Session, gateway: Gateway, task: ExamTask, user_id: int, level: 
     user_text = f"<task>\n{(task.statement or '')[:3000]}\n</task>"
     if last_answer:
         user_text += f"\n<student_answer>{_ANSWER_CHARS.sub('', last_answer)[:60]}</student_answer>"
-    req = ChatRequest(messages=[ChatMessage("user", user_text)], system=system, max_tokens=400, timeout_s=20)
+    req = ChatRequest(messages=[ChatMessage("user", user_text)], system=system, max_tokens=400, timeout_s=20,
+                      thinking=False)
     # Соединение запроса не держим на время обращения к модели (до десятков секунд).
     db.commit()
     try:

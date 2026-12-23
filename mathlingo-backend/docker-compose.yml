@@ -59,6 +59,10 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_SECURITY: ${SMTP_SECURITY:-}
+      # ИИ-провайдеры (docs/AI_GATEWAY.md). Без AI_SECRETS_KEYS ключи в админке не добавить.
+      AI_SECRETS_KEYS: ${AI_SECRETS_KEYS:-}
+      AI_ALLOWED_CUSTOM_HOSTS: ${AI_ALLOWED_CUSTOM_HOSTS:-}
+      AI_GIGACHAT_CA_BUNDLE: ${AI_GIGACHAT_CA_BUNDLE:-}
     ports:
       - "8000:8000"
     volumes:

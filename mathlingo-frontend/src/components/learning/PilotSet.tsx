@@ -10,7 +10,10 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { fetchTaskGroup, getPilot, submitTaskAnswer, type PilotSkill, type PilotStep } from '../../api/studentApi';
+import {
+    fetchTaskGroup, getPilot, submitTaskAnswer, type AssistantAction, type PilotSkill, type PilotStep,
+} from '../../api/studentApi';
+import LessonAssistant from '../../features/assistant/LessonAssistant';
 import { FeatureUnavailable } from '../../features/flags/FeatureGate';
 import RestrictedAssistantNote from '../../features/assistant/RestrictedAssistantNote';
 import { useLessonTime } from '../../features/lessonTime/useLessonTime';
@@ -54,10 +57,13 @@ export default function PilotSet({ mode }: { mode: Mode }) {
     const [exploring, setExploring] = useState(true);
     const [sending, setSending] = useState(false);
     const [sendFailed, setSendFailed] = useState(false);
+    const [actions, setActions] = useState<AssistantAction[]>([]);
+    // Была ли подсказка к текущему заданию: уходит в попытку вместе с ответом.
+    const [hinted, setHinted] = useState(false);
     const startedAt = useRef(Date.now());
     const request = useRef(0);
     // Только пока на экране задания: исследование, ответ и разбор входят, итоги — нет.
-    useLessonTime(skillId, mode, view.kind === 'tasks');
+    const lessonVisit = useLessonTime(skillId, mode, view.kind === 'tasks');
 
     const reset = () => {
         setAnswer('');
@@ -70,7 +76,9 @@ export default function PilotSet({ mode }: { mode: Mode }) {
         const mine = ++request.current;
         const show = (next: View) => { if (mine === request.current) setView(next); };
         try {
-            const skill = (await getPilot()).skills.find((s) => s.skill_id === skillId);
+            const overview = await getPilot();
+            if (mine === request.current) setActions(overview.assistant ?? []);
+            const skill = overview.skills.find((s) => s.skill_id === skillId);
             if (!skill) return show({ kind: 'missing' });
             const repeat = retry ? skill.retry : null;
             const set = repeat ? repeat[mode] : skill[mode];
@@ -95,6 +103,7 @@ export default function PilotSet({ mode }: { mode: Mode }) {
     useEffect(() => {
         setView({ kind: 'loading' });
         setRepeated(false);
+        setHinted(false);
         setExploring(true);
         reset();
         void load();
@@ -158,6 +167,10 @@ export default function PilotSet({ mode }: { mode: Mode }) {
     }
 
     const task = view.tasks[view.index];
+    // Помощник — только в практике: до ответа подсказка, после неверного — разбор.
+    // Разбор ошибки называет ответ, поэтому только там, где его уже показал разбор задания.
+    const help: AssistantAction | null = mode !== 'practice' ? null
+        : !verdict ? 'hint' : !verdict.correct && verdict.explanation ? 'mistake' : null;
     const last = view.index === view.tasks.length - 1;
     const choices = task.answer_type === 'multiple_choice' ? task.options : null;
 
@@ -170,6 +183,7 @@ export default function PilotSet({ mode }: { mode: Mode }) {
     const advance = () => {
         reset();
         setRepeated(false);
+        setHinted(false);
         setExploring(false);
         if (!last) {
             setView({ ...view, index: view.index + 1 });
@@ -185,7 +199,7 @@ export default function PilotSet({ mode }: { mode: Mode }) {
         setSending(true);
         setSendFailed(false);
         try {
-            const result = await submitTaskAnswer(task.id, answer, Date.now() - startedAt.current);
+            const result = await submitTaskAnswer(task.id, answer, Date.now() - startedAt.current, hinted ? 1 : 0);
             if (mode === 'recheck') advance();
             else setVerdict({ correct: result.isCorrect, explanation: result.feedback ?? null });
         } catch {
@@ -262,6 +276,12 @@ export default function PilotSet({ mode }: { mode: Mode }) {
                     </button>
                 )}
             </form>
+
+            {help && actions.includes(help) && !(explorerOpen && view.index === 0) && (
+                // Новый ключ — новое задание: запоздавший ответ прошлого не покажется.
+                <LessonAssistant key={`${task.id}:${help}`} taskId={task.id} action={help} answer={answer} visit={lessonVisit}
+                    onHint={() => setHinted(true)} />
+            )}
         </main>
     );
 }

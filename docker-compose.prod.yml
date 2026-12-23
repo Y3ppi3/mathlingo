@@ -73,6 +73,8 @@ services:
       # Шифрование секретов AI-провайдеров (docs/AI_SECURITY.md). Без ключа
       # раздел «Искусственный интеллект» работает только на чтение.
       AI_SECRETS_KEYS: ${AI_SECRETS_KEYS:-}
+      AI_ALLOWED_CUSTOM_HOSTS: ${AI_ALLOWED_CUSTOM_HOSTS:-}
+      AI_GIGACHAT_CA_BUNDLE: ${AI_GIGACHAT_CA_BUNDLE:-}
       ADMIN_MFA_REQUIRED_ROLES: ${ADMIN_MFA_REQUIRED_ROLES:-}
       # Письма: адрес сайта для ссылок и SMTP (docs/ROLES.md). Без SMTP_HOST не отправляются.
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-}

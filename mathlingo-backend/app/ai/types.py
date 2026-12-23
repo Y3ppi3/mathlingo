@@ -27,6 +27,9 @@ class ChatRequest:
     json_schema: Optional[Dict[str, Any]] = None
     json_mode: bool = False
     timeout_s: float = 30.0
+    # False — просить провайдера отвечать без «размышлений»: коротким подсказкам
+    # они не нужны и могут съесть весь лимит вывода.
+    thinking: Optional[bool] = None
 
 
 @dataclass

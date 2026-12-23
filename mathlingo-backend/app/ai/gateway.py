@@ -336,7 +336,8 @@ class Gateway:
 
         hop_req = ChatRequest(messages=req.messages, system=req.system, max_tokens=max_tokens,
                               temperature=req.temperature if req.temperature is not None else (model.default_params or {}).get("temperature"),
-                              json_schema=req.json_schema, json_mode=req.json_mode, timeout_s=timeout)
+                              json_schema=req.json_schema, json_mode=req.json_mode, timeout_s=timeout,
+                              thinking=req.thinking)
         max_attempts = 1 + int(res_cfg["max_retries"])
         sent = False
         last_err: Optional[ProviderError] = None

@@ -11,7 +11,24 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from app.models import Organization, OrganizationSubscription, OrganizationTeacher, UserRole
+from app.ai import settings as ai_settings
+from app.models import AIRoute, Organization, OrganizationSubscription, OrganizationTeacher, User, UserRole
+from app.services import feature_flags
+
+
+def lesson_ai_actions(db: Session, user: User) -> list[str]:
+    """
+    Чем ИИ помогает этому ученику в занятии: "hint", "mistake". Пусто — ИИ нет:
+    флаг ai_lessons выключен, помощник не в режиме hybrid/ai или нет маршрута.
+    Тарифов для учеников пока нет — ВКР-07 добавит проверку подписки сюда.
+    """
+    # Сначала флаг: без него таблицы ИИ не читаются.
+    if not feature_flags.is_enabled(db, "ai_lessons", user=user):
+        return []
+    if ai_settings.get(db, "assistant")["mode"] not in ("hybrid", "ai"):
+        return []
+    ready = {route.purpose for route in db.query(AIRoute).filter(AIRoute.enabled.is_(True)) if route.chain}
+    return [action for action, purpose in (("hint", "hint"), ("mistake", "error_analysis")) if purpose in ready]
 
 
 def today() -> date:

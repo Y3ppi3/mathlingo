@@ -40,6 +40,9 @@ class FlagDef:
 REGISTRY: Dict[str, FlagDef] = {f.key: f for f in [
     FlagDef("ai_assistant", "AI-помощник (Чубзик)", False, "students",
             description="AI-пояснения к подсказкам. Без флага — только встроенные подсказки."),
+    FlagDef("ai_lessons", "ИИ-Чубзик в занятиях", False, "students",
+            description="Подсказка и разбор ошибки в практике по темам. Нужны маршруты «Подсказки Чубзика» и "
+                        "«Разбор ошибки», режим помощника hybrid или ai и миграция b0c1d2e3f4a5."),
     FlagDef("ai_content", "AI-генерация контента", True, "staff",
             description="Content Studio. Нужны также настроенные маршруты AI."),
     FlagDef("ai_playground", "AI Playground", True, "staff"),

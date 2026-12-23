@@ -1080,10 +1080,24 @@ export interface PilotRetry {
     recheck: PilotSetState;
 }
 
+/** Чем ИИ помогает в практике (ВКР-09): подсказка и разбор неверного ответа. */
+export type AssistantAction = 'hint' | 'mistake';
+
 export interface PilotOverview {
     assignment: { id: number; title: string; due_at: string | null } | null;
     skills: PilotSkill[];
+    assistant?: AssistantAction[];
 }
+
+export interface LessonAIReply {
+    status: 'ok' | 'limit' | 'unavailable' | 'filtered';
+    text: string | null;
+    is_test: boolean;
+}
+
+export const askLessonAI = async (body: {
+    action: AssistantAction; task_id: number; answer?: string; locale: string; visit_id?: string; active_ms?: number;
+}, signal: AbortSignal): Promise<LessonAIReply> => (await api.post('/api/learning/lesson-ai', body, { signal })).data;
 
 export type LessonStep = 'diagnostic' | 'practice' | 'recheck';
 

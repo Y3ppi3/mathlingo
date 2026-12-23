@@ -151,5 +151,17 @@
     "retryCheck": "重新测验",
     "retryHint": "要计入该主题，请重新练习并重新测验。题目相同。",
     "passedRetry": "✓ 重测通过"
+  },
+  "assistant": {
+    "hint": "向 Chubzik 要提示",
+    "mistake": "为什么错了？问问 Chubzik",
+    "thinking": "Chubzik 正在思考…",
+    "stop": "不等了",
+    "again": "再问一次",
+    "label": "Chubzik · AI 回答，可能有误",
+    "test": "测试回复",
+    "limit": "暂时无法继续向 Chubzik 提问。你可以不依靠它继续学习。",
+    "unavailable": "Chubzik 暂时无法使用。你可以不依靠它继续学习。",
+    "filtered": "Chubzik 无法在不透露答案的情况下提供帮助。"
   }
 }

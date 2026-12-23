@@ -63,7 +63,8 @@
       "experimental_sections": "Experimental sections",
       "maintenance_mode": "Maintenance mode",
       "teacher_accounts": "Teacher and university accounts",
-      "onboarding": "Onboarding and study plan"
+      "onboarding": "Onboarding and study plan",
+      "ai_lessons": "AI Chubzik in lessons"
     },
     "desc": {
       "ai_assistant": "AI hints in practice. AI is unavailable in exams and diagnostics regardless of the flag.",
@@ -77,7 +78,8 @@
       "experimental_sections": "Sections under development.",
       "maintenance_mode": "A maintenance message instead of learning sections.",
       "teacher_accounts": "Teacher and university roles, groups and invitations.",
-      "onboarding": "Goal questions, a diagnostic and a first-week plan for students."
+      "onboarding": "Goal questions, a diagnostic and a first-week plan for students.",
+      "ai_lessons": "Hints and mistake explanations in topic practice. No help in the diagnostic or the check. Needs AI routes and the hybrid or AI assistant mode."
     },
     "notWired": "not wired up yet"
   },

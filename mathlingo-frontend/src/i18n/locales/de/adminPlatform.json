@@ -63,7 +63,8 @@
       "experimental_sections": "Experimentelle Bereiche",
       "maintenance_mode": "Wartungsmodus",
       "teacher_accounts": "Konten für Lehrkräfte und Hochschulen",
-      "onboarding": "Onboarding und Lernplan"
+      "onboarding": "Onboarding und Lernplan",
+      "ai_lessons": "KI-Chubzik in Lektionen"
     },
     "desc": {
       "ai_assistant": "KI-Hinweise im Training. In Prüfungen und Diagnosen ist KI unabhängig vom Flag nicht verfügbar.",
@@ -77,7 +78,8 @@
       "experimental_sections": "Bereiche in Entwicklung.",
       "maintenance_mode": "Wartungshinweis statt Lernbereichen.",
       "teacher_accounts": "Rollen für Lehrkräfte und Hochschulen, Gruppen und Einladungen.",
-      "onboarding": "Fragen zum Ziel, Diagnose und Plan für die erste Woche."
+      "onboarding": "Fragen zum Ziel, Diagnose und Plan für die erste Woche.",
+      "ai_lessons": "Tipps und Fehlererklärungen beim Üben. Keine Hilfe in Diagnose und Prüfung. Erfordert KI-Routen und den Assistentenmodus „hybrid“ oder „AI“."
     },
     "notWired": "noch ohne Wirkung"
   },

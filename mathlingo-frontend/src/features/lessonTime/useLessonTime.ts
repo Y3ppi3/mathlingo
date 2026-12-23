@@ -4,7 +4,7 @@
 // пока вкладка видна и ученик не простаивает дольше IDLE_AFTER_MS. На сервер
 // уходит нарастающим итогом: потерянная или повторная отправка ничего не портит.
 // Ошибки молчат — занятию учёт времени не мешает.
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { sendLessonTime, type LessonStep } from '../../api/studentApi';
 import { useFeatures } from '../flags/FeaturesContext';
@@ -20,7 +20,11 @@ const INPUT_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'sc
 const newVisitId = () =>
     globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
+export type LessonSnapshot = { visit_id: string; active_ms: number };
+
+/** Возвращает функцию: какой визит идёт сейчас и сколько в нём уже набралось. */
 export function useLessonTime(skillId: number | undefined, step: LessonStep, running: boolean) {
+    const current = useRef<(() => LessonSnapshot) | null>(null);
     const { isOn } = useFeatures();
     const enabled = isOn('onboarding') || isOn('adaptive_learning') || isOn('teacher_accounts');
 
@@ -63,6 +67,11 @@ export function useLessonTime(skillId: number | undefined, step: LessonStep, run
             else send();
         };
 
+        current.current = () => {
+            count();
+            return { visit_id: visitId, active_ms: Math.round(active) };
+        };
+
         const timer = window.setInterval(() => {
             count();
             // От прошлой попытки, удачной или нет: после сбоя не повторяем каждую секунду.
@@ -71,6 +80,7 @@ export function useLessonTime(skillId: number | undefined, step: LessonStep, run
         INPUT_EVENTS.forEach((name) => window.addEventListener(name, input, { capture: true, passive: true }));
         document.addEventListener('visibilitychange', visibility);
         return () => {
+            current.current = null;
             window.clearInterval(timer);
             INPUT_EVENTS.forEach((name) => window.removeEventListener(name, input, { capture: true }));
             document.removeEventListener('visibilitychange', visibility);
@@ -78,4 +88,6 @@ export function useLessonTime(skillId: number | undefined, step: LessonStep, run
             send();
         };
     }, [enabled, skillId, step, running]);
+
+    return useCallback(() => current.current?.() ?? null, []);
 }

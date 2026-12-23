@@ -9,6 +9,7 @@ API `GET/PUT /admin/feature-flags`, журнал `GET /admin/feature-flags/chang
 | Ключ | По умолчанию | Аудитория | Критичный | Где проверяется сервером |
 |---|---|---|---|---|
 | `ai_assistant` | выкл | ученики | | `exam.py` — AI-часть подсказки |
+| `ai_lessons` | выкл | ученики | | `learning.py` — `POST /api/learning/lesson-ai` и список действий в `/api/learning/pilot` (LEARNING_ASSISTANT.md) |
 | `ai_content` | вкл | сотрудники | | `admin_ai.py` — заказ с `provider=gateway` |
 | `ai_playground` | вкл | сотрудники | | `admin_ai_playground.py` — весь роутер |
 | `tutors` | вкл | все | | `main.py` — роутер репетиторов (404) |

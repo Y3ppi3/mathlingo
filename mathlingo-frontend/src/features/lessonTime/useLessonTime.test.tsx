@@ -115,3 +115,16 @@ describe('useLessonTime', () => {
         expect(send.mock.calls.length).toBeGreaterThanOrEqual(2);
     });
 });
+
+describe('useLessonTime: текущий визит', () => {
+    it('отдаёт идущий визит с набранным временем и ничего после ухода', async () => {
+        let snapshot: (() => { visit_id: string; active_ms: number } | null) | undefined;
+        const hook = renderHook(() => { snapshot = useLessonTime(7, 'practice', true); });
+        await pass(3000);
+        const now = snapshot!();
+        expect(now?.active_ms).toBe(3000);
+        hook.unmount();
+        expect(snapshot!()).toBeNull();
+        expect(send.mock.calls.at(-1)![0].visit_id).toBe(now!.visit_id);
+    });
+});

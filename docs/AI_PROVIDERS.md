@@ -39,6 +39,25 @@
 
 ### Особенности, которые учтены
 
+* **Рассуждения (проверено 23.12.2026).** DeepSeek и `qwen3.8-flash`, `qwen3.7-plus`
+  по умолчанию «размышляют». Для подсказок шлюз это выключает
+  (`ChatRequest.thinking=False`): DeepSeek — `"thinking": {"type": "disabled"}`,
+  Qwen — `"enable_thinking": false`. Источники:
+  api-docs.deepseek.com/guides/thinking_mode,
+  alibabacloud.com/help/en/model-studio/deep-thinking. Для GigaChat и Cloud.ru такого
+  переключателя в прочитанной документации нет.
+* **GigaChat: доступ (проверено 23.12.2026).** Для юридических лиц прямой API Сбера
+  закрыт для новых клиентов с 01.11.2026, а оплата по мере использования действовала
+  до 30.11.2026; Сбер направляет на cloud.ru
+  (developers.sber.ru/docs/ru/gigachat/tariffs/legal-tariffs). Физлицам новые пакеты
+  не продаются (…/individual-tariffs); выдаётся ли ещё бесплатный объём новым
+  пользователям, документация не говорит. Cloud.ru Foundation Models совместим с
+  OpenAI: `https://foundation-models.api.cloud.ru/v1`, модели вида
+  `GigaChat/GigaChat-3-Pro` (cloud.ru/docs/foundation-models/ug/topics/quickstart).
+* **GigaChat: проверка (23.12.2026).** С ключом физлица `GET /models` вернул
+  `GigaChat-2`, `GigaChat-2-Pro`, `GigaChat-2-Max`, `GigaChat-3-Lightning`,
+  `GigaChat-3-Pro`, `GigaChat-3-Ultra` и модели эмбеддингов; чат работает. Физлицам
+  доступен один поток (developers.sber.ru/docs/ru/gigachat/limitations).
 * **GigaChat и TLS.** Сертификаты `api.giga.chat` и `ngw.devices.sberbank.ru` подписаны
   корневым сертификатом НУЦ Минцифры, которого нет в системных хранилищах. Проверку
   TLS код не отключает никогда; путь к PEM-файлу задаётся переменной

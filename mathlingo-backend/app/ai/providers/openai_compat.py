@@ -50,6 +50,12 @@ class OpenAICompatAdapter(ProviderAdapter):
                                        "json_schema": {"name": "result", "schema": req.json_schema, "strict": True}}
         elif (req.json_mode or req.json_schema) and self.ctx.spec.json_object:
             body["response_format"] = {"type": "json_object"}
+        if req.thinking is False:
+            # DeepSeek и новые Qwen по умолчанию «размышляют» (docs/AI_PROVIDERS.md).
+            if self.ctx.spec.key == "deepseek":
+                body["thinking"] = {"type": "disabled"}
+            elif self.ctx.spec.key == "qwen":
+                body["enable_thinking"] = False
         if stream:
             body["stream"] = True
             # include_usage — только там, где он подтверждён документацией.

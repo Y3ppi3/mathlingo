@@ -151,5 +151,17 @@
     "retryCheck": "Prüfung wiederholen",
     "retryHint": "Damit das Thema zählt, wiederhole die Übung und die Prüfung. Die Aufgaben sind dieselben.",
     "passedRetry": "✓ Prüfung im Wiederholungsversuch bestanden"
+  },
+  "assistant": {
+    "hint": "Tipp von Chubzik",
+    "mistake": "Warum falsch? Chubzik fragen",
+    "thinking": "Chubzik überlegt…",
+    "stop": "Nicht warten",
+    "again": "Erneut fragen",
+    "label": "Chubzik · KI-Antwort, kann falsch sein",
+    "test": "Testantwort",
+    "limit": "Vorerst keine Anfragen an Chubzik mehr. Du kannst ohne ihn weitermachen.",
+    "unavailable": "Chubzik ist gerade nicht erreichbar. Du kannst ohne ihn weitermachen.",
+    "filtered": "Chubzik konnte nicht helfen, ohne die Lösung zu verraten."
   }
 }

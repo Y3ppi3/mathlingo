@@ -69,6 +69,8 @@ PAYMENT_PER_ACCOUNT = Limit("payment:acct", _env_int("RL_PAYMENT_PER_ACCOUNT", 1
 # Подсказки Чубзика: 4 уровня на задание; 60 за 10 минут — с запасом для
 # честной работы и преграда для перебора банка скриптом.
 EXAM_HINT_PER_ACCOUNT = Limit("exam_hint:acct", _env_int("RL_EXAM_HINT_PER_ACCOUNT", 60), 10 * 60)
+# Чубзик в занятии: каждое обращение — запрос к модели.
+LESSON_AI_PER_ACCOUNT = Limit("lesson_ai:acct", _env_int("RL_LESSON_AI_PER_ACCOUNT", 30), 10 * 60)
 # Время занятия: клиент шлёт раз в 15 секунд, то есть около 40 за 10 минут с вкладки.
 LESSON_TIME_PER_ACCOUNT = Limit("lesson_time:acct", _env_int("RL_LESSON_TIME_PER_ACCOUNT", 300), 10 * 60)
 # Обратная связь: защита от спама — 10 сообщений в час на аккаунт, 30 на IP.

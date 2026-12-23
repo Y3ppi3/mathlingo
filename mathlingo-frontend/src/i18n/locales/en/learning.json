@@ -151,5 +151,17 @@
     "retryCheck": "Retake the check",
     "retryHint": "To count the topic, repeat the practice and retake the check. The tasks are the same.",
     "passedRetry": "✓ Check passed on a retake"
+  },
+  "assistant": {
+    "hint": "Ask Chubzik for a hint",
+    "mistake": "Why is it wrong? Ask Chubzik",
+    "thinking": "Chubzik is thinking…",
+    "stop": "Stop waiting",
+    "again": "Ask again",
+    "label": "Chubzik · AI answer, may be wrong",
+    "test": "test reply",
+    "limit": "No more requests to Chubzik for now. You can carry on without it.",
+    "unavailable": "Chubzik is unavailable right now. You can carry on without it.",
+    "filtered": "Chubzik could not help without giving the answer away."
   }
 }

@@ -15,6 +15,7 @@ superadmin/content_manager; группы и назначения — superadmin/
 Мутирующие запросы защищены общим CSRF-middleware (main.py) — отдельной
 обработки здесь нет и не должно быть.
 """
+import logging
 from datetime import datetime, timezone
 from typing import List, Literal, Optional
 
@@ -23,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.ai.gateway import Gateway, get_gateway
 from app.auth import get_current_user, require_role
 from app.database import get_db
 from app.models import (
@@ -30,11 +32,14 @@ from app.models import (
     LearningMapVersion, MasteryState, Skill, StudentGroup, StudentGroupMember, User, UserGameProgress,
 )
 from app.routes.game_scenarios import _invalidate_active_scenario_cache
+from app.routes.gamification_tasks import _is_answer_correct
 from app.services import (
-    builtin_scenarios, catalog, feature_flags, game_catalog, game_registry, learning, lesson_time, pilot, rate_limit,
-    study_metrics, topic_assignments,
+    builtin_scenarios, catalog, feature_flags, game_catalog, game_registry, learning, lesson_ai, lesson_time, pilot,
+    rate_limit, study_metrics, subscription, topic_assignments,
 )
 from app.services.feature_flags import require_any_feature
+
+logger = logging.getLogger(__name__)
 
 student_router = APIRouter(prefix="/api/learning", tags=["learning"])
 router = APIRouter(prefix="/admin/learning", tags=["admin_learning"])
@@ -73,7 +78,49 @@ LESSONS = [Depends(require_any_feature("adaptive_learning", "onboarding", "teach
 
 @student_router.get("/pilot", dependencies=LESSONS)
 def my_pilot(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    return pilot.overview(db, user)
+    return {**pilot.overview(db, user), "assistant": subscription.lesson_ai_actions(db, user)}
+
+
+class LessonAIBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["hint", "mistake"]
+    task_id: int = Field(ge=1)
+    # Только для разбора ошибки: то, что ученик только что отправил.
+    answer: Optional[str] = Field(default=None, max_length=100)
+    locale: str = Field(default="ru", max_length=10)  # незнакомый язык — русский
+    # Занятие, в котором спросили, — для измерения времени (ВКР-10).
+    visit_id: Optional[str] = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
+    active_ms: int = Field(default=0, ge=0, le=lesson_time.MAX_VISIT_MS)
+
+
+@student_router.post("/lesson-ai", dependencies=LESSONS)
+def ask_lesson_ai(body: LessonAIBody, request: Request, db: Session = Depends(get_db),
+                  user: User = Depends(get_current_user), gateway: Gateway = Depends(get_gateway)):
+    if body.action not in subscription.lesson_ai_actions(db, user):
+        raise HTTPException(status_code=409, detail={"code": "assistant_off", "message": "Чубзик сейчас не помогает"})
+    rate_limit.check(request, [(rate_limit.LESSON_AI_PER_ACCOUNT, str(user.id))])
+    task = lesson_ai.practice_task(db, body.task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Помощь доступна только в заданиях практики")
+    if body.action == "mistake":
+        # Разбор называет ответ: без объяснения задания ученик его ещё не видел,
+        # и следующая попытка считалась бы самостоятельной.
+        if not lesson_ai.explanation(task):
+            raise HTTPException(status_code=409, detail="У этого задания нет разбора")
+        last = (db.query(Attempt.is_correct)
+                .filter(Attempt.user_id == user.id, Attempt.content_type == "task", Attempt.content_id == task.id)
+                .order_by(Attempt.id.desc()).first())
+        if last is None or last[0] or not body.answer or _is_answer_correct(task, body.answer):
+            raise HTTPException(status_code=409, detail="Разбор ошибки — после неверного ответа")
+    skill_id, user_id = task.skill_id, user.id
+    reply = lesson_ai.ask(db, gateway, task, user_id, body.action, answer=body.answer, locale=body.locale)
+    if reply.status == "ok" and body.visit_id and skill_id:
+        try:
+            lesson_time.mark_ai_used(db, user, body.visit_id, skill_id, "practice", body.active_ms)
+        except Exception:  # учёт не должен отнимать у ученика полученный ответ
+            logger.exception("lesson_ai_mark_failed")
+            db.rollback()
+    return {"status": reply.status, "text": reply.text, "is_test": reply.is_test}
 
 
 class LessonTimeBody(BaseModel):
