@@ -14,10 +14,12 @@ API `GET/PUT /admin/feature-flags`, журнал `GET /admin/feature-flags/chang
 | `tutors` | вкл | все | | `main.py` — роутер репетиторов (404) |
 | `leaderboard` | вкл | ученики | | `games.py` — рейтинг |
 | `registration` | вкл | все | да | `users.py` — регистрация, `/api/public/status` |
+| `teacher_accounts` | выкл | все | | `teacher.py` — роли, кабинеты преподавателя и вуза, приглашения (404); `users.py` — регистрация преподавателя (403). Нужна миграция `c5e6f7a8b9d0` (ROLES.md) |
+| `onboarding` | выкл | ученики | | `onboarding.py` — вопросы, диагностика и план (404); открывает и `GET /api/learning/pilot`. Нужна миграция `d6f7a8b9c0e1` (ONBOARDING.md) |
 | `maintenance_mode` | выкл | все | да | middleware: ученический API → 503 `maintenance` |
 | `experimental_games` | выкл | ученики | | **не подключён** — помечен в админке «пока ни на что не влияет» |
 | `experimental_sections` | выкл | все | | **не подключён** |
-| `adaptive_learning` | выкл | ученики | | **не подключён** (функции нет, см. ADAPTIVE_LEARNING.md) |
+| `adaptive_learning` | выкл | ученики | | `learning.py` — `GET /api/learning/pilot`, карточка на дашборде: пилот с фиксированным порядком, рекомендаций нет (ADAPTIVE_LEARNING.md) |
 
 Тест `test_wired_flags_are_really_checked_by_code` не даёт пометить флаг действующим,
 если код его не проверяет, и наоборот.

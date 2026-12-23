@@ -22,6 +22,21 @@ scripts/stand.sh up        # status | logs | down
 `up` не перезапускает уже живые процессы: после правки кода выполните `down`, затем
 `up`. `FRONTEND_DIST=/путь/к/dist` добавляет раздачу собранного фронтенда.
 
+## Учебный набор пилота
+
+```bash
+scripts/stand.sh up
+scripts/stand.sh pilot    # навыки, задания, диагностика и группы; повтор ничего не добавляет
+```
+
+Состав набора и путь ученика — в [ADAPTIVE_LEARNING.md](ADAPTIVE_LEARNING.md). Карточка
+пилота появляется на дашборде только после включения флага `adaptive_learning` в админке
+и при собранном фронтенде (`FRONTEND_DIST`). Браузерные проверки пути — `pilot-flow.cjs` и `pilot-mechanics.cjs`
+из `mathlingo-frontend/tests/e2e/README.md`.
+ Второй стенд на чистой
+базе поднимается рядом: задайте другие `STAND_DIR`, `PG_PORT`, `REDIS_PORT`, `API_PORT`
+(те же переменные нужны и для `down`).
+
 ## Отличия от продакшена
 
 * Нет контейнерной изоляции: отдельного пользователя, `cap_drop`, лимитов памяти.
